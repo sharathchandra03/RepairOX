@@ -167,11 +167,5 @@ export function useLeadTemperature(): UseLeadTemperatureResult {
   return { hydrated, all: events, historyFor, recordChange };
 }
 
-/** Convenience: the latest known temperature VALUE for a lead from its history
- *  (falls back to "" when none). Useful for reconciling a seed event. */
-export function latestTemperatureValue(history: LeadTemperatureEvent[]): string {
-  if (history.length === 0) return "";
-  return history[history.length - 1].toValue;
-}
 
 export { temperatureLevel };

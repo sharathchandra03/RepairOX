@@ -43,7 +43,7 @@ export interface InsightRow {
   jobIds: string[];
 }
 
-export function keyOf(j: FieldJob, by: InsightBy, ctx: AggregateCtx): { key: string; label: string } {
+function keyOf(j: FieldJob, by: InsightBy, ctx: AggregateCtx): { key: string; label: string } {
   if (by === "type") { const g = tripGroupOf(j); return { key: g, label: TRIP_GROUP_LABEL[g] }; }
   return groupKey(j, by, ctx);
 }
@@ -168,4 +168,3 @@ export function trendSeries(jobs: FieldJob[], by: InsightBy, keys: string[], met
   return out;
 }
 
-export const completedOf = (jobs: FieldJob[]) => jobs.filter(isCompleted).length;

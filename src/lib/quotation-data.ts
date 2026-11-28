@@ -41,9 +41,6 @@ export type QuotationStatus =
   | "rejected"
   | "expired";
 
-export const QUOTATION_STATUSES: QuotationStatus[] = [
-  "draft", "sent", "accepted", "rejected", "expired",
-];
 
 export const QUOTATION_STATUS_LABEL: Record<QuotationStatus, string> = {
   draft: "Draft",
@@ -93,7 +90,7 @@ export function quotationSourceTone(source: QuotationSource): string {
    "custom" / "service" line is a free-text proposed charge with no master
    record (e.g. a labour / pickup charge). */
 
-export type QuotationLineKind = "catalog" | "inventory" | "service" | "custom";
+type QuotationLineKind = "catalog" | "inventory" | "service" | "custom";
 
 export interface QuotationLineItem {
   id: string;
@@ -110,7 +107,7 @@ export interface QuotationLineItem {
   total: number;
 }
 
-export function genQuotationLineId(): string {
+function genQuotationLineId(): string {
   return `qli-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
@@ -130,23 +127,6 @@ export function createQuotationLine(overrides?: Partial<QuotationLineItem>): Quo
   return base;
 }
 
-/** Build a quotation line that REFERENCES an existing Inventory Master item.
- *  Uses the canonical selling price; never mutates the master, never reserves
- *  stock. */
-export function inventoryToQuotationLine(item: InventoryItem, qty = 1): QuotationLineItem {
-  const q = Math.max(1, qty);
-  const price = Number(item.regularSellingPrice || item.defaultPrice || 0);
-  return {
-    id: genQuotationLineId(),
-    kind: "inventory",
-    itemId: item.id,
-    name: item.name,
-    description: item.category || "",
-    qty: q,
-    unitPrice: price,
-    total: round2(q * price),
-  };
-}
 
 /** Build a quotation line that REFERENCES a Price List (Device Catalog) part.
  *  Uses the catalog part's published price; never mutates the catalog record
@@ -464,13 +444,6 @@ export function validateQuotationForGenerate(draft: QuotationDraft): QuotationVa
   return { ok: errors.length === 0, errors };
 }
 
-/* ─── TEMPLATE TOKEN ENGINE (fixed + dynamic + conditional) ──────────────
-   The quotation customer-facing message is built from FIXED sentences with
-   DYNAMIC tokens replaced automatically from structured data, and CONDITIONAL
-   sentences shown only when the underlying data/policy actually supports them.
-   Sales Agents never type tokens or re-type data that already exists. */
-
-export type QuotationTokenMap = Record<string, string>;
 
 /** The company/store policy flags that gate CONDITIONAL template sentences.
  *  These come from Store Configuration — never hard-coded per quotation. */
@@ -505,7 +478,7 @@ export interface QuotationMessage {
 
 /** The primary quoted part name + its unit price, used in the lead sentence.
  *  Prefers the first inventory/service line; falls back to the device/issue. */
-export function primaryQuotedLine(q: Pick<Quotation, "items" | "device" | "issue" | "amount">): { name: string; price: number } {
+function primaryQuotedLine(q: Pick<Quotation, "items" | "device" | "issue" | "amount">): { name: string; price: number } {
   const first = (q.items || [])[0];
   if (first) return { name: first.name, price: first.unitPrice };
   return { name: [q.device, q.issue].filter(Boolean).join(" ") || "service", price: q.amount };
@@ -610,7 +583,7 @@ export function buildQuotationMessage(
 /** Normalize a phone to the digits WhatsApp expects (country code + number, no
  *  "+"/spaces). Falls back to prefixing India's 91 for a bare 10-digit number
  *  (the business is India-based; see Store Configuration). */
-export function normalizeWhatsAppNumber(phone: string): string {
+function normalizeWhatsAppNumber(phone: string): string {
   const digits = (phone || "").replace(/\D/g, "");
   if (!digits) return "";
   // 10-digit local number → prefix 91. 11 digits starting with 0 → drop 0 +
@@ -623,7 +596,7 @@ export function normalizeWhatsAppNumber(phone: string): string {
 /** Build a SHORT WhatsApp message (a crisp covering note, NOT the full letter)
  *  — the detailed quotation travels as the attached PDF. Keeps the chat tidy:
  *  greeting + one-line summary + "PDF attached" + sign-off. */
-export function buildQuotationWhatsAppText(
+function buildQuotationWhatsAppText(
   q: Quotation,
   store: PrintStoreInfo,
   _policy: QuotationPolicy = DEFAULT_QUOTATION_POLICY,
@@ -672,29 +645,6 @@ export function buildQuotationWhatsAppUrl(
   return `https://wa.me/${num}?text=${encodeURIComponent(text)}`;
 }
 
-/** The DYNAMIC token map (for debugging / future template customization). Never
- *  exposed raw to normal Sales Agents — the engine replaces them automatically. */
-export function quotationTokenMap(
-  q: Quotation,
-  store: PrintStoreInfo,
-): QuotationTokenMap {
-  const line = primaryQuotedLine(q);
-  return {
-    "{{customer_name}}": q.customerName || "",
-    "{{device_name}}": q.device || "",
-    "{{issue}}": q.issue || "",
-    "{{part_name}}": line.name || "",
-    "{{quotation_amount}}": formatQuotationMoney(q.amount),
-    "{{warranty_period}}": warrantyLabel(q.warranty),
-    "{{sales_agent_name}}": q.salesAgentName || "",
-    "{{company_name}}": store.storeName || "",
-    "{{store_name}}": store.alternateName || store.storeName || "",
-    "{{store_location}}": [store.address, store.city].filter(Boolean).join(", "),
-    "{{business_phone}}": store.phone || store.mobile || "",
-    "{{customer_email}}": q.email || "",
-    "{{customer_phone}}": q.phone || "",
-  };
-}
 
 /* ─── Supabase row mappers (snake_case ↔ camelCase) ──────────────────────── */
 

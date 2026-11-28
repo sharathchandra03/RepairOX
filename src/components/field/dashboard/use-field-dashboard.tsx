@@ -14,9 +14,9 @@ import { tripValue } from "@/lib/field-table";
 import type { FieldJob } from "@/lib/field-data";
 import type { AggregateCtx } from "@/lib/field-dashboard";
 
-export type DashboardId = "multi-store" | "single-store" | "fe-team" | "store-master" | "fe-master";
+type DashboardId = "multi-store" | "single-store" | "fe-team" | "store-master" | "fe-master";
 
-export interface DashboardDef {
+interface DashboardDef {
   id: DashboardId;
   name: string;
   short: string;
@@ -26,7 +26,7 @@ export interface DashboardDef {
   tone: "sky" | "violet" | "amber" | "teal" | "emerald";
 }
 
-export const DASHBOARDS: DashboardDef[] = [
+const DASHBOARDS: DashboardDef[] = [
   { id: "multi-store", name: "Multi-Store Dashboard", short: "Multi-Store", href: "/field/dashboard/multi-store", Icon: Store, tone: "sky",
     purpose: "Compare every store: business, assigned and completed On-Site, Pickup and Drop trips." },
   { id: "single-store", name: "Single-Store Dashboard", short: "Single Store", href: "/field/dashboard/single-store", Icon: Building2, tone: "teal",

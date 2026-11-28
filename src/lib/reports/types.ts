@@ -151,9 +151,9 @@ export interface ReportDataset {
 /* ─── KPI results ───────────────────────────────────────────────────────── */
 
 export type KpiFormat = "currency" | "number" | "percent" | "minutes" | "days";
-export type KpiTone = "rose" | "amber" | "emerald" | "sky" | "violet";
+type KpiTone = "rose" | "amber" | "emerald" | "sky" | "violet";
 
-export type KpiSection =
+type KpiSection =
   | "revenue"
   | "operations"
   | "customers"
@@ -208,16 +208,6 @@ export interface Insight {
   drillHref?: string;
 }
 
-/* ─── Comparison ────────────────────────────────────────────────────────── */
-
-export interface ComparisonMetric {
-  label: string;
-  format: KpiFormat;
-  a: number;
-  b: number;
-  deltaPct: number | null;
-  higherIsBetter: boolean;
-}
 
 /* ─── Custom report builder ─────────────────────────────────────────────── */
 

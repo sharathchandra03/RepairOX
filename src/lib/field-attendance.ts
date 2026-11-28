@@ -36,10 +36,10 @@ export const DEFAULT_POLICY: Policy = { fuelRatePerKm: 3.5, festivalLeavePerYear
      • odometer far ABOVE the GPS distance       -> most of the distance was not tracked
    Neither blocks anything; they flag the day for a manager to look at. */
 export type KmCheck = "odo_below_gps" | "low_coverage";
-export const GPS_MIN_KM = 10;          // ignore GPS totals below this (too little to compare)
-export const GPS_BELOW_RATIO = 0.9;    // odometer < 90% of GPS  => flag
-export const COVERAGE_MIN_ODO_KM = 50; // only judge coverage on a real day
-export const COVERAGE_RATIO = 0.3;     // GPS < 30% of odometer  => flag
+const GPS_MIN_KM = 10;          // ignore GPS totals below this (too little to compare)
+const GPS_BELOW_RATIO = 0.9;    // odometer < 90% of GPS  => flag
+const COVERAGE_MIN_ODO_KM = 50; // only judge coverage on a real day
+const COVERAGE_RATIO = 0.3;     // GPS < 30% of odometer  => flag
 export function kmCrossCheck(odoKm: number | null, gpsKm: number | null): KmCheck | null {
   if (odoKm == null || gpsKm == null || gpsKm < GPS_MIN_KM) return null;
   if (odoKm < gpsKm * GPS_BELOW_RATIO) return "odo_below_gps";
@@ -65,7 +65,7 @@ export function gpsKmByDay(rows: GpsTripRow[], dayOf: (ms: number) => string): M
   return out;
 }
 /** A single day above this many km looks wrong and is flagged for a manager to check. */
-export const HIGH_KM_FLAG = 300;
+const HIGH_KM_FLAG = 300;
 
 export const STATUS_LABEL: Record<DayStatus, string> = {
   present: "Present", half_day: "Half Day", absent: "Absent", week_off: "Week Off", casual_leave: "Casual Leave",
@@ -98,7 +98,7 @@ export interface DayCell {
   markId?: string;
   markKind?: MarkKind;
 }
-export interface MonthSummary {
+interface MonthSummary {
   present: number; absent: number; weekOff: number; casualLeave: number; festivalLeave: number; halfDay: number; requested: number;
   totalKm: number; fuel: number; missingReadings: number; flaggedDays: number; kmChecks: number; missingPhotos: number;
 }

@@ -319,24 +319,9 @@ export const deviceParts: DevicePart[] = [
 
 /* ─── Helpers ────────────────────────────────────────────────────── */
 
-export function getBrandsForCategory(categoryId: string): PriceListBrand[] {
-  return priceListBrands.filter((b) => b.categoryId === categoryId);
-}
 
-export function getModelsForBrand(brandId: string): PriceListModel[] {
-  return priceListModels.filter((m) => m.brandId === brandId);
-}
 
-export function getPartsForModel(modelId: string): DevicePart[] {
-  return deviceParts.filter((p) => p.modelId === modelId);
-}
 
-export function searchModelsInBrand(brandId: string, query: string): PriceListModel[] {
-  const models = getModelsForBrand(brandId);
-  if (!query.trim()) return models;
-  const q = query.toLowerCase();
-  return models.filter((m) => m.name.toLowerCase().includes(q));
-}
 
 /* ─── ID Generators ──────────────────────────────────────────────── */
 // Monotonic counters seeded past the static data so generated IDs never clash.

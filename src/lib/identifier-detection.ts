@@ -20,9 +20,6 @@
  *  DeviceRecord.imeiType persisted values (never introduce new casings). */
 export type IdentifierType = "imei" | "serial";
 
-/** Uppercase form used in UI copy and the abstract data contract
- *  (identifierType = "IMEI" | "SERIAL"). */
-export type IdentifierTypeUpper = "IMEI" | "SERIAL";
 
 /** Result of live detection while the user is typing. `null` type means the
  *  value cannot yet be confidently classified — keep the neutral label. */
@@ -36,19 +33,19 @@ export type IdentifierDetection = {
 };
 
 /** Neutral label shown when empty or not yet classifiable. */
-export const IDENTIFIER_NEUTRAL_LABEL = "IMEI / Serial";
+const IDENTIFIER_NEUTRAL_LABEL = "IMEI / Serial";
 export const IDENTIFIER_PLACEHOLDER = "Enter IMEI or Serial Number...";
 
 /** Max character lengths — IMEI and Serial both cap at 15. */
-export const IMEI_MAX_LEN = 15;
-export const SERIAL_MAX_LEN = 15;
+const IMEI_MAX_LEN = 15;
+const SERIAL_MAX_LEN = 15;
 
 /**
  * Valid IMEI: numeric only, exactly 15 digits.
  * We do NOT weaken this, and we do NOT classify arbitrary numeric strings as
  * IMEI unless they meet the full length rule.
  */
-export function isValidImei(value: string): boolean {
+function isValidImei(value: string): boolean {
   return /^[0-9]{15}$/.test(value.trim());
 }
 
@@ -58,7 +55,7 @@ export function isValidImei(value: string): boolean {
  * serial from a partially-typed IMEI. Matches supported examples like
  * SN123456, ABC123456, A1B2C3D4.
  */
-export function isValidSerial(value: string): boolean {
+function isValidSerial(value: string): boolean {
   const v = value.trim();
   return v.length > 0 && v.length <= SERIAL_MAX_LEN && /^[a-zA-Z0-9]+$/.test(v) && /[a-zA-Z]/.test(v);
 }

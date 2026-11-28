@@ -24,11 +24,8 @@ import JSZip from "jszip";
 import type { PrintDocumentData } from "@/lib/print-utils";
 import { A4Template } from "@/components/print/a4-template";
 
-/* ─── Types ──────────────────────────────────────────────────────────── */
 
-export type DocumentType = "ticket" | "invoice";
-
-export interface PdfGenerationResult {
+interface PdfGenerationResult {
   blob: Blob;
   filename: string;
 }

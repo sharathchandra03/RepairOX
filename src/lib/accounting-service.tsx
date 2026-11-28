@@ -34,7 +34,7 @@ export type LedgerEntryType =
   | "refund"
   | "manual";
 
-export type LedgerEntryStatus = "posted" | "pending" | "reversed";
+type LedgerEntryStatus = "posted" | "pending" | "reversed";
 
 export interface LedgerEntry {
   id: string;

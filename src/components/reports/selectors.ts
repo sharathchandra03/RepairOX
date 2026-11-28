@@ -40,7 +40,7 @@ function pct(cur: number, prev: number): number | null {
 /** Shared scaffolding: filtered current dataset, comparable previous dataset,
  *  and a bucketing granularity — reused by every section selector below.
  *  (Pure function — NOT a React hook, despite operating on hook-sourced data.) */
-export function computeReportWindow(full: ReportDataset, filters: ReportFilters) {
+function computeReportWindow(full: ReportDataset, filters: ReportFilters) {
   const range = rangeFromFilters(filters);
   const prevRange = previousRange(range);
   const current = applyFilters(full, filters, range);
@@ -325,6 +325,3 @@ export function topPerformers(full: ReportDataset, filters: ReportFilters): TopP
 
 /* ─── Ticket status labels (for operations breakdowns) ──────────────────── */
 
-export function ticketStatusLabel(status: string): string {
-  return STATUS_LABEL[status as keyof typeof STATUS_LABEL] ?? status;
-}

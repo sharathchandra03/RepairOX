@@ -283,16 +283,11 @@ export function logActivity(input: ActivityInput): ActivityEntry {
   return entry;
 }
 
-export function getActivities(): ActivityEntry[] {
+function getActivities(): ActivityEntry[] {
   ensureHydrated();
   return entries;
 }
 
-export function clearActivities() {
-  entries = [];
-  persist();
-  emit();
-}
 
 function subscribe(cb: () => void) {
   listeners.add(cb);

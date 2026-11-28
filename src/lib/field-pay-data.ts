@@ -7,8 +7,8 @@ import { monthDays } from "@/lib/field-attendance";
 import { haversineKm, type Adjustment, type DeviceListRow, type PayReview, type PayTrip, type PlanRow, type SalaryRow, type PayPlan } from "@/lib/field-incentives";
 
 export const rowToPlan = (r: any): PlanRow => ({ id: r.id, staffId: r.staff_id ?? null, effectiveFrom: String(r.effective_from).slice(0, 10), config: (r.config ?? {}) as Partial<PayPlan>, note: r.note ?? null });
-export const rowToSalary = (r: any): SalaryRow => ({ id: r.id, staffId: r.staff_id, effectiveFrom: String(r.effective_from).slice(0, 10), monthlySalary: Number(r.monthly_salary), note: r.note ?? null });
-export const rowToDeviceList = (r: any): DeviceListRow => ({ id: r.id, kind: r.kind, pattern: r.pattern, validFrom: String(r.valid_from).slice(0, 10), validUntil: String(r.valid_until).slice(0, 10) });
+const rowToSalary = (r: any): SalaryRow => ({ id: r.id, staffId: r.staff_id, effectiveFrom: String(r.effective_from).slice(0, 10), monthlySalary: Number(r.monthly_salary), note: r.note ?? null });
+const rowToDeviceList = (r: any): DeviceListRow => ({ id: r.id, kind: r.kind, pattern: r.pattern, validFrom: String(r.valid_from).slice(0, 10), validUntil: String(r.valid_until).slice(0, 10) });
 
 export interface PayContext { plans: PlanRow[]; salaries: SalaryRow[]; deviceLists: DeviceListRow[] }
 export async function fetchPayContext(): Promise<PayContext> {
@@ -73,7 +73,7 @@ export async function fetchPayMonth(ym: string, tz: string): Promise<PayMonthDat
 }
 
 /* ─── Month close (migration 0117) ─────────────────────────────────── */
-export interface ClosedLine { staffId: string; total: number; summary: Record<string, any> }
+interface ClosedLine { staffId: string; total: number; summary: Record<string, any> }
 export interface ClosedMonth { closedAt: string; closedBy: string | null; note: string | null; lines: Map<string, ClosedLine> }
 /** The frozen payslips for a month, or null when it is still open. RLS: a Ninja gets only their own line. */
 export async function fetchClosedMonth(ym: string): Promise<ClosedMonth | null> {

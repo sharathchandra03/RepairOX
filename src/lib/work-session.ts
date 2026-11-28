@@ -43,8 +43,8 @@ export const STALE_MS = 30 * 60 * 1000; // 30 minutes
  *  honoured in full; only clearly-abandoned sessions are capped. */
 export const MAX_OPEN_SESSION_MS = 16 * 60 * 60 * 1000; // 16 hours
 
-export type WorkSessionStatus = "open" | "completed" | "interrupted";
-export type Confidence = "confirmed" | "provisional" | "estimated";
+type WorkSessionStatus = "open" | "completed" | "interrupted";
+type Confidence = "confirmed" | "provisional" | "estimated";
 export type CellTone = "green" | "amber" | "gray" | "blue";
 
 export interface BreakInterval {
@@ -132,7 +132,7 @@ function toMs(iso: string): number {
  *  lastSeenAt, start, staleMs), never from a wall-clock call inside. An open
  *  session is "no longer live" when EITHER the heartbeat went stale (left) OR
  *  it has been running past the single-session cap (abandoned/never closed). */
-export function isSessionInterrupted(session: WorkSessionRecord, nowMs: number, staleMs: number): boolean {
+function isSessionInterrupted(session: WorkSessionRecord, nowMs: number, staleMs: number): boolean {
   if (session.status === "interrupted") return true;
   if (session.endedAt === null) {
     const stale = nowMs - toMs(session.lastSeenAt) > staleMs;
@@ -179,23 +179,12 @@ export function breakMs(session: WorkSessionRecord): number {
   return total;
 }
 
-/** Live-display only: break total INCLUDING the currently-open break
- *  (now − openBreak.start). NEVER persisted — presentation only. */
-export function provisionalBreakMs(session: WorkSessionRecord, nowMs: number): number {
-  let total = breakMs(session);
-  for (const b of session.breaks) {
-    if (b.endedAt === null) {
-      total += Math.max(0, nowMs - toMs(b.startedAt));
-    }
-  }
-  return total;
-}
 
 export function netMs(elapsed: number, brk: number): number {
   return Math.max(0, elapsed - brk);
 }
 
-export function sessionConfidence(session: WorkSessionRecord, nowMs: number, staleMs: number): Confidence {
+function sessionConfidence(session: WorkSessionRecord, nowMs: number, staleMs: number): Confidence {
   if (session.status === "completed" && session.endedAt !== null) return "confirmed";
   if (isSessionInterrupted(session, nowMs, staleMs)) return "estimated";
   return "provisional";

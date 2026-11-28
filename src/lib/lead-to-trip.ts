@@ -41,7 +41,7 @@ export function tripTypeForLead(lead: Pick<Lead, "fulfilmentRoute" | "status">):
   return leadStatusIntent(lead.status || "") === "onsite" ? "onsite" : "pickup";
 }
 
-export type PrefillKey = "customer" | "contact" | "source" | "devices" | "location" | "comment" | "type" | "store";
+type PrefillKey = "customer" | "contact" | "source" | "devices" | "location" | "comment" | "type" | "store";
 
 export interface LeadTripPrefill {
   customerId: string;
@@ -78,7 +78,7 @@ export function leadToTripPrefill(lead: Lead): LeadTripPrefill {
   };
 }
 
-export const PREFILL_LABEL: Record<PrefillKey, string> = {
+const PREFILL_LABEL: Record<PrefillKey, string> = {
   customer: "Customer", contact: "Contact", source: "Source", devices: "Devices", location: "Location",
   comment: "Comment", type: "Trip type", store: "Store",
 };

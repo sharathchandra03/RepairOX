@@ -25,12 +25,12 @@ import { isMacBook, isNewerIphone } from "@/lib/field-daily-activity";
 import { monthDays, type DayStatus, type NinjaMonth } from "@/lib/field-attendance";
 import { localDateKey } from "@/lib/work-session";
 
-export interface DailyTier { minTrips: number; amount: number }
+interface DailyTier { minTrips: number; amount: number }
 /** Trips numbered ABOVE `above` in the month earn `rate` each (the highest matching slab applies). */
-export interface SlabTier { above: number; rate: number }
-export interface ReviewTier { min: number; amount: number }
-export interface LeadTier { min: number; perLead: number }
-export interface DistanceTier { upToKm: number; trips: number }
+interface SlabTier { above: number; rate: number }
+interface ReviewTier { min: number; amount: number }
+interface LeadTier { min: number; perLead: number }
+interface DistanceTier { upToKm: number; trips: number }
 export interface PayPlan {
   dailyTiers: DailyTier[];
   monthlyMinTrips: number;
@@ -179,29 +179,29 @@ export const dailyBonusFor = (plan: PayPlan, trips: number): number => {
   return plan.dailyStack ? tiers.reduce((a, t) => a + t.amount, 0) : tiers[tiers.length - 1].amount;
 };
 /** Is this trip counted at all under the plan? */
-export const tripCounts = (plan: PayPlan, t: PayTrip): boolean =>
+const tripCounts = (plan: PayPlan, t: PayTrip): boolean =>
   t.buyback ? plan.countBuyback : t.type === "drop" ? plan.countDrop : t.type === "onsite" ? plan.countOnsite : plan.countPickup;
 /** Does this review count toward the review bonus / slab requirement? */
-export const reviewCounts = (plan: PayPlan, r: PayReview): boolean =>
+const reviewCounts = (plan: PayPlan, r: PayReview): boolean =>
   r.rating >= plan.reviewMinRating && (plan.reviewNeedsTicket ? r.verified : r.fromCustomer !== false);
 /** Organic lead money for `n` leads. */
-export function leadMoney(plan: PayPlan, n: number): number {
+function leadMoney(plan: PayPlan, n: number): number {
   if (n <= 0) return 0;
   if (plan.leadMode === "whole") return n * leadRateAt(plan, n);
   let t = 0; for (let k = 1; k <= n; k++) t += leadRateAt(plan, k); return t;
 }
 /** Review money once `n` counted reviews are reached. */
-export const reviewMoney = (plan: PayPlan, n: number): number => {
+const reviewMoney = (plan: PayPlan, n: number): number => {
   const amt = reviewBonusAt(plan, n);
   return plan.reviewMode === "perReview" ? amt * n : amt;
 };
-export const slabRateFor = (plan: PayPlan, tripNo: number): number =>
+const slabRateFor = (plan: PayPlan, tripNo: number): number =>
   [...plan.slabs].sort((a, b) => a.above - b.above).reduce((r, s) => (tripNo > s.above ? s.rate : r), 0);
-export const reviewBonusAt = (plan: PayPlan, n: number): number =>
+const reviewBonusAt = (plan: PayPlan, n: number): number =>
   [...plan.reviewTiers].sort((a, b) => a.min - b.min).reduce((amt, t) => (n >= t.min ? t.amount : amt), 0);
-export const leadRateAt = (plan: PayPlan, n: number): number =>
+const leadRateAt = (plan: PayPlan, n: number): number =>
   [...plan.leadTiers].sort((a, b) => a.min - b.min).reduce((r, t) => (n >= t.min ? t.perLead : r), 0);
-export const payFactor = (s: DayStatus, plan: PayPlan): number =>
+const payFactor = (s: DayStatus, plan: PayPlan): number =>
   s === "present" ? 1 : s === "half_day" ? plan.halfDayFactor
   : s === "week_off" ? (plan.weekOffPaid ? 1 : 0) : s === "casual_leave" ? (plan.casualPaid ? 1 : 0) : s === "festival_leave" ? (plan.festivalPaid ? 1 : 0) : 0;
 
@@ -245,7 +245,7 @@ export interface PayInput {
   plans: PlanRow[]; salaries: SalaryRow[]; deviceLists: DeviceListRow[];
   organicLeads: number; adjustments: Adjustment[];
 }
-export interface PayDay {
+interface PayDay {
   date: string; status: DayStatus; planFrom: string | null;
   trips: number; tripsCounted: number; extraFromDistance: number;
   basic: number; daily: number; slab: number; reviews: number; macbook: number; iphone: number; sunday: number; petrol: number;

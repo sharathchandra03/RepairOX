@@ -95,7 +95,7 @@ let _cachePromise: Promise<DeviceCategoryItem[]> | null = null;
  * Preload category images into the browser cache so they render instantly.
  * Works for both base64 data-URLs and remote URLs.
  */
-export function preloadCategoryImages(cats: DeviceCategoryItem[]): void {
+function preloadCategoryImages(cats: DeviceCategoryItem[]): void {
   if (typeof window === "undefined") return;
   for (const c of cats) {
     if (c.image) {

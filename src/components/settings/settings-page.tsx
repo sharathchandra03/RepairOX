@@ -12,10 +12,6 @@ type Crumb = { label: string; href?: string };
    are ALSO disabled natively by the <fieldset disabled> wrapper below. */
 const SettingsReadOnlyContext = createContext<boolean>(false);
 
-/** True when the surrounding SettingsPage is in read-only (view-only) mode. */
-export function useSettingsReadOnly(): boolean {
-  return useContext(SettingsReadOnlyContext);
-}
 
 export function SettingsPage({
   breadcrumbs,

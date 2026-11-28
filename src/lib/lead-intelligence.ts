@@ -23,8 +23,8 @@ import {
   type RevenueTicketLike,
 } from "@/lib/leads-data";
 
-export const LEAD_INTELLIGENCE_MIN_SAMPLE = 10;
-export const LEAD_INTELLIGENCE_MATERIAL_LIFT = 0.05;
+const LEAD_INTELLIGENCE_MIN_SAMPLE = 10;
+const LEAD_INTELLIGENCE_MATERIAL_LIFT = 0.05;
 const DAY = 86_400_000;
 
 export type IntelligenceDateRange =
@@ -88,13 +88,13 @@ export interface IntelligenceRevenueSources {
   invoices: (RevenueInvoiceLike & { createdAt?: string })[];
 }
 
-export interface IntelligenceLabels {
+interface IntelligenceLabels {
   stores?: Record<string, string>;
   deviceCategories?: Record<string, string>;
   deviceBrands?: Record<string, string>;
 }
 
-export interface IntelligenceSummary {
+interface IntelligenceSummary {
   totalLeads: number;
   qualified: number;
   converted: number;
@@ -108,7 +108,7 @@ export interface IntelligenceSummary {
   finalizedInvoices: number;
 }
 
-export interface FunnelStage {
+interface FunnelStage {
   key: "total" | "contacted" | "qualified" | "active" | "ticket" | "won";
   label: string;
   count: number;
@@ -116,7 +116,7 @@ export interface FunnelStage {
   evidenceIds: string[];
 }
 
-export interface FunnelLeakage {
+interface FunnelLeakage {
   from: string;
   to: string;
   lost: number;
@@ -153,7 +153,7 @@ export interface SegmentPerformance {
   evidenceIds: string[];
 }
 
-export interface ConversionPattern {
+interface ConversionPattern {
   key: string;
   label: string;
   dimensions: IntelligenceDimension[];
@@ -166,7 +166,7 @@ export interface ConversionPattern {
   evidenceIds: string[];
 }
 
-export interface FollowUpIntelligence {
+interface FollowUpIntelligence {
   scheduled: number;
   completed: number;
   overdue: number;
@@ -181,7 +181,7 @@ export interface FollowUpIntelligence {
   withoutCompletedEvidenceIds: string[];
 }
 
-export interface AgingBucket {
+interface AgingBucket {
   key: "0-1" | "2-3" | "4-7" | "8-14" | "15+";
   label: string;
   leads: number;
@@ -192,7 +192,7 @@ export interface AgingBucket {
   evidenceIds: string[];
 }
 
-export interface LossReasonRow {
+interface LossReasonRow {
   reason: string;
   count: number;
   share: number;
@@ -200,7 +200,7 @@ export interface LossReasonRow {
   evidenceIds: string[];
 }
 
-export interface ValueSegment {
+interface ValueSegment {
   key: string;
   label: string;
   leads: number;
@@ -212,7 +212,7 @@ export interface ValueSegment {
   evidenceIds: string[];
 }
 
-export interface TimingMetric {
+interface TimingMetric {
   key: "firstContact" | "qualification" | "conversion" | "qualificationToTicket" | "ticketToInvoice";
   label: string;
   medianHours: number | null;
@@ -221,7 +221,7 @@ export interface TimingMetric {
   evidenceIds: string[];
 }
 
-export interface ContactSpeedBucket {
+interface ContactSpeedBucket {
   key: string;
   label: string;
   leads: number;
@@ -231,7 +231,7 @@ export interface ContactSpeedBucket {
   evidenceIds: string[];
 }
 
-export interface StalledLeadAnalysis {
+interface StalledLeadAnalysis {
   highValueThreshold: number | null;
   highValueStalled: Lead[];
   qualifiedWithoutFutureFollowUp: Lead[];
@@ -259,7 +259,7 @@ export interface EvidenceInsight {
   tone: "positive" | "attention" | "neutral";
 }
 
-export interface TrendComparison {
+interface TrendComparison {
   available: boolean;
   label: string;
   current: IntelligenceSummary;

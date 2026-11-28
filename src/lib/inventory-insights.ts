@@ -13,7 +13,7 @@ import { vendorPayables } from "@/lib/vendor-payables";
 type InvoiceLike = Parameters<typeof buildForecast>[1];
 export type Tone = "danger" | "warning" | "info" | "success";
 export type Insight = { id: string; tone: Tone; title: string; detail: string; href: string; cta: string };
-export type CoverBucket = { key: string; label: string; count: number; color: string };
+type CoverBucket = { key: string; label: string; count: number; color: string };
 
 const DAY = 86_400_000;
 const num = (n: number | undefined) => (Number.isFinite(n) ? (n as number) : 0);
@@ -215,4 +215,3 @@ export function buildInventoryInsights(input: {
     losses, lossUnits, lossValue, reorder, vendorSpend: [...vendorSpend.values()].sort((a, b) => b.open - a.open).slice(0, 5), insights, planOf,
   };
 }
-export type InventoryInsights = ReturnType<typeof buildInventoryInsights>;

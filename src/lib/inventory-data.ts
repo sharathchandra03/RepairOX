@@ -47,8 +47,8 @@ export function classifyStock(current: number, min: number, max: number): StockH
 }
 
 /* ── Item Master ──────────────────────────────────────────────────────── */
-export type ItemType = "Product" | "Service";
-export type ItemMode = "Buy" | "Sell" | "Both";
+type ItemType = "Product" | "Service";
+type ItemMode = "Buy" | "Sell" | "Both";
 
 /* NEW canonical Item Type source of truth (replaces the user-facing
    Product/Service + Buy/Sell/Both controls). `type`/`mode` below are RETAINED
@@ -108,7 +108,6 @@ export type InventoryItem = {
   warrantyMonths?: number;       // warranty offered on this SKU
 };
 
-export const STORES = ["All Stores", "Main Store", "Service Counter", "Warehouse A", "Branch — Andheri"];
 export const CATEGORIES = [
   "Display Modules", "Batteries", "Charging Ports", "Cameras", "Logic Boards",
   "Accessories", "Tools & Consumables", "Speakers & Mics", "Back Glass", "Services",
@@ -126,63 +125,13 @@ export function itemHealth(it: InventoryItem): StockHealth {
 }
 
 /* ── Dashboard aggregates ─────────────────────────────────────────────── */
-export function inventoryStats() {
-  const products = inventoryItems.filter((i) => i.type === "Product");
-  const value = inventoryItems.reduce((s, i) => s + i.currentStock * i.regularBuyingPrice, 0);
-  const count = inventoryItems.length;
-  const by = (h: StockHealth) => products.filter((i) => itemHealth(i) === h).length;
-  return {
-    value,
-    count,
-    totalUnits: products.reduce((s, i) => s + Math.max(i.currentStock, 0), 0),
-    low: by("low"),
-    excess: by("excess"),
-    negative: by("negative"),
-    reorder: by("reorder"),
-    optimum: by("optimum"),
-    high: by("high"),
-    pendingApprovals: approvals.filter((a) => a.status === "pending").length,
-  };
-}
 
-export const topSelling = [...inventoryItems]
-  .filter((i) => i.type === "Product")
-  .sort((a, b) => b.soldUnits - a.soldUnits)
-  .slice(0, 5);
 
-export const topPurchased = [...inventoryItems]
-  .filter((i) => i.type === "Product")
-  .sort((a, b) => b.purchasedUnits - a.purchasedUnits)
-  .slice(0, 5);
 
 /* ── Inventory Approvals ──────────────────────────────────────────────── */
-export type ApprovalStatus = "pending" | "approved" | "rejected";
-export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  rejected: "Rejected",
-};
-export const APPROVAL_STATUS_TONE: Record<ApprovalStatus, "warning" | "success" | "danger"> = {
-  pending: "warning",
-  approved: "success",
-  rejected: "danger",
-};
+type ApprovalStatus = "pending" | "approved" | "rejected";
 
-export type Approval = {
-  id: string;
-  docType: "Purchase" | "Stock Transfer" | "Adjustment" | "Write-off" | "Return";
-  docNumber: string;
-  action: "Create" | "Update" | "Delete";
-  status: ApprovalStatus;
-  createdBy: string;
-  actionBy: string;
-  actionDate: string;
-  barcodeAdded: boolean;
-  items: number;
-  amount: number;
-};
 
-export const approvals: Approval[] = [];
 
 /* ── Stock Movement ───────────────────────────────────────────────────── */
 export type MovementType = "Transfer" | "Inward" | "Outward" | "Adjustment" | "Return";
@@ -247,13 +196,7 @@ export type BarcodeRow = {
   status: BarcodeStatus;
 };
 
-export const barcodes: BarcodeRow[] = [];
 
-/* ── Recent inventory activity (dashboard feed) ───────────────────────── */
-export type ActivityKind = "inward" | "outward" | "adjust" | "approval" | "alert";
-export const recentActivity: { id: number; kind: ActivityKind; title: string; meta: string; time: string }[] = [];
 
 /* ── Smart recommendations (dashboard) ────────────────────────────────── */
-export const recommendations: { id: number; tone: "danger" | "warning" | "info"; title: string; detail: string }[] = [];
 
-export const LAST_UPDATED = "Today, 09:42 AM";

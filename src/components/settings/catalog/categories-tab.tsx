@@ -19,7 +19,7 @@ import { allow, CAP } from "@/lib/capabilities";
 import type { DeviceCategory } from "@/lib/price-list-data";
 
 /** Icons offered for categories — must stay in sync with the shop browser's iconMap. */
-export const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Smartphone, Tablet, Laptop, Monitor, Watch, Headphones, Gamepad2, Plane, Box,
 };
 const ICON_OPTIONS = Object.keys(CATEGORY_ICONS).map((k) => ({ label: k, value: k }));

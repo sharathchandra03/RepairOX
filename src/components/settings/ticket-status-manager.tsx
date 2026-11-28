@@ -19,7 +19,7 @@ import {
   type TicketStatusConfig, type CustomTicketStatus,
 } from "@/lib/ticket-status-config";
 
-export const PRESET_COLORS = [
+const PRESET_COLORS = [
   "#3B82F6", "#2563EB", "#1D4ED8", "#06B6D4", "#0891B2", "#0E7490",
   "#F59E0B", "#D97706", "#F97316", "#EA580C", "#10B981", "#059669",
   "#047857", "#6366F1", "#4F46E5", "#8B5CF6", "#7C3AED", "#EC4899",

@@ -52,9 +52,9 @@ export const PRIORITY_TONE: Record<TicketPriority, string> = {
    touching the Ticket flow. Each entry pairs a stored `value` (persisted on
    the device) with a `label` and a subtle, professional `swatch` colour used
    for visual identification in the dropdown. */
-export type DeviceColourOption = { label: string; value: string; swatch: string };
+type DeviceColourOption = { label: string; value: string; swatch: string };
 
-export const DEVICE_COLOUR_OPTIONS: DeviceColourOption[] = [
+const DEVICE_COLOUR_OPTIONS: DeviceColourOption[] = [
   { label: "Black", value: "black", swatch: "#2B2B2E" },
   { label: "White", value: "white", swatch: "#E7E7EA" },
   { label: "Red", value: "red", swatch: "#B23B3B" },
@@ -62,7 +62,7 @@ export const DEVICE_COLOUR_OPTIONS: DeviceColourOption[] = [
 ];
 
 /** Default colour applied to every new device. */
-export const DEFAULT_DEVICE_COLOUR = "black";
+const DEFAULT_DEVICE_COLOUR = "black";
 
 /** Human-readable label for a stored device colour value. Returns "" when the
  *  value is empty/unknown so historical devices show blank / N/A rather than a
@@ -80,7 +80,7 @@ export function formatDeviceColour(value?: string): string {
   return match ? match.label : fromSettings || value;
 }
 
-export type TicketItem = {
+type TicketItem = {
   device: string;
   model: string;
   serial?: string;
@@ -88,7 +88,7 @@ export type TicketItem = {
   service?: string;
 };
 
-export type TicketPartStatus = "planned" | "used";
+type TicketPartStatus = "planned" | "used";
 
 export type TicketPart = {
   inventoryId: string;
@@ -228,7 +228,7 @@ function parseWarrantyLabel(str: string): string {
 /** Attempt to parse an old warranty string into value + unit (for migration).
  *  e.g. "6 Months" → { value: 6, unit: "months" }
  *  Returns null if parsing fails. */
-export function parseWarrantyString(str: string): { value: number; unit: WarrantyUnit } | null {
+function parseWarrantyString(str: string): { value: number; unit: WarrantyUnit } | null {
   if (!str) return null;
   const match = str.match(/^(\d+)\s*(days?|months?|years?)$/i);
   if (match) {
@@ -341,11 +341,6 @@ export function deriveTicketStatus(devices: DeviceRecord[]): TicketStatus {
    table/filter architecture is extensible without redesign. */
 export type RecordType = "ticket" | "estimate" | "warranty";
 
-export const RECORD_TYPE_LABEL: Record<RecordType, string> = {
-  ticket: "Ticket",
-  estimate: "Estimate",
-  warranty: "Warranty",
-};
 
 /**
  * Resolve the authoritative record type of a row. Legacy rows (created before
@@ -428,7 +423,7 @@ export const WARRANTY_STATUS_OPTIONS: { label: string; value: WarrantyStatus }[]
    is created (spec §56/§57). */
 
 /** Add a structured warranty duration to a start date, returning the end date. */
-export function computeWarrantyEnd(start: Date, value: number, unit: WarrantyUnit): Date {
+function computeWarrantyEnd(start: Date, value: number, unit: WarrantyUnit): Date {
   const end = new Date(start.getTime());
   if (unit === "days") end.setDate(end.getDate() + value);
   else if (unit === "months") end.setMonth(end.getMonth() + value);
@@ -718,7 +713,6 @@ export type Ticket = {
 export const tickets: Ticket[] = [];
 export const revenueMonthly: { m: string; v: number }[] = [];
 export const ordersStatus: { detail: string; assigned: number; received: number }[] = [];
-export const todos: { id: number; title: string; desc: string; flag: "info" | "danger" | "warn" }[] = [];
 
 /** Nav item shape. `permission` is optional — omit it for pages every role in
  *  the item's workspace should see (general activity/browse views). When
@@ -993,10 +987,6 @@ TEAM_SEED[0].passwordHash = hashPassword("creator123", "EMP-001");
    historical invoice is ever reclassified. */
 export type DocumentType = "invoice" | "proforma";
 
-export const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
-  invoice: "Normal Invoice",
-  proforma: "Proforma Invoice",
-};
 
 /** Resolve the authoritative document type of a billing record. */
 export function getDocumentType(inv: Pick<Invoice, "documentType">): DocumentType {
@@ -1113,9 +1103,9 @@ export type InvoiceLineItem = {
    STATUS is DERIVED from these records (see invoice-refunds.ts). camelCase
    mirror of the migration 0075 columns. */
 
-export type RefundLifecycle = "pending" | "processing" | "succeeded" | "failed" | "reversed";
-export type RefundScope = "invoice" | "devices" | "lines";
-export type RefundKind = "full_scope" | "partial";
+type RefundLifecycle = "pending" | "processing" | "succeeded" | "failed" | "reversed";
+type RefundScope = "invoice" | "devices" | "lines";
+type RefundKind = "full_scope" | "partial";
 
 export type InvoiceRefund = {
   id: string;
@@ -1159,7 +1149,7 @@ export type InvoiceRefund = {
   updatedAt?: string;
 };
 
-export type RefundLineComponent = "line" | "repair_cost" | "device_tax" | "discount_adj";
+type RefundLineComponent = "line" | "repair_cost" | "device_tax" | "discount_adj";
 
 export type InvoiceRefundAllocation = {
   id: string;
@@ -1179,7 +1169,7 @@ export type InvoiceRefundAllocation = {
 
 export type ReturnCondition = "uninspected" | "good" | "damaged" | "defective" | "other";
 export type ReturnDisposition = "restock" | "inspection_required" | "damaged_non_saleable" | "do_not_restock";
-export type ReturnDispositionStatus = "pending" | "completed";
+type ReturnDispositionStatus = "pending" | "completed";
 
 export type InvoiceItemReturn = {
   id: string;
@@ -1251,11 +1241,6 @@ export function isRefundedStatus(rs: RefundStatus | undefined | null): boolean {
  *  Tailwind variant (table / View Invoice) + an inline-style variant (print,
  *  where Tailwind classes aren't available). */
 export const REFUND_PILL_RED_TONE = "bg-rose-50 text-rose-700 ring-rose-300";
-export const REFUND_PILL_RED_STYLE = {
-  backgroundColor: "#FEF2F2", // rose-50
-  color: "#B42318",           // rose-700 / RepairOX danger red
-  border: "1px solid #FDA29B", // rose-300
-};
 
 export const RETURN_CONDITION_LABEL: Record<ReturnCondition, string> = {
   uninspected: "Uninspected",
@@ -1345,7 +1330,7 @@ export type InvoiceDeviceRecord = {
 };
 
 /** Helper: create a blank InvoiceDeviceRecord */
-export function createInvoiceDeviceRecord(overrides?: Partial<InvoiceDeviceRecord>): InvoiceDeviceRecord {
+function createInvoiceDeviceRecord(overrides?: Partial<InvoiceDeviceRecord>): InvoiceDeviceRecord {
   return {
     id: `IDEV-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     ticketDeviceId: undefined,
@@ -1375,66 +1360,6 @@ export function createInvoiceDeviceRecord(overrides?: Partial<InvoiceDeviceRecor
   };
 }
 
-/**
- * Convert a Ticket DeviceRecord to an InvoiceDeviceRecord,
- * mapping parts from TicketPart to InvoiceLineItem.
- */
-export function ticketDeviceToInvoiceDevice(dev: DeviceRecord): InvoiceDeviceRecord {
-  // Parts & Services carries ONLY real ticket parts. The ticket estimate is a
-  // commercial reference value and is mapped to `estimateValue` below — it must
-  // NEVER be injected as a synthetic "Repair Service" line item.
-  // Ticket parts are always billed as part lines. `kind: "part"` is stamped so
-  // the profitability engine classifies them correctly; the resolved valuation
-  // `cost`/`costState` is filled in by the invoice create page's fromTicket
-  // effect, which has the Inventory Master to resolve against (inv-design §5.3).
-  // Stamping kind/cost here NEVER affects billed totals (FR-19).
-  const parts: InvoiceLineItem[] = dev.parts.map((p, i) => ({
-    id: `li-${dev.id}-${i}`,
-    sku: p.sku,
-    name: p.name,
-    description: "",
-    qty: p.qty,
-    price: p.unitPrice,
-    discount: 0,
-    total: p.total,
-    kind: "part",
-  }));
-
-  const subtotal = parts.reduce((s, p) => s + p.total, 0);
-
-  return {
-    id: `IDEV-${dev.id}`,
-    // Preserve the durable link back to the originating ticket device so the
-    // invoice remains traceable to the exact device it billed.
-    ticketDeviceId: dev.id,
-    brand: dev.brand,
-    model: dev.model,
-    // Inherit the durable relationship ids from the ticket device — do NOT
-    // re-infer brand/model from the device name text.
-    brandId: dev.brandId,
-    modelId: dev.modelId,
-    imei: dev.imei,
-    imeiType: dev.imeiType,
-    category: dev.category || dev.categoryId || "",
-    issue: dev.issue || dev.description,
-    description: dev.description,
-    jobType: dev.jobType,
-    priority: dev.priority,
-    warranty: dev.warranty,
-    warrantyValue: dev.warrantyValue,
-    warrantyUnit: dev.warrantyUnit,
-    // Copy the persisted colour — do not re-infer it.
-    deviceColour: dev.deviceColour,
-    technician: dev.assignedTo,
-    // The ticket estimate becomes the device's Estimate Value reference — never
-    // an inventory line. Repair Cost starts at 0 (the user sets it explicitly).
-    estimateValue: dev.estimate || 0,
-    repairCost: 0,
-    parts,
-    notes: dev.notes,
-    subtotal,
-  };
-}
 
 /**
  * Unified accessor: returns InvoiceDeviceRecord[] for any invoice.
@@ -1638,14 +1563,6 @@ export function ticketInvoiceCoverage(
   return "partial";
 }
 
-/** True when this specific ticket device has already been billed on an invoice. */
-export function isTicketDeviceInvoiced(
-  ticket: Ticket,
-  deviceId: string,
-  allInvoices: Invoice[],
-): boolean {
-  return getInvoicedTicketDeviceIds(ticket, allInvoices).has(deviceId);
-}
 
 /**
  * The invoice that bills a given ticket device (if any). Prefers the explicit
@@ -1841,12 +1758,6 @@ export function walkInIsHistory(
   return fs === "won" || fs === "lost";
 }
 
-/** Convenience inverse of {@link walkInIsHistory} — still an ACTIVE opportunity. */
-export function walkInIsActive(
-  w: Pick<WalkIn, "status" | "linkedTicketId" | "followUpDate" | "followUpStatus">,
-): boolean {
-  return !walkInIsHistory(w);
-}
 
 /* ─── Walk-In Device (multi-device support) ──────────────────────────────
  * A Walk-In captures a single CUSTOMER VISIT that may involve MULTIPLE devices.
@@ -1995,10 +1906,6 @@ export type WalkIn = {
   updatedAt?: string;
 };
 
-/** True when a walk-in has a follow-up scheduled that is not yet completed. */
-export function hasPendingFollowUp(w: Pick<WalkIn, "followUpDate" | "followUpStatus">): boolean {
-  return !!w.followUpDate && w.followUpStatus !== "done";
-}
 
 /**
  * Combine a follow-up date (YYYY-MM-DD) + optional time (HH:mm) into a Date.
@@ -2074,19 +1981,7 @@ export interface FollowUpRecord {
   comment?: string;
 }
 
-/** How many attempts have already been made (completed history + active one). */
-export function followUpAttemptCount(w: Pick<WalkIn, "followUpHistory" | "followUpAttempt" | "followUpDate" | "followUpStatus">): number {
-  const done = w.followUpHistory?.length ?? 0;
-  // An active (scheduled, not-yet-completed) follow-up counts as the current attempt.
-  const hasActive = !!w.followUpDate && w.followUpStatus !== "done";
-  return hasActive ? Math.max(done + 1, w.followUpAttempt ?? done + 1) : done;
-}
 
-/** True when the walk-in still has attempts available (fewer than the max used). */
-export function canScheduleFollowUp(w: Pick<WalkIn, "followUpHistory" | "followUpAttempt" | "followUpDate" | "followUpStatus" | "status" | "linkedTicketId">): boolean {
-  if (isFollowUpTerminated(w)) return false;
-  return (w.followUpHistory?.length ?? 0) < MAX_FOLLOWUP_ATTEMPTS;
-}
 
 /** A walk-in whose lifecycle is closed by conversion or a terminal final status. */
 export function isFollowUpTerminated(w: Pick<WalkIn, "status" | "linkedTicketId">): boolean {

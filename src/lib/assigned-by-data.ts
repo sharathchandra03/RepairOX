@@ -24,7 +24,7 @@ export type AssignedByOption = {
  *
  * @param existing The current Assigned By options (from the store).
  */
-export function generateAssignedById(existing: AssignedByOption[] = []): string {
+function generateAssignedById(existing: AssignedByOption[] = []): string {
   let max = 100;
   for (const o of existing) {
     const m = /^AB-(\d+)$/.exec(o.id);
@@ -52,11 +52,6 @@ export function createAssignedByOption(name: string, existing: AssignedByOption[
 
 /* ─── Search ─────────────────────────────────────────────────────── */
 
-export function searchAssignedByOptions(options: AssignedByOption[], query: string): AssignedByOption[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return options;
-  return options.filter((o) => o.name.toLowerCase().includes(q));
-}
 
 /* ─── Seed Data (empty — user adds fresh) ────────────────────────── */
 

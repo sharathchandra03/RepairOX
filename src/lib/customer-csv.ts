@@ -21,7 +21,7 @@ import {
 import { pointsFromInvoiceAmount, tierForLifetimeValue, type FindOrCreateInput } from "@/lib/customer-service";
 
 /** Canonical import/export columns, in order. */
-export const CUSTOMER_CSV_COLUMNS = [
+const CUSTOMER_CSV_COLUMNS = [
   "First Name",
   "Last Name",
   "Mobile",
@@ -157,16 +157,12 @@ export function csvRowToInput(row: CustomerCsvRow): FindOrCreateInput | null {
 }
 
 /** One canonical example row for the customer template (shared by CSV + XLSX). */
-export const CUSTOMER_TEMPLATE_EXAMPLE: (string | number)[] = [
+const CUSTOMER_TEMPLATE_EXAMPLE: (string | number)[] = [
   "Priya", "Menon", "+91 98765 43210", "+91 91234 56780", "priya@example.com", "personal",
   "", "", "12 MG Road", "Bengaluru", "Karnataka", "560001", "Referral",
   "Prefers WhatsApp",
 ];
 
-/** Blank template: canonical headers + one example row. */
-export function customerTemplateCSV(): string {
-  return toCSV([...CUSTOMER_CSV_COLUMNS], [CUSTOMER_TEMPLATE_EXAMPLE]);
-}
 
 /** Download the customer IMPORT TEMPLATE as an Excel (.xlsx) file (Excel-only). */
 export function downloadCustomerTemplateXLSX(filename = "customer-import-template"): Promise<void> {
@@ -186,7 +182,7 @@ export function downloadCustomerTemplateXLSX(filename = "customer-import-templat
  *   Lifetime Value (₹) | Loyalty Points | Loyalty Tier
  */
 /** Full export column set (importable base columns + export-only provenance). */
-export const CUSTOMER_EXPORT_COLUMNS: string[] = [
+const CUSTOMER_EXPORT_COLUMNS: string[] = [
   ...CUSTOMER_CSV_COLUMNS,
   "Captured Via",
   "Created At",
@@ -199,7 +195,7 @@ export const CUSTOMER_EXPORT_COLUMNS: string[] = [
 ];
 
 /** Build the export rows (shared by the CSV and XLSX exporters). */
-export function buildCustomerExportRows(
+function buildCustomerExportRows(
   customers: Customer[],
   loyaltyByCustomer?: Record<string, { points: number; tier: string }>,
 ): (string | number | undefined)[][] {

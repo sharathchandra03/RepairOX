@@ -18,7 +18,7 @@ import type { GrantMap } from "@/lib/permissions-context";
 import type { TeamMember } from "@/lib/mock-data";
 
 /** The permission key that makes a role's users eligible lead owners. */
-export const SALES_AGENT_KEY = "leads_sales_agent" as const;
+const SALES_AGENT_KEY = "leads_sales_agent" as const;
 
 export interface SalesAgent {
   /** staff.id — THE identity stored on the lead (assigned_user_id / follow_up_agent_id). */
@@ -38,7 +38,7 @@ export interface SalesAgent {
 /** Exact-key role check. `full_access` / `*` ("all") do NOT make a role a
  *  Sales Agent — an owner is not a Sales Agent merely because they can do
  *  everything. Mirrors the DB's lead_agent_eligible(). */
-export function roleIsSalesAgent(grants: GrantMap, roleId: string): boolean {
+function roleIsSalesAgent(grants: GrantMap, roleId: string): boolean {
   const g = grants[roleId];
   if (!g || g === "all") return false;
   return (g as string[]).includes(SALES_AGENT_KEY);

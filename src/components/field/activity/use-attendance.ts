@@ -70,4 +70,3 @@ export function useAttendance(ym: string, tz: string, storeSel: string[], multiS
   }
   return { nowMs, year, data, ninjas, months, policy, requests, yearLogs, yearMarks, gps, plans, err, loading, load, nameOf, setMark, decide, setWeeklyOff };
 }
-export type AttendanceState = ReturnType<typeof useAttendance>;

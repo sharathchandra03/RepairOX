@@ -238,12 +238,6 @@ export function markAllRead(
   if (changed) { persist(); emitChange(); }
 }
 
-export function clearNotification(id: string) {
-  hydrate();
-  const before = items.length;
-  items = items.filter((n) => n.id !== id);
-  if (items.length !== before) { persist(); emitChange(); }
-}
 
 /**
  * Remove the current account's notifications addressed to the given user/role
@@ -269,7 +263,7 @@ export function clearAllForRecipient(
 }
 
 /** True when a notification is addressed to the given user id or role. */
-export function isForRecipient(n: AppNotification, recipientId?: string, recipientRole?: string): boolean {
+function isForRecipient(n: AppNotification, recipientId?: string, recipientRole?: string): boolean {
   // A notification with neither target is broadcast (visible to everyone).
   if (!n.recipientId && !n.recipientRole) return true;
   if (n.recipientId && recipientId && n.recipientId === recipientId) return true;
@@ -290,7 +284,7 @@ function subscribe(cb: () => void): () => void {
 }
 
 /** Subscribe to the full notification list (React 18 external store). */
-export function useNotifications(): AppNotification[] {
+function useNotifications(): AppNotification[] {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 

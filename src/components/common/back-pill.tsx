@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
  */
 /** Colour-only overrides for Back buttons built on another component (e.g. <Button>). */
 export const BACK_TONE_CLASS = "!border-[#2B3553] !bg-[#2B3553] !text-white hover:!border-[#1B2238] hover:!bg-[#1B2238] [&_svg]:!text-white hover:[&_svg:first-of-type]:animate-[rox-back-arrow_1.3s_ease-in-out_infinite] motion-reduce:hover:[&_svg:first-of-type]:animate-none";
-export function backPillClass(className?: string) {
+function backPillClass(className?: string) {
   return cn(
     "inline-flex h-9 w-fit shrink-0 items-center gap-1.5 rounded-full border border-[#2B3553] bg-[#2B3553] px-4 text-[13px] font-semibold text-white shadow-sm transition",
     "hover:border-[#1B2238] hover:bg-[#1B2238] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2B3553]/40",

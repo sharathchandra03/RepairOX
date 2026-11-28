@@ -52,18 +52,7 @@ export function hashPin(pin: string): { hash: string; salt: string } {
   return { hash, salt };
 }
 
-export function verifyPin(pin: string, hash: string | null, salt: string | null): boolean {
-  if (!hash || !salt) return false;
-  const candidate = createHash("sha256").update(salt + ":" + pin).digest("hex");
-  const a = Buffer.from(candidate, "hex");
-  const b = Buffer.from(hash, "hex");
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
-}
 
-/** A masked, non-reversible placeholder the UI can show for an existing PIN.
- *  We never send the real PIN (or its hash) to the browser. */
-export const PIN_MASK = "••••";
 
 /* ── User-Agent parsing (no external deps) ──────────────────────────────────
    Deliberately small: extracts the common browser + version + OS so the

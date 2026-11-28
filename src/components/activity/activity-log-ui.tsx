@@ -36,7 +36,7 @@ function iconFor(entry: ActivityEntry): React.ComponentType<{ className?: string
 }
 
 /* ─── Single activity row ────────────────────────────────────────── */
-export function ActivityRow({ entry, onClick }: { entry: ActivityEntry; onClick?: () => void }) {
+function ActivityRow({ entry, onClick }: { entry: ActivityEntry; onClick?: () => void }) {
   const Icon = iconFor(entry);
   const s = SEVERITY_STYLE[entry.severity];
   return (

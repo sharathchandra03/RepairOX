@@ -34,20 +34,6 @@ function FieldLabel({ label, filterId, isPinned, onTogglePin }: {
   );
 }
 
-/* ─── Types ──────────────────────────────────────────────────────────── */
-
-export type FilterState = {
-  customerName: string;
-  invoiceId: string;
-  invoiceStatus: string;
-  invoiceType: string;
-  category: string;
-  documentType: string;
-  dateFrom: string;
-  dateTo: string;
-  dynamicFilters: { id: string; value: string; pinned: boolean }[];
-  pinnedIds: string[];
-};
 
 /* ─── Advanced Filters Panel (controlled) ────────────────────────────────
    The quick date strip and the invoice status strip now live on the Invoice

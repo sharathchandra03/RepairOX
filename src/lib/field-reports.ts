@@ -101,14 +101,8 @@ function breakdown(jobs: FieldJob[], keyOf: (j: FieldJob) => { key: string; labe
 export const byNinja = (jobs: FieldJob[], ctx: Pick<AggregateCtx, "finalizedInvoiceOf">, now = new Date()) =>
   breakdown(jobs, (j) => j.ninjaId ? { key: j.ninjaId, label: j.ninjaName || "Field Engineer" } : j.dropNinjaId ? { key: j.dropNinjaId, label: j.dropNinjaName || "Field Engineer" } : { key: "unassigned", label: "Unassigned" }, ctx, now);
 
-export const byStore = (jobs: FieldJob[], ctx: AggregateCtx, now = new Date()) =>
-  breakdown(jobs, (j) => ctx.storeKeyOf(j), ctx, now);
 
-export const byTripType = (jobs: FieldJob[], ctx: Pick<AggregateCtx, "finalizedInvoiceOf">, now = new Date()) =>
-  breakdown(jobs, (j) => { const g: TripGroup = tripGroupOf(j); return { key: `${g}${isWarranty(j) ? ":w" : ""}`, label: `${TRIP_GROUP_LABEL[g]}${isWarranty(j) ? " · Warranty" : ""}` }; }, ctx, now);
 
-export const bySource = (jobs: FieldJob[], ctx: Pick<AggregateCtx, "finalizedInvoiceOf">, now = new Date()) =>
-  breakdown(jobs, (j) => { const s = (j.source || "").trim(); return { key: s.toLowerCase() || "unknown", label: s || "Unknown" }; }, ctx, now);
 
 /* ─── Status mix & funnel ────────────────────────────────────────────── */
 

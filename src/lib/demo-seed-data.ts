@@ -91,24 +91,6 @@ export const DEMO_TEAM: TeamMember[] = [
 
 /* ── Demo grants (full access for the demo role) ─────────────────────── */
 
-export const DEMO_GRANTS: GrantMap = {
-  demo_user: "all",
-  platform_owner: "all",
-};
 
 /* ── Demo access payload (roles + team for permissions-context) ────────── */
 
-export function getDemoAccessPayload() {
-  return {
-    grants: DEMO_GRANTS,
-    customRoles: [{
-      id: "demo_user",
-      label: "Demo User",
-      summary: "Full access demo account for exploring RepairOX.",
-      workspaces: ["leads" as const, "shop" as const, "operations" as const],
-      permissions: "all" as const,
-    }],
-    removedBuiltInRoles: [] as string[],
-    team: DEMO_TEAM,
-  };
-}

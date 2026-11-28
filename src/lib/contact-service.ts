@@ -28,12 +28,12 @@ export interface ContactMatch {
 /** Normalize a person name for fuzzy comparison (lowercase, strip punctuation,
  *  collapse spaces). Mirrors the Customer Master matcher so the two never
  *  disagree on what "the same name" means. */
-export function normalizeContactName(value?: string): string {
+function normalizeContactName(value?: string): string {
   return (value || "").toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
 }
 
 /** Normalize a city for fuzzy comparison. */
-export function normalizeContactCity(value?: string): string {
+function normalizeContactCity(value?: string): string {
   return (value || "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
@@ -113,9 +113,3 @@ export function createProspectContact(seed: ContactSeed): Contact {
   };
 }
 
-/** Resolve a prospect identity without creating a Customer Master record. */
-export function resolveContact(contacts: Contact[], seed: ContactSeed): { contact: Contact; created: boolean } {
-  const match = findContactMatches(contacts, seed)[0];
-  if (match) return { contact: match.contact, created: false };
-  return { contact: createProspectContact(seed), created: true };
-}

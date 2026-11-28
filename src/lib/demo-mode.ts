@@ -40,7 +40,7 @@ export function getDemoRoleIds(): string[] {
 }
 
 /** Set the list of demo role IDs. */
-export function setDemoRoleIds(roleIds: string[]): void {
+function setDemoRoleIds(roleIds: string[]): void {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(DEMO_ROLES_KEY, JSON.stringify(roleIds));
@@ -90,57 +90,15 @@ export function demoKey(key: string): string {
   return key;
 }
 
-/** Get item from localStorage, respecting demo namespace. */
-export function demoGetItem(key: string, isDemo: boolean): string | null {
-  if (typeof window === "undefined") return null;
-  const resolvedKey = isDemo ? demoKey(key) : key;
-  try {
-    return localStorage.getItem(resolvedKey);
-  } catch {
-    return null;
-  }
-}
 
-/** Set item in localStorage, respecting demo namespace. */
-export function demoSetItem(key: string, value: string, isDemo: boolean): void {
-  if (typeof window === "undefined") return;
-  const resolvedKey = isDemo ? demoKey(key) : key;
-  try {
-    localStorage.setItem(resolvedKey, value);
-  } catch { /* storage full */ }
-}
 
-/** Remove item from localStorage, respecting demo namespace. */
-export function demoRemoveItem(key: string, isDemo: boolean): void {
-  if (typeof window === "undefined") return;
-  const resolvedKey = isDemo ? demoKey(key) : key;
-  try {
-    localStorage.removeItem(resolvedKey);
-  } catch { /* ignore */ }
-}
 
 /* ── Seed status ─────────────────────────────────────────────────────── */
 
-/** Check if demo data has been seeded. */
-export function isDemoSeeded(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return localStorage.getItem(DEMO_SEEDED_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
 
-/** Mark demo data as seeded. */
-export function markDemoSeeded(): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(DEMO_SEEDED_KEY, "true");
-  } catch { /* ignore */ }
-}
 
 /** Clear the seeded flag (forces re-seed on next demo login). */
-export function clearDemoSeededFlag(): void {
+function clearDemoSeededFlag(): void {
   if (typeof window === "undefined") return;
   try {
     localStorage.removeItem(DEMO_SEEDED_KEY);
@@ -169,15 +127,3 @@ export function resetDemoData(): void {
 
 /* ── All demo storage keys (for inspecting/debugging) ─────────────────── */
 
-/** List all keys currently in the demo namespace. */
-export function listDemoKeys(): string[] {
-  if (typeof window === "undefined") return [];
-  const keys: string[] = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key && key.startsWith(DEMO_PREFIX)) {
-      keys.push(key);
-    }
-  }
-  return keys;
-}

@@ -12,7 +12,7 @@ import type { Lead } from "@/lib/leads-data";
 import { fullLeadLocation } from "@/lib/leads-data";
 import type { FieldJob } from "@/lib/field-data";
 
-export type LocationSource = "manual" | "maps_url" | "lead" | "map_pin";
+type LocationSource = "manual" | "maps_url" | "lead" | "map_pin";
 
 export interface ServiceLocation {
   address: string;

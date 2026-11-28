@@ -67,7 +67,7 @@ export function thresholdsFromTiers(
   return out;
 }
 
-export type LoyaltyTransactionType = "earn" | "redeem" | "adjustment" | "tier_change";
+type LoyaltyTransactionType = "earn" | "redeem" | "adjustment" | "tier_change";
 
 export interface LoyaltyTransaction {
   id: string;
@@ -83,14 +83,6 @@ export interface LoyaltyTransaction {
   createdBy?: string; // staff ID
 }
 
-export interface LoyaltyAccount {
-  customerId: string;
-  pointsBalance: number;
-  tier: LoyaltyTier;
-  transactions: LoyaltyTransaction[];
-  enrolledAt: string;
-  lastTransactionAt?: string;
-}
 
 /**
  * Calculate which tier a customer should be in based on lifetime value.
@@ -116,26 +108,6 @@ export function pointsFromInvoiceAmount(amount: number, rate: number = 100): num
   return Math.floor(amount / rate);
 }
 
-/**
- * Create a loyalty ledger transaction. Returns the new balance.
- */
-export function recordLoyaltyTransaction(
-  account: LoyaltyAccount | null,
-  transaction: Omit<LoyaltyTransaction, "id" | "pointsBalance" | "createdAt">
-): LoyaltyTransaction {
-  const currentBalance = account?.pointsBalance ?? 0;
-  const newBalance = Math.max(0, currentBalance + transaction.pointsChange);
-  const now = new Date().toISOString();
-
-  const tx: LoyaltyTransaction = {
-    ...transaction,
-    id: `LTX-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 9)}`,
-    pointsBalance: newBalance,
-    createdAt: now,
-  };
-
-  return tx;
-}
 
 /* ──────────────────────────────────────────────────────────────────────────
    Customer Grouping — automatic and manual classification
@@ -312,132 +284,11 @@ export function searchForCustomer(
   return searchCustomers(customers, query);
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
-   Customer Merge (Deduplication Cleanup)
-   ────────────────────────────────────────────────────────────────────────── */
 
-export interface MergeResult {
-  success: boolean;
-  error?: string;
-  mergedCustomerId?: string;
-}
 
-/**
- * Validate a merge request BEFORE performing it.
- *
- * This is validation only — it does NOT touch the database and does NOT
- * perform the merge. The real implementation is `mergeCustomersAction` in
- * `store.tsx` (it needs access to `db`/`shouldUseDb`/live state for
- * tickets, invoices, walk-ins, loyalty and customer groups, which this
- * pure/no-React module doesn't have). Call this first to fail fast on
- * obviously invalid input, then call `mergeCustomersAction` to perform it.
- */
-export function validateMergeRequest(
-  primaryId: string,
-  secondaryId: string
-): MergeResult {
-  if (!primaryId || !secondaryId) {
-    return { success: false, error: "Both customer IDs are required" };
-  }
 
-  if (primaryId === secondaryId) {
-    return { success: false, error: "Cannot merge a customer with itself" };
-  }
 
-  return { success: true, mergedCustomerId: primaryId };
-}
 
-/* ──────────────────────────────────────────────────────────────────────────
-   Customer Lifecycle Events
-   ────────────────────────────────────────────────────────────────────────── */
-
-/**
- * Record a customer activity/source when they interact with a module.
- * Use: when a Walk-In is created, Ticket is created, Invoice is created, etc.
- * This helps track the customer journey without duplicating the customer.
- */
-export interface CustomerActivityRecord {
-  customerId: string;
-  activityType: "walk_in" | "ticket" | "invoice" | "field" | "warranty" | "lead_contact";
-  recordId: string; // the walk-in ID, ticket ID, etc.
-  recordDate: string;
-  recordAmount?: number; // for invoices
-}
-
-/**
- * When a module creates a transaction for a customer, it should record
- * this activity. The store layer will consolidate these into customer
- * stats (totalTickets, totalInvoices, lastVisit, lifetimeValue).
- *
- * This is a placeholder for the actual activity log implementation.
- */
-export function recordCustomerActivity(
-  _activity: CustomerActivityRecord
-): void {
-  // TODO: Persist to customer_activities table or similar
-  // This allows for:
-  // - Customer timeline view (all activities in order)
-  // - Stats recalculation (totalTickets, totalInvoices, lifetime value)
-  // - Last activity timestamp
-}
-
-/* ──────────────────────────────────────────────────────────────────────────
-   Customer Stats Recalculation
-   ────────────────────────────────────────────────────────────────────────── */
-
-export interface CustomerStatsUpdate {
-  totalTickets: number;
-  totalInvoices: number;
-  totalRepairs: number;
-  lifetimeValue: number;
-  lastVisit: string;
-}
-
-/**
- * Recalculate customer stats from all their transactions.
- * Called after major events (invoice finalized, ticket completed, etc.).
- * This ensures stats stay accurate without manual intervention.
- */
-export function recalculateCustomerStats(
-  customerId: string,
-  tickets: Array<{ id: string; status: string }>,
-  invoices: Array<{ id: string; total: number; status: string }>,
-  walkIns: Array<{ id: string; date: string }>,
-  repairs: Array<{ id: string; date: string }>
-): CustomerStatsUpdate {
-  // Real TicketStatus terminal values are "repaired_collected" and
-  // "return_collected" — there is no "completed"/"closed" status.
-  const completedTickets = tickets.filter(
-    (t) => t.status === "repaired_collected" || t.status === "return_collected"
-  ).length;
-
-  // "Finalized" = fully paid. InvoiceStatus is
-  // "draft" | "sent" | "paid" | "partial" | "overdue" | "cancelled" — there
-  // is no separate "finalized"/"completed" status in this codebase. Loyalty
-  // points and lifetime value must only count invoices that have actually
-  // been paid in full; partial/overdue/draft/cancelled never count.
-  const finalizedInvoices = invoices.filter((i) => i.status === "paid");
-  const totalInvoiceAmount = finalizedInvoices.reduce((sum, i) => sum + (i.total || 0), 0);
-
-  const allDates = [
-    ...tickets.map((t) => t.id),
-    ...walkIns.map((w) => w.date),
-    ...repairs.map((r) => r.date),
-  ];
-  const lastActivityDate =
-    allDates.length > 0
-      ? new Date(Math.max(...allDates.map((d) => (typeof d === "string" ? new Date(d).getTime() : 0))))
-          .toISOString()
-      : new Date().toISOString();
-
-  return {
-    totalTickets: completedTickets,
-    totalInvoices: finalizedInvoices.length,
-    totalRepairs: repairs.length,
-    lifetimeValue: totalInvoiceAmount,
-    lastVisit: lastActivityDate,
-  };
-}
 
 /* ──────────────────────────────────────────────────────────────────────────
    Helpers: Customer Identity & Display
@@ -451,16 +302,6 @@ export function formatCustomerName(customer: Customer): string {
   return `${customer.firstName} ${customer.lastName}`.trim();
 }
 
-/**
- * Get a short identifier for a customer (for tables, badges, etc.).
- */
-export function customerShortName(customer: Customer): string {
-  const name = formatCustomerName(customer);
-  if (name.length <= 20) return name;
-  const parts = name.split(" ");
-  if (parts.length >= 2) return `${parts[0]} ${parts[1]?.[0]}.`;
-  return name.substring(0, 20) + "…";
-}
 
 /**
  * Format customer phone for display (e.g., "+91 XXXXX XXXXX").

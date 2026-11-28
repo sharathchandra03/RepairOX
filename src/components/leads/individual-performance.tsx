@@ -33,7 +33,7 @@ function pct(v: number): string {
 }
 
 /* ── Section frame (shared with the page's other blocks) ───────────────── */
-export function PerfSection({
+function PerfSection({
   title, subtitle, children, className,
 }: {
   title: string;
@@ -119,7 +119,7 @@ function SupportMetric({ s }: { s: KpiSupport }) {
   );
 }
 
-export function KpiPerformanceCard({
+function KpiPerformanceCard({
   label, icon: Icon, accent, primaryValue, primaryDescription, support,
   progress, progressAlert, title, onClick, loading,
 }: KpiCardProps) {

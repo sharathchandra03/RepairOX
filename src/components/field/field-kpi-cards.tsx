@@ -9,7 +9,7 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type KpiTone = "sky" | "slate" | "amber" | "teal" | "violet" | "rose" | "emerald";
+type KpiTone = "sky" | "slate" | "amber" | "teal" | "violet" | "rose" | "emerald";
 
 /* Literal class strings so Tailwind can see them. */
 const TONES: Record<KpiTone, { card: string; border: string; glow: string; tile: string; num: string; label: string; bar: string; track: string; ring: string }> = {

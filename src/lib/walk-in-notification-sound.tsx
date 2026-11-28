@@ -41,7 +41,7 @@ export const BUILT_IN_WALKIN_SOUNDS: WalkInSoundOption[] = [
   { id: "soft-alert", label: "Soft Alert" },
 ];
 
-export const DEFAULT_WALKIN_SOUND: WalkInSoundId = "soft-chime";
+const DEFAULT_WALKIN_SOUND: WalkInSoundId = "soft-chime";
 
 /* ─── Web Audio synthesis of the built-in sounds ─────────────────────────── */
 
@@ -65,7 +65,7 @@ function getAudioContext(): AudioContext | null {
    one-time set of gesture listeners that create + resume the AudioContext so a
    follow-up sound that fires later (e.g. from a background timer) can actually
    play. Safe to call multiple times. */
-export function unlockWalkInAudio(): void {
+function unlockWalkInAudio(): void {
   if (typeof window === "undefined" || unlockBound) return;
   unlockBound = true;
   const unlock = () => {

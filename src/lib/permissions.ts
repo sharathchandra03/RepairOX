@@ -1150,9 +1150,6 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
 ];
 
 export const ALL_PERMISSIONS: PermissionDef[] = PERMISSION_GROUPS.flatMap((g) => g.permissions);
-export const PERMISSION_LABEL: Record<PermissionKey, string> = Object.fromEntries(
-  ALL_PERMISSIONS.map((p) => [p.key, p.label])
-) as Record<PermissionKey, string>;
 
 /* ── Roles ───────────────────────────────────────────────────────────────
    Permissions are assigned by the Super Admin / Master Shop Owner — end
@@ -1466,18 +1463,12 @@ export const ROLES: RoleDef[] = [
   },
 ];
 
-export const ROLE_MAP: Record<string, RoleDef> = Object.fromEntries(ROLES.map((r) => [r.id, r]));
+const ROLE_MAP: Record<string, RoleDef> = Object.fromEntries(ROLES.map((r) => [r.id, r]));
 
-export function getRole(roleId: string): RoleDef | undefined {
+function getRole(roleId: string): RoleDef | undefined {
   return ROLE_MAP[roleId];
 }
 
-export function hasPermission(roleId: string, key: PermissionKey): boolean {
-  const role = getRole(roleId);
-  if (!role) return false;
-  if (role.permissions === "all") return true;
-  return role.permissions.includes(key) || role.permissions.includes("full_access");
-}
 
 export function getAllowedWorkspaces(roleId: string): WorkspaceDef[] {
   const role = getRole(roleId);
@@ -1508,7 +1499,3 @@ export function currentRole(): RoleDef {
   return getRole(CURRENT_USER.roleId) ?? ROLES[ROLES.length - 1];
 }
 
-/** @deprecated Use `usePermissions().allowedWorkspaces` instead. */
-export function currentAllowedWorkspaces(): WorkspaceDef[] {
-  return getAllowedWorkspaces(CURRENT_USER.roleId);
-}

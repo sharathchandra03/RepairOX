@@ -16,7 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase, isSupabaseConfigured } from "./supabase";
 
 export const TICKET_PHOTO_MAX = 3;
-export const TICKET_PHOTO_MAX_BYTES = 1_000_000;
+const TICKET_PHOTO_MAX_BYTES = 1_000_000;
 export const TICKET_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 const BUCKET = "ticket-photos";
 const LS_KEY = "repairox-ticket-photos";
@@ -95,7 +95,7 @@ export type PhotoCrop = { zoom: number; cx: number; cy: number };
 export const PHOTO_FRAME_ASPECT = 4 / 3;
 
 /** Source rectangle (image px) for a crop on an image of iw × ih. */
-export function cropRect(iw: number, ih: number, crop: PhotoCrop, aspect = PHOTO_FRAME_ASPECT) {
+function cropRect(iw: number, ih: number, crop: PhotoCrop, aspect = PHOTO_FRAME_ASPECT) {
   // Frame of width `aspect`, height 1 → cover scale, then zoom.
   const s = Math.max(aspect / iw, 1 / ih) * Math.max(1, crop.zoom);
   const sw = aspect / s, sh = 1 / s;

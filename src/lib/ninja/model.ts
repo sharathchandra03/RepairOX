@@ -13,7 +13,7 @@ export type TripStatus =
   | "service_not_completed" | "completed" | "failed_attempt" | "customer_unavailable"
   | "rescheduled" | "return_to_store" | "cancelled";
 
-export interface TripJob {
+interface TripJob {
   job_no: string | null;
   customer: string | null;
   phone: string | null;
@@ -119,10 +119,8 @@ export const TRACKING_STATUSES: TripStatus[] = [
 ];
 /** Statuses where the Ninja is physically travelling (the only ones a customer may see). */
 export const MOVING_STATUSES: TripStatus[] = ["en_route_customer", "en_route_store", "device_received_by_ninja"];
-export const TERMINAL: TripStatus[] = ["completed", "cancelled", "rescheduled", "failed_attempt", "customer_unavailable", "return_to_store"];
+const TERMINAL: TripStatus[] = ["completed", "cancelled", "rescheduled", "failed_attempt", "customer_unavailable", "return_to_store"];
 
-export function isActiveTrip(t: NinjaTrip): boolean { return inProgress(t); }
-export function isDone(t: NinjaTrip): boolean { return t.status === "completed"; }
 export function isClosed(t: NinjaTrip): boolean { return TERMINAL.includes(t.status); }
 export function isNew(t: NinjaTrip): boolean { return t.status === "assigned"; }
 /** A trip the Ninja is currently executing (accepted and not yet closed). */
@@ -130,7 +128,7 @@ export function inProgress(t: NinjaTrip): boolean {
   return !["assigned", "awaiting_assignment", "accepted"].includes(t.status) && !isClosed(t);
 }
 
-export type StepKind = "transition" | "collect" | "deliver" | "submit_store" | "receive_store" | "wait" | "service_outcome";
+type StepKind = "transition" | "collect" | "deliver" | "submit_store" | "receive_store" | "wait" | "service_outcome";
 
 export interface NextStep {
   kind: StepKind;
@@ -318,7 +316,7 @@ export function assignedStamp(iso: string | number): string {
    friendly popup; it never blocks when it cannot verify (no fix, poor accuracy, or
    no coordinates for the destination). */
 export const ARRIVAL_RADIUS_M = 300;
-export const ARRIVAL_MAX_ACCURACY_M = 200;
+const ARRIVAL_MAX_ACCURACY_M = 200;
 export type ArrivalResult = { ok: true } | { ok: false; meters: number };
 export function arrivalCheck(fix: { lat: number; lng: number } | null, accuracy: number | null, dest: { lat: number | null | undefined; lng: number | null | undefined } | null): ArrivalResult {
   if (!fix || !dest || dest.lat == null || dest.lng == null) return { ok: true };           // cannot verify → allow

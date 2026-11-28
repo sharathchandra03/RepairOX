@@ -44,7 +44,7 @@ function ticketDeviceSummary(t: Ticket): string {
   return t.model || devices[0]?.model || t.service || "";
 }
 
-export const TICKET_EXPORT_COLUMNS = [
+const TICKET_EXPORT_COLUMNS = [
   "Store", "Ticket #", "Record Type", "Type", "Customer", "Phone",
   "Device / Service", "Issue", "Status", "Priority", "Technician",
   "Due Date", "Created", "Amount",
@@ -53,7 +53,7 @@ export const TICKET_EXPORT_COLUMNS = [
 /** Build the export rows for a set of tickets. `storeName` resolves the Store
  *  column; when multi-store is off the caller can pass a resolver that returns
  *  "" and simply not surface the column difference (kept for parity/backup). */
-export function buildTicketExportRows(tickets: Ticket[], storeName: StoreNameFn): (string | number)[][] {
+function buildTicketExportRows(tickets: Ticket[], storeName: StoreNameFn): (string | number)[][] {
   return tickets.map((t) => [
     storeName(t.branchId),
     t.ticketNo ?? t.id,
@@ -98,13 +98,13 @@ function invoiceStatusLabel(inv: Invoice): string {
   return INVOICE_STATUS_LABEL[inv.status] ?? inv.status ?? "";
 }
 
-export const INVOICE_EXPORT_COLUMNS = [
+const INVOICE_EXPORT_COLUMNS = [
   "Store", "Invoice #", "Document Type", "Type", "Customer", "Phone",
   "Device / Service", "Status", "Payment Mode", "Linked Ticket",
   "Created", "Due Date", "Subtotal", "Discount", "Tax", "Total", "Paid", "Balance",
 ];
 
-export function buildInvoiceExportRows(invoices: Invoice[], storeName: StoreNameFn): (string | number)[][] {
+function buildInvoiceExportRows(invoices: Invoice[], storeName: StoreNameFn): (string | number)[][] {
   return invoices.map((inv) => [
     storeName(inv.branchId),
     inv.id,

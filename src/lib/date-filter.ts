@@ -66,7 +66,7 @@ export const STANDARD_DATE_STRIP: { label: string; value: ListDatePreset }[] = [
  * introduced). Custom ranges travel via explicit from/to dates and so are
  * unaffected by this mapping.
  */
-export function mapDashboardRangeToListPreset(preset: DashboardDatePreset): ListDatePreset {
+function mapDashboardRangeToListPreset(preset: DashboardDatePreset): ListDatePreset {
   switch (preset) {
     case "today": return "today";
     case "yesterday": return "yesterday";

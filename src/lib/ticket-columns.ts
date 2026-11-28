@@ -57,7 +57,7 @@ export const ALL_COLUMNS: ColumnDef[] = [
 export const CONTEXT_COLUMNS: ColumnId[] = ["store"];
 
 /** Catalog columns that participate in the configurable (single-store) table. */
-export const CONFIGURABLE_COLUMNS: ColumnDef[] = ALL_COLUMNS.filter(
+const CONFIGURABLE_COLUMNS: ColumnDef[] = ALL_COLUMNS.filter(
   (c) => !CONTEXT_COLUMNS.includes(c.id)
 );
 

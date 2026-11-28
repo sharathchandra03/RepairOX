@@ -65,8 +65,8 @@ import { DEFAULT_ISSUES } from "@/lib/issue-library";
 
 /* ─── Types ──────────────────────────────────────────────────────────── */
 
-export type OrderStatus = { detail: string; assigned: number; received: number };
-export type RevenueMonth = { m: string; v: number };
+type OrderStatus = { detail: string; assigned: number; received: number };
+type RevenueMonth = { m: string; v: number };
 
 interface StoreState {
   tickets: Ticket[];
@@ -932,7 +932,7 @@ function ticketSeq(value: string | null | undefined, prefix?: string | null, let
  * next number aligned with the visible T-001…T-NNN run. Falls back to a
  * best-effort value only when Supabase is unavailable.
  */
-export async function nextTicketIdFromDb(storeId?: string | null, prefix?: string | null, letter: string = "T"): Promise<string> {
+async function nextTicketIdFromDb(storeId?: string | null, prefix?: string | null, letter: string = "T"): Promise<string> {
   let maxNum = 0;
   if (supabase) {
     // STORE-AWARE numbering: when a concrete store is active, the sequence is

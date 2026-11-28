@@ -1,8 +1,8 @@
 /* ─── Company Master ──────────────────────────────────────────────── */
 
-export type CompanyStatus = "active" | "prospect" | "inactive";
-export type CompanyType = "pvt_ltd" | "llp" | "proprietorship" | "partnership" | "public_ltd" | "ngo" | "government" | "other";
-export type BusinessSize = "micro" | "small" | "medium" | "large" | "enterprise";
+type CompanyStatus = "active" | "prospect" | "inactive";
+type CompanyType = "pvt_ltd" | "llp" | "proprietorship" | "partnership" | "public_ltd" | "ngo" | "government" | "other";
+type BusinessSize = "micro" | "small" | "medium" | "large" | "enterprise";
 
 export type PhoneEntry = {
   id: number;
@@ -108,7 +108,7 @@ export type Company = {
 
 let _companyCounter = 2000;
 
-export function generateCompanyId(): string {
+function generateCompanyId(): string {
   _companyCounter += 1;
   const ts = Date.now().toString(36).slice(-4).toUpperCase();
   const seq = String(_companyCounter).padStart(4, "0");
@@ -215,20 +215,6 @@ export function findCompanyDuplicates(
 
 /* ─── Search ─────────────────────────────────────────────────────── */
 
-export function searchCompanies(companies: Company[], query: string): Company[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-
-  return companies.filter((c) => {
-    if (c.id.toLowerCase().includes(q)) return true;
-    if (c.name.toLowerCase().includes(q)) return true;
-    if (c.industry.toLowerCase().includes(q)) return true;
-    if (c.address.city.toLowerCase().includes(q)) return true;
-    if (c.gstNumber.toLowerCase().includes(q)) return true;
-    if (c.owner.toLowerCase().includes(q)) return true;
-    return false;
-  });
-}
 
 /* ─── Seed Data (empty — real companies live in Supabase) ────────── */
 

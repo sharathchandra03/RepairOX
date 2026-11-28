@@ -90,7 +90,7 @@ export function getCachedColours(): DeviceColourItem[] | null {
 /**
  * Invalidate the in-memory cache (call after saving changes).
  */
-export function invalidateColourCache(): void {
+function invalidateColourCache(): void {
   _cache = null;
   _cachePromise = null;
 }

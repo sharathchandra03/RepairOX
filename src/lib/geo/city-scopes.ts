@@ -14,8 +14,8 @@
  * pin saved from the picker.
  * ──────────────────────────────────────────────────────────────────────── */
 
-export const NOMINATIM = "https://nominatim.openstreetmap.org";
-export const PHOTON = "https://photon.komoot.io";
+const NOMINATIM = "https://nominatim.openstreetmap.org";
+const PHOTON = "https://photon.komoot.io";
 
 /* ── City scopes ─────────────────────────────────────────────────────────── */
 
@@ -48,9 +48,9 @@ export const DEFAULT_CITY_SCOPES: CityScope[] = [
   },
 ];
 
-export const CITY_SCOPES_KEY = "repairox-location-target-cities";
+const CITY_SCOPES_KEY = "repairox-location-target-cities";
 
-export function isValidScope(s: any): s is CityScope {
+function isValidScope(s: any): s is CityScope {
   return (
     s &&
     typeof s.id === "string" &&
@@ -95,7 +95,7 @@ export function allCitiesBboxOf(scopes: CityScope[]): Bbox {
 }
 
 /** Is a point inside a bbox? */
-export function inBbox(lat: number, lng: number, b: Bbox): boolean {
+function inBbox(lat: number, lng: number, b: Bbox): boolean {
   return lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3];
 }
 
@@ -155,7 +155,7 @@ export interface GeoPoint {
 /** Geocode a free-text address/landmark/city string. Optionally bias/bound to
  *  a bbox. Tries Nominatim first (good for postal addresses), then Photon
  *  (fuzzy / POI). Returns the best single hit, or null. */
-export async function geocodeText(query: string, bbox?: Bbox): Promise<GeoPoint | null> {
+async function geocodeText(query: string, bbox?: Bbox): Promise<GeoPoint | null> {
   const q = query.trim();
   if (!q) return null;
 
@@ -238,7 +238,7 @@ function saveGeoCache(cache: GeoCache): void {
 }
 
 /** Normalize a location string into a stable cache key. */
-export function geoCacheKey(text: string): string {
+function geoCacheKey(text: string): string {
   return text.trim().toLowerCase().replace(/\s+/g, " ");
 }
 

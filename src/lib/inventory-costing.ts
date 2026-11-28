@@ -58,7 +58,7 @@ export const AVG_COST_WINDOW_DAYS = 90;
 /** True for a layer that represents a real buying price (purchase / GRN / opening).
  *  Adjustment and transfer layers are not purchases. Legacy layers without a
  *  source are treated as purchases. */
-export function isPurchaseLayer(l: StockLayerLike): boolean {
+function isPurchaseLayer(l: StockLayerLike): boolean {
   return !l.source || l.source === "purchase" || l.source === "opening";
 }
 
@@ -88,7 +88,7 @@ export function averagePurchaseCost(
 }
 
 /** Most recent purchase buying price on the ledger (undefined when none). */
-export function lastPurchaseCost(itemId: string, layers: readonly StockLayerLike[]): number | undefined {
+function lastPurchaseCost(itemId: string, layers: readonly StockLayerLike[]): number | undefined {
   let best: StockLayerLike | undefined;
   for (const l of layers) {
     if (l.item_id !== itemId || !isPurchaseLayer(l) || l.qty_in <= 0) continue;
@@ -161,7 +161,7 @@ export interface CostingLineLike {
 }
 
 /** The device-level repair/labour charge the invoice bills outside line items. */
-export interface CostingDeviceLike {
+interface CostingDeviceLike {
   repairCost?: number;
 }
 
@@ -183,7 +183,7 @@ export interface CostingInvoiceLike {
 }
 
 /** A single row rendered in the profitability breakdown. */
-export interface ProfitBreakdownLine {
+interface ProfitBreakdownLine {
   kind: ItemKind;
   qty: number;
   revenue: number;

@@ -25,7 +25,7 @@ const STORAGE_KEY = "repairox-diagnostic-reports";
 /** Broadcast within the tab so multiple mounts stay in sync without a reload. */
 const SYNC_EVENT = "repairox:diagnostic-reports";
 
-export interface DiagnosticReportMarker {
+interface DiagnosticReportMarker {
   ticketId: string;
   /** ISO timestamp of the most recent generation. */
   generatedAt: string;

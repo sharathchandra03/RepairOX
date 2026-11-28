@@ -117,10 +117,10 @@ const FIELD_ASSIGNED_ONLY: FieldJobStatus[] = [
   "pending_assignment", "assigned", "pickup_scheduled", "drop_scheduled", "ready_for_drop", "failed_pickup", "failed_drop",
 ];
 
-export type FieldMilestone = "assigned" | "in_transit" | "at_store" | "completed" | "cancelled" | "none";
+type FieldMilestone = "assigned" | "in_transit" | "at_store" | "completed" | "cancelled" | "none";
 
 /** Coarse lead-facing milestone for a Field Job status. */
-export function fieldMilestone(status: FieldJobStatus | ""): FieldMilestone {
+function fieldMilestone(status: FieldJobStatus | ""): FieldMilestone {
   if (!status) return "none";
   if (status === "cancelled") return "cancelled";
   if (status === "completed") return "completed";
@@ -167,7 +167,7 @@ export type LeadResultKind =
   | "invoice"     // a FINALIZED invoice exists → revenue realized
   | "lost";       // permanently closed without conversion
 
-export interface LeadResult {
+interface LeadResult {
   kind: LeadResultKind;
   /** Primary line — money for an invoice, else a short label. */
   primary: string;
@@ -271,7 +271,7 @@ const INTERNAL_TICKET_ID_RE = /^TK-[a-z0-9]+-[a-z0-9]+$/i;
  *     value is already a human number — never the raw `TK-…` primary key.
  *  Returns "" when no clean number is available (the caller then shows just
  *  "Ticket Created" without an ugly code). */
-export function displayTicketNo(lead: Lead, ticket: Ticket | null): string {
+function displayTicketNo(lead: Lead, ticket: Ticket | null): string {
   if (ticket) return ticket.ticketNo || "";
   const stored = lead.linkedTicketId || "";
   if (!stored || INTERNAL_TICKET_ID_RE.test(stored)) return "";
@@ -325,7 +325,7 @@ export function resolveLeadWalkIn(lead: Lead, walkIns: WalkIn[]): WalkIn | null 
 
 /* ─── ACTION / RESULT labels ───────────────────────────────────────────── */
 
-export const LEAD_ACTION_LABEL: Record<LeadActionKind, string> = {
+const LEAD_ACTION_LABEL: Record<LeadActionKind, string> = {
   na: "N/A",
   not_contacted: "Not Contacted",
   follow_up: "Follow-up",

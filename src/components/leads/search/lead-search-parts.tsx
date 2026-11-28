@@ -11,7 +11,7 @@ import {
 } from "@/lib/lead-search";
 
 /** Query-match highlighting that never breaks layout (plain <mark>). */
-export function Highlight({ text, query }: { text: string; query: string }) {
+function Highlight({ text, query }: { text: string; query: string }) {
   const segs = highlightSegments(text, query);
   return (
     <>
@@ -57,7 +57,7 @@ export function ago(iso: string | null | undefined): string {
   return fmtDate(iso);
 }
 
-export function MatchChip({ label }: { label: string }) {
+function MatchChip({ label }: { label: string }) {
   return (
     <span className="inline-flex shrink-0 items-center rounded-full bg-[#EEF1FD] px-2 py-0.5 text-[10px] font-semibold text-[#4361EE] ring-1 ring-inset ring-[#4361EE]/20">
       {label}
@@ -74,7 +74,7 @@ function Pill({ children, className }: { children: ReactNode; className?: string
 }
 
 /** Read-only chip for leads the viewer can see only as a shared reference. */
-export function ReferenceBadge({ owner }: { owner?: string | null }) {
+function ReferenceBadge({ owner }: { owner?: string | null }) {
   return (
     <span
       title={owner ? `Owned by ${owner}. You can review this lead but not edit it.` : "Read-only reference"}
@@ -85,7 +85,7 @@ export function ReferenceBadge({ owner }: { owner?: string | null }) {
   );
 }
 
-export function EntityIcon({ kind }: { kind: "customer" | "lead" | "contact" | "followup" }) {
+function EntityIcon({ kind }: { kind: "customer" | "lead" | "contact" | "followup" }) {
   const base = "grid h-8 w-8 shrink-0 place-items-center rounded-lg";
   if (kind === "customer") return <span className={cn(base, "bg-emerald-50 text-emerald-700")}><UserRound className="h-4 w-4" /></span>;
   if (kind === "lead") return <span className={cn(base, "bg-[#EEF1FD] text-[#4361EE]")}><Briefcase className="h-4 w-4" /></span>;
@@ -177,7 +177,7 @@ export function ContactHitBody({ item, query }: { item: ContactHit; query: strin
 }
 
 /** Due-today / overdue / upcoming — derived from the stored schedule, never stored. */
-export function followUpState(f: Pick<FollowUpHit, "status" | "scheduled_at" | "is_open">): { label: string; cls: string } {
+function followUpState(f: Pick<FollowUpHit, "status" | "scheduled_at" | "is_open">): { label: string; cls: string } {
   if (!f.is_open) {
     return f.status === "completed"
       ? { label: "Completed", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" }
@@ -212,10 +212,3 @@ export function FollowUpHitBody({ item, query }: { item: FollowUpHit; query: str
   );
 }
 
-export function LockedNote({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
-      <Lock className="h-3 w-3" /> {children}
-    </p>
-  );
-}

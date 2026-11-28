@@ -41,7 +41,7 @@ export interface FeatureEntry {
 }
 
 /** Per-role visibility configuration: featureId → VisibilityMode */
-export type FeatureVisibilityMap = Record<string, VisibilityMode>;
+type FeatureVisibilityMap = Record<string, VisibilityMode>;
 
 /** The full store/workspace configuration: roleId → featureId → mode */
 export type StoreFeatureVisibility = Record<string, FeatureVisibilityMap>;
@@ -127,7 +127,7 @@ export const FEATURE_BY_HREF: Record<string, FeatureEntry> = Object.fromEntries(
 );
 
 /** Lookup map: featureId → FeatureEntry. */
-export const FEATURE_BY_ID: Record<string, FeatureEntry> = Object.fromEntries(
+const FEATURE_BY_ID: Record<string, FeatureEntry> = Object.fromEntries(
   FEATURE_REGISTRY.map((f) => [f.id, f])
 );
 
@@ -143,13 +143,6 @@ export function featuresByWorkspace(): Record<WorkspaceId, FeatureEntry[]> {
 /* ── Default visibility ──────────────────────────────────────────────────
    By default everything is visible. The system only stores overrides. */
 
-export function getDefaultVisibility(): FeatureVisibilityMap {
-  const map: FeatureVisibilityMap = {};
-  for (const f of FEATURE_REGISTRY) {
-    map[f.id] = "visible";
-  }
-  return map;
-}
 
 /** Resolve the visibility of a feature for a given role.
  *  Falls back to "visible" when no override is stored. */
@@ -507,7 +500,7 @@ const WORKSPACE_FALLBACK: Record<WorkspaceId, ComingSoonContent> = {
 };
 
 /** Get dynamic Coming Soon content for a feature. Falls back gracefully. */
-export function getComingSoonContent(featureId: string): ComingSoonContent {
+function getComingSoonContent(featureId: string): ComingSoonContent {
   // Direct match
   if (CONTENT_MAP[featureId]) return CONTENT_MAP[featureId];
 

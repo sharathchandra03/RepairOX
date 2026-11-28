@@ -26,7 +26,7 @@ export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${p
 
 /* ─── Attention queue ─────────────────────────────────────────────────── */
 
-export type AttentionKey = "delayed" | "unassigned" | "failed" | "no_ticket" | "drop_unassigned" | "no_date";
+type AttentionKey = "delayed" | "unassigned" | "failed" | "no_ticket" | "drop_unassigned" | "no_date";
 export type AttentionTone = "rose" | "amber" | "violet" | "sky" | "slate";
 
 export interface AttentionDef {
@@ -161,7 +161,7 @@ export function dailySeries(jobs: FieldJob[], ctx: Pick<AggregateCtx, "finalized
 
 /* ─── Month vs previous month ─────────────────────────────────────────── */
 
-export interface MonthStats { trips: number; completed: number; assigned: number; business: number | null; completionRate: number | null }
+interface MonthStats { trips: number; completed: number; assigned: number; business: number | null; completionRate: number | null }
 export interface MonthCompare { current: MonthStats; previous: MonthStats; tripsDelta: number | null; businessDelta: number | null; rateDeltaPts: number | null }
 
 function monthStats(jobs: FieldJob[], preset: "month" | "lastmonth", ctx: AggregateCtx, today: Date): MonthStats {

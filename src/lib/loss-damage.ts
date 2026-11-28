@@ -25,21 +25,19 @@ export type IncidentKind = "loss" | "damage";
 export const KIND_LABEL: Record<IncidentKind, string> = { loss: "Loss", damage: "Damage" };
 
 /** Loss = stock that is gone. Damage = stock that is physically unusable. */
-export const LOSS_REASONS = ["Missing stock", "Unexplained shortage", "Theft", "Lost in transit"] as const;
-export const DAMAGE_REASONS = [
+const LOSS_REASONS = ["Missing stock", "Unexplained shortage", "Theft", "Lost in transit"] as const;
+const DAMAGE_REASONS = [
   "Physical damage", "Handling damage", "Liquid damage", "Transit damage", "Defective on arrival", "Expired / defective", "Used for testing",
 ] as const;
 export const reasonsFor = (k: IncidentKind): readonly string[] => (k === "loss" ? LOSS_REASONS : DAMAGE_REASONS);
 
-/* ── Workflow status groups ─────────────────────────────────────────────── */
-export type IncidentStatus = "reported" | "verified" | "investigating" | "quarantined" | "approved" | "restored" | "rejected" | "posted";
 
 /** Stock was (or is being) written off: counts as confirmed financial loss. */
 export const CONFIRMED: ReadonlySet<string> = new Set(["approved", "posted"]);
 /** Still waiting on a person. */
-export const OPEN: ReadonlySet<string> = new Set(["reported", "verified", "investigating", "quarantined"]);
+const OPEN: ReadonlySet<string> = new Set(["reported", "verified", "investigating", "quarantined"]);
 /** A manager has to act (verify/approve). Quarantined waits on a repair, not on approval. */
-export const NEEDS_DECISION: ReadonlySet<string> = new Set(["reported", "verified", "investigating"]);
+const NEEDS_DECISION: ReadonlySet<string> = new Set(["reported", "verified", "investigating"]);
 
 export type StatusFilter = "all" | "needs_action" | "quarantined" | "confirmed" | "rejected";
 export const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
@@ -60,7 +58,7 @@ export function matchesStatusFilter(status: string, f: StatusFilter): boolean {
 }
 
 /* ── The flat, reportable incident ──────────────────────────────────────── */
-export type HistoryEntry = { at: string; by: string; status: string; note?: string; self?: boolean };
+type HistoryEntry = { at: string; by: string; status: string; note?: string; self?: boolean };
 
 export type Incident = {
   id: string;
@@ -124,7 +122,7 @@ export function incidentFromDoc(d: InvDoc): Incident {
 }
 
 /** A write-off from before the workflow existed: only a stock movement remains. */
-export function incidentFromMovement(m: StockMovement): Incident {
+function incidentFromMovement(m: StockMovement): Incident {
   const reason = writeOffReason(m);
   const ts = parseMovementDate(m.date)?.getTime() ?? 0;
   return {
@@ -134,7 +132,7 @@ export function incidentFromMovement(m: StockMovement): Incident {
   };
 }
 
-export function guessKind(reason: string): IncidentKind {
+function guessKind(reason: string): IncidentKind {
   return /lost|missing|theft|shortage|stolen/i.test(reason) ? "loss" : "damage";
 }
 
@@ -147,7 +145,7 @@ export function buildIncidents(docs: InvDoc[], movements: StockMovement[]): Inci
 
 /* ── Approval rules ─────────────────────────────────────────────────────── */
 /** Which permission a move to `to` needs. Mirrors `loss_damage_guard` in migration 0126. */
-export function stepKeys(to: string): PermissionKey[] {
+function stepKeys(to: string): PermissionKey[] {
   switch (to) {
     case "verified": case "investigating": return CAP.lossDamage.verify;
     case "approved": case "quarantined": case "restored": return CAP.lossDamage.approve;
@@ -236,12 +234,12 @@ export type ReportRow = {
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export function monthKey(ts: number): string {
+function monthKey(ts: number): string {
   if (!ts) return "unknown";
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
-export function monthLabel(key: string): string {
+function monthLabel(key: string): string {
   const m = /^(\d{4})-(\d{2})$/.exec(key);
   return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "Unknown";
 }

@@ -96,8 +96,8 @@ export function walkInTypeToCustomerSource(t: WalkInType | undefined): "direct_w
    ────────────────────────────────────────────────────────────────────────── */
 
 /** The single canonical set of source values used across Ticket + Walk-In. */
-export const CANONICAL_SOURCES = ["Google", "Meta", "GMB", "YouTube", "Organic", "Reference"] as const;
-export type CanonicalSource = (typeof CANONICAL_SOURCES)[number];
+const CANONICAL_SOURCES = ["Google", "Meta", "GMB", "YouTube", "Organic", "Reference"] as const;
+type CanonicalSource = (typeof CANONICAL_SOURCES)[number];
 
 /**
  * Normalize any historical / free-typed source string to a canonical value when
@@ -144,7 +144,7 @@ const SOURCES_STORAGE_KEY = "repairox-walkin-sources";
 // Canonical six-source set shared with the Ticket Source dropdown. Kept in the
 // same order so both surfaces read identically. Administrators can still add
 // custom sources; archiving one only affects NEW records (history is safe).
-export const DEFAULT_WALKIN_SOURCES = [...CANONICAL_SOURCES];
+const DEFAULT_WALKIN_SOURCES = [...CANONICAL_SOURCES];
 
 function loadSources(): string[] {
   if (typeof window === "undefined") return [...DEFAULT_WALKIN_SOURCES];
@@ -247,7 +247,7 @@ export type FollowUpState = "overdue" | "today" | "upcoming" | "completed" | "no
  * not completed, and the walk-in is not converted / not terminal. This is the
  * single definition the Follow-Up tab, column, counts and notifications share.
  */
-export function isPendingFollowUp(
+function isPendingFollowUp(
   w: Pick<WalkIn, "followUpDate" | "followUpStatus" | "status" | "linkedTicketId">,
 ): boolean {
   return hasActiveFollowUp(w);
@@ -358,7 +358,7 @@ export function followUpPill(w: WalkIn, now: Date = new Date()): FollowUpPill {
  * "sales" (Marketing); everything else (including the new "organic" label and
  * the legacy "direct") → "direct" (Organic). Defaults to "direct".
  */
-export function normalizeWalkInType(raw: string | undefined | null): WalkInType {
+function normalizeWalkInType(raw: string | undefined | null): WalkInType {
   const v = (raw || "").trim().toLowerCase();
   if (v === "sales" || v === "sale" || v === "marketing") return "sales";
   return "direct";
@@ -369,7 +369,7 @@ export function normalizeWalkInType(raw: string | undefined | null): WalkInType 
  * spelling / capitalization variants seen in the sales team's spreadsheet.
  * Returns null when the value is unrecognised (surfaced during validation).
  */
-export function normalizeWalkInStatus(raw: string | undefined | null): WalkInStatus | null {
+function normalizeWalkInStatus(raw: string | undefined | null): WalkInStatus | null {
   const v = (raw || "").trim().toLowerCase();
   if (!v) return "visitor";
   if (["visitor", "visiter", "visit"].includes(v)) return "visitor";
@@ -386,7 +386,7 @@ export function normalizeWalkInStatus(raw: string | undefined | null): WalkInSta
  * normalized to a known source when possible; unknown values are returned
  * verbatim (and flagged during validation) so a row is never silently dropped.
  */
-export function normalizeWalkInSource(raw: string | undefined | null, known: string[]): { value: string; known: boolean } {
+function normalizeWalkInSource(raw: string | undefined | null, known: string[]): { value: string; known: boolean } {
   const v = (raw || "").trim();
   if (!v) return { value: "", known: false };
   const match = known.find((s) => s.toLowerCase() === v.toLowerCase());
@@ -405,7 +405,7 @@ const MONTHS: Record<string, string> = {
  *   • "2-Jan" / "14-Mar" (year inferred from `fallbackYear`)
  * Returns null when the value cannot be parsed as a date.
  */
-export function parseWalkInDate(raw: string | undefined | null, fallbackYear = new Date().getFullYear()): string | null {
+function parseWalkInDate(raw: string | undefined | null, fallbackYear = new Date().getFullYear()): string | null {
   const v = (raw || "").trim();
   if (!v) return null;
   // ISO already.
@@ -455,7 +455,7 @@ export function parseWalkInDate(raw: string | undefined | null, fallbackYear = n
 }
 
 /** Basic Indian mobile validation used elsewhere: 10–13 digits after cleanup. */
-export function isValidContact(raw: string | undefined | null): boolean {
+function isValidContact(raw: string | undefined | null): boolean {
   const digits = (raw || "").replace(/\D/g, "");
   return digits.length >= 10 && digits.length <= 13;
 }
@@ -705,7 +705,7 @@ function pickFirstNonEmptySheet(
 /* ─── CSV parsing + import mapping ────────────────────────────────────────── */
 
 /** Parse a single CSV line, respecting simple double-quoted fields. */
-export function parseCSVLine(line: string): string[] {
+function parseCSVLine(line: string): string[] {
   const out: string[] = [];
   let cur = "";
   let inQuotes = false;
@@ -755,7 +755,7 @@ const normHeader = (h: string) => h.trim().toLowerCase().replace(/[\s_\-.]/g, ""
  * column index, plus the list of unmapped source headers (never discarded
  * silently — surfaced to the user).
  */
-export function recognizeColumns(headers: string[]): {
+function recognizeColumns(headers: string[]): {
   mapping: Partial<Record<WalkInColumnKey, number>>;
   unmapped: string[];
 } {

@@ -69,7 +69,7 @@ export type CustomPrintTemplate = {
 };
 
 /** Invoice defaults applied to NEW invoices only. Never rewrites history. */
-export type InvoiceDefaults = {
+type InvoiceDefaults = {
   invoiceType: "retail" | "business";
   serviceCategory: "service" | "accessories";
   status: string;

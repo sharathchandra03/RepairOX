@@ -19,7 +19,7 @@ import type { SheetMatrix } from "./sheet-reader";
 
 /* ─── Output shapes ──────────────────────────────────────────────── */
 
-export interface SmartPart {
+interface SmartPart {
   name: string;
   repairCategory: string;
   price: number;
@@ -45,7 +45,7 @@ export interface SmartModel {
   parts: SmartPart[];
 }
 
-export interface ColumnPlan {
+interface ColumnPlan {
   header: string;
   role: "model" | "metadata" | "part" | "ignore";
   /** Canonical metadata field when role === "metadata" (else undefined). */
@@ -110,7 +110,7 @@ const REPAIR_CATEGORY_RULES: { category: string; test: RegExp }[] = [
   { category: "Accessories", test: /cable|adapter|adaptor|sim|tray|\bpen\b|stylus|pencil|charger|antenna|flex\b/i },
 ];
 
-export function classifyRepairCategory(partName: string): string {
+function classifyRepairCategory(partName: string): string {
   const n = partName.trim();
   for (const rule of REPAIR_CATEGORY_RULES) {
     if (rule.test.test(n)) return rule.category;
@@ -125,7 +125,7 @@ function normHeader(h: string): string {
 }
 
 /** Parse a price-ish cell → number, or NaN if there's no numeric content. */
-export function parsePrice(raw: string): number {
+function parsePrice(raw: string): number {
   if (!raw) return NaN;
   const cleaned = raw.replace(/[^0-9.]/g, "");
   if (!/\d/.test(cleaned)) return NaN;

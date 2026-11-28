@@ -21,10 +21,6 @@ export function Pill({ tone = "slate", children, className = "" }: { tone?: Tone
   return <span className={`inline-flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none ring-1 ring-inset ${TONE[tone]} ${className}`}>{children}</span>;
 }
 
-export function StatusPill({ status }: { status: TripStatus }) {
-  const m = STATUS_META[status] ?? { label: status, tone: "slate" as Tone };
-  return <Pill tone={m.tone}><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70" /><span className="truncate">{m.label}</span></Pill>;
-}
 
 export function Card({ children, className = "", onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
   const base = `rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(20,30,80,0.04),0_8px_24px_-16px_rgba(20,30,80,0.18)] ${className}`;

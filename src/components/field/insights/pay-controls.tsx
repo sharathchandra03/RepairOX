@@ -33,7 +33,7 @@ const friendly = (m: string) =>
   : "Could not save. Please check the values.";
 
 /** When the change starts: today, tomorrow, the 1st of next month, or any later day. */
-export function EffectiveFrom({ value, onChange, today, first }: { value: string; onChange: (d: string) => void; today: string; first?: boolean }) {
+function EffectiveFrom({ value, onChange, today, first }: { value: string; onChange: (d: string) => void; today: string; first?: boolean }) {
   const [pick, setPick] = useState(false);
   const [y, m] = today.split("-").map(Number);
   const nextMonth = ymd(new Date(y, m, 1));

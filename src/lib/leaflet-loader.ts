@@ -13,8 +13,8 @@
  * ──────────────────────────────────────────────────────────────────────── */
 
 /* Pinned CDN URLs. */
-export const LEAFLET_JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-export const LEAFLET_CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+const LEAFLET_JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+const LEAFLET_CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
 
 let leafletPromise: Promise<any> | null = null;
 

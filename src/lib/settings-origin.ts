@@ -20,7 +20,7 @@
  * to the originating module rather than an unrelated Settings page.
  */
 
-export type SettingsOriginKey =
+type SettingsOriginKey =
   | "price-list"
   | "tickets"
   | "invoice"
@@ -50,7 +50,7 @@ export function rememberOrigin(origin: SettingsOrigin) {
 }
 
 /** Read the stored return context for an origin key, if any. */
-export function recallOrigin(key: string): { label: string; returnTo: string } | null {
+function recallOrigin(key: string): { label: string; returnTo: string } | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_PREFIX + key);
     if (!raw) return null;

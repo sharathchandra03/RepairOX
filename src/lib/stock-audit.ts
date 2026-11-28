@@ -32,9 +32,9 @@ export const VARIANCE_REASONS = [
   "Wrong rack / location", "Issued to ticket, not billed", "Other",
 ] as const;
 
-export const HIGH_ABS_UNITS = 10;
-export const HIGH_PCT = 25;
-export const HIGH_MIN_UNITS = 2;
+const HIGH_ABS_UNITS = 10;
+const HIGH_PCT = 25;
+const HIGH_MIN_UNITS = 2;
 
 /* ── Lines ──────────────────────────────────────────────────────────────── */
 export const isCounted = (l: DocLine): boolean => typeof l.counted === "number" && Number.isFinite(l.counted);
@@ -56,7 +56,7 @@ export function isHighLine(l: DocLine): boolean {
   return abs >= HIGH_ABS_UNITS || (sys > 0 && abs >= HIGH_MIN_UNITS && abs * 100 >= sys * HIGH_PCT);
 }
 export const hasHighVariance = (lines: DocLine[]): boolean => lines.some(isHighLine);
-export const lineNeedsReason = (l: DocLine): boolean => isCounted(l) && lineVariance(l) !== 0;
+const lineNeedsReason = (l: DocLine): boolean => isCounted(l) && lineVariance(l) !== 0;
 
 export type AuditSummary = {
   total: number; counted: number; matched: number; short: number; excess: number; notCounted: number; recount: number;
@@ -131,7 +131,7 @@ export function auditMeta(doc: InvDoc): AuditMeta {
 /* ── Permissions (same rules as the DB guard, checked first in the UI) ───── */
 type Can = (k: PermissionKey) => boolean;
 /** Keys that allow moving an audit to a status. Mirrors `stock_audit_guard` (0128). */
-export function stepKeys(from: string, to: string): PermissionKey[] {
+function stepKeys(from: string, to: string): PermissionKey[] {
   if (from === "draft" && to === "submitted") return [...CAP.stockAudit.count, ...CAP.stockAudit.create];
   if (to === "approved") return CAP.stockAudit.approve;
   if (to === "rejected") return [...CAP.stockAudit.review, ...CAP.stockAudit.approve];
@@ -145,12 +145,12 @@ export function systemHidden(doc: InvDoc, can: Can): boolean {
   return auditMeta(doc).blind && doc.status === "draft" && !allow(can, CAP.stockAudit.seeSystemQty);
 }
 /** This person entered a count on, or submitted, the audit. */
-export function isOwnCount(doc: InvDoc, myId: string | undefined): boolean {
+function isOwnCount(doc: InvDoc, myId: string | undefined): boolean {
   if (!myId) return false;
   return auditMeta(doc).submittedById === myId || doc.lines.some((l) => l.countedById === myId);
 }
 /** Owners (full access) may approve their own count so a one-owner shop is not stuck. It is flagged. */
-export const canReviewOwn = (can: Can): boolean => can("full_access");
+const canReviewOwn = (can: Can): boolean => can("full_access");
 export type ApproveCheck = { ok: boolean; reason?: string };
 export function canApproveAudit(doc: InvDoc, can: Can, myId: string | undefined): ApproveCheck {
   if (doc.status !== "submitted") return { ok: false, reason: "Only a submitted audit can be approved." };
@@ -228,7 +228,7 @@ export function counterAccuracy(docs: InvDoc[]): CounterAccuracy[] {
   return [...map].map(([name, r]) => ({ name, lines: r.lines, matched: r.matched, accuracy: r.lines ? r.matched / r.lines : 0 })).sort((a, b) => b.lines - a.lines);
 }
 /** itemId → time (ms) it was last counted in an approved audit. */
-export function lastAudited(docs: InvDoc[]): Map<string, number> {
+function lastAudited(docs: InvDoc[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const d of approvedAudits(docs)) for (const l of d.lines) if (isCounted(l)) out.set(l.itemId, Math.max(out.get(l.itemId) ?? 0, ts(d.updatedAt)));
   return out;

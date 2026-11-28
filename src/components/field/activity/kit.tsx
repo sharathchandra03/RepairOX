@@ -12,7 +12,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/utils";
 
-export const PAGE_SIZES = [10, 20, 50, 100];
+const PAGE_SIZES = [10, 20, 50, 100];
 
 export interface Kpi { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "default" | "good" | "warn" | "bad"; icon?: React.ComponentType<{ className?: string }> }
 const TONE = { default: "", good: "text-emerald-700", warn: "text-amber-700", bad: "text-rose-700" };

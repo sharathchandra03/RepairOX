@@ -8,7 +8,6 @@ import { formatClock } from "@/lib/time-format";
 /* ─── Print Format Types ─────────────────────────────────────────────── */
 
 export type PrintFormat = "a4" | "thermal" | "label";
-export type PrintDocumentType = "ticket" | "invoice" | "quotation" | "diagnostic" | "credit_note";
 
 /* ─── Print Data Shapes ──────────────────────────────────────────────── */
 
@@ -30,7 +29,7 @@ export type PrintStoreInfo = {
   fullAddress: string;
 };
 
-export type PrintCustomerInfo = {
+type PrintCustomerInfo = {
   name: string;
   phone: string;
   email: string;
@@ -38,7 +37,7 @@ export type PrintCustomerInfo = {
   company: string;
 };
 
-export type PrintTicketInfo = {
+type PrintTicketInfo = {
   ticketId: string;
   device: string;
   model: string;
@@ -150,7 +149,7 @@ export type PrintInvoiceInfo = {
   refundStatus?: RefundStatus;
 };
 
-export type PrintInvoiceDeviceInfo = {
+type PrintInvoiceDeviceInfo = {
   id: string;
   brand: string;
   model: string;
@@ -264,7 +263,7 @@ export function buildStoreInfo(settings: StoreSettings): PrintStoreInfo {
   };
 }
 
-export function buildCustomerFromTicket(ticket: Ticket): PrintCustomerInfo {
+function buildCustomerFromTicket(ticket: Ticket): PrintCustomerInfo {
   return {
     name: ticket.customer,
     phone: ticket.phone,
@@ -274,7 +273,7 @@ export function buildCustomerFromTicket(ticket: Ticket): PrintCustomerInfo {
   };
 }
 
-export function buildCustomerFromInvoice(invoice: Invoice): PrintCustomerInfo {
+function buildCustomerFromInvoice(invoice: Invoice): PrintCustomerInfo {
   return {
     name: invoice.customer,
     phone: invoice.phone,
@@ -284,7 +283,7 @@ export function buildCustomerFromInvoice(invoice: Invoice): PrintCustomerInfo {
   };
 }
 
-export function buildTicketInfo(ticket: Ticket): PrintTicketInfo {
+function buildTicketInfo(ticket: Ticket): PrintTicketInfo {
   const allParts: PrintLineItem[] = (ticket.parts || []).map((p) => ({
     name: p.name,
     qty: p.qty,
@@ -715,78 +714,15 @@ export function buildRefundAnnotation(
  * ──────────────────────────────────────────────────────────────────────── */
 
 /** The store master-default print text (single house style). */
-export type ResolvedPrintText = {
+type ResolvedPrintText = {
   termsAndConditions: string;
   warrantyText: string;
   printFooter: string;
   printSlogan: string;
 };
 
-/** Returns the store master-default text as-is. */
-export function resolveStoreMaster(settings: StoreSettings): ResolvedPrintText {
-  return {
-    termsAndConditions: settings.termsAndConditions,
-    warrantyText: settings.warrantyText,
-    printFooter: settings.printFooter,
-    printSlogan: settings.printSlogan,
-  };
-}
 
-/**
- * Resolve the effective print text for a custom template.
- * A blank field on the template inherits the store master default when
- * `inheritFromStore` is true; otherwise the (possibly blank) template value is
- * used verbatim. Returns null when the template id doesn't exist.
- */
-export function resolveCustomTemplate(
-  settings: StoreSettings,
-  templateId: string,
-): ResolvedPrintText | null {
-  const tpl = settings.customPrintTemplates.find((t) => t.id === templateId);
-  if (!tpl) return null;
-  const master = resolveStoreMaster(settings);
-  const pick = (value: string, fallback: string) =>
-    value?.trim() ? value : tpl.inheritFromStore ? fallback : value ?? "";
-  return {
-    termsAndConditions: pick(tpl.terms, master.termsAndConditions),
-    warrantyText: pick(tpl.warrantyText, master.warrantyText),
-    printFooter: pick(tpl.footer, master.printFooter),
-    printSlogan: pick(tpl.slogan, master.printSlogan),
-  };
-}
 
-/**
- * Assemble a PrintDocumentData for a custom document type using a resolved
- * template. `base` supplies the document-specific bits (title, customer, and
- * any ticket/invoice payload the future type reuses). This reuses the existing
- * A4/thermal templates unchanged — only the source of Terms/Notes differs.
- */
-export function buildCustomTemplatePrintData(
-  settings: StoreSettings,
-  templateId: string,
-  base: {
-    printTitle: string;
-    customer: PrintCustomerInfo;
-    ticket?: PrintTicketInfo;
-    invoice?: PrintInvoiceInfo;
-  },
-): PrintDocumentData | null {
-  const resolved = resolveCustomTemplate(settings, templateId);
-  if (!resolved) return null;
-  const now = new Date();
-  return {
-    store: buildStoreInfo(settings),
-    customer: base.customer,
-    ticket: base.ticket,
-    invoice: base.invoice,
-    printTitle: base.printTitle,
-    printDate: now.toLocaleDateString("en-IN", { dateStyle: "medium" }),
-    printTime: formatClock(now),
-    termsAndConditions: resolved.termsAndConditions,
-    warrantyText: resolved.warrantyText,
-    printFooter: resolved.printFooter,
-  };
-}
 
 /* ─── Formatting Helpers ─────────────────────────────────────────────── */
 

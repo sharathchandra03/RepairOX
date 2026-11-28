@@ -576,7 +576,7 @@ function readSaved(key: string): string | null {
    view two different stores at once. We read/write it directly on
    window.location so it works uniformly across every route without needing a
    Suspense boundary. */
-export const STORE_QUERY_PARAM = "store";
+const STORE_QUERY_PARAM = "store";
 const ALL_SHOPS_SLUG = "all";
 
 /** Read the raw `?store=` value from the current URL (or null). */

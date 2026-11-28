@@ -171,7 +171,7 @@ export function sumRows(rows: DashRow[]): Omit<DashRow, "key" | "label" | "jobId
 
 /* ─── Monthly master ──────────────────────────────────────────────────── */
 
-export interface MonthCell { month: number; totalTrips: number; business: number | null; groupBusiness: GroupMoney; onsite: Bucket; pickup: Bucket; drop: Bucket; jobIds: string[] }
+interface MonthCell { month: number; totalTrips: number; business: number | null; groupBusiness: GroupMoney; onsite: Bucket; pickup: Bucket; drop: Bucket; jobIds: string[] }
 export interface MasterRow { key: string; label: string; months: MonthCell[]; yearTrips: number; yearBusiness: number | null; yearGroups: DashRow | null }
 
 export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -205,33 +205,4 @@ export function buildMasterRows(jobs: FieldJob[], by: GroupBy, year: number, ctx
   return rows.sort((a, b) => (b.yearBusiness ?? -1) - (a.yearBusiness ?? -1) || b.yearTrips - a.yearTrips || a.label.localeCompare(b.label));
 }
 
-/* ─── Export row-builders (Excel + CSV share these, so export == on-screen) ─── */
 
-type Cellv = string | number;
-export function summaryTable(rows: DashRow[], totals: Omit<DashRow, "key" | "label" | "jobIds">, first: string): { headers: string[]; rows: Cellv[][] } {
-  const headers = [first, "Business (₹)", "Total trips"];
-  for (const g of ["onsite", "pickup", "drop"] as const) { const L = TRIP_GROUP_LABEL[g]; headers.push(`${L} assigned`, `${L} completed`, `${L} new`, `${L} warranty`); }
-  headers.push("Lead-linked trips", "Ticket created", "Invoices finalized");
-  const line = (label: string, r: Omit<DashRow, "key" | "label" | "jobIds">): Cellv[] => {
-    const out: Cellv[] = [label, r.business ?? "", r.totalTrips];
-    for (const g of ["onsite", "pickup", "drop"] as const) out.push(r[g].assigned, r[g].completed, newCount(r[g]), r[g].warranty);
-    out.push(r.leadTrips, r.ticketed, r.invoiced);
-    return out;
-  };
-  return { headers, rows: [...rows.map((r) => line(r.label, r)), ...(rows.length ? [line("Total", totals)] : [])] };
-}
-
-export function masterTable(rows: MasterRow[], monthCount: number, year: number, first: string): { headers: string[]; rows: Cellv[][] } {
-  const headers = [first];
-  for (let m = 0; m < monthCount; m++) headers.push(`${MONTH_NAMES[m]} trips`, `${MONTH_NAMES[m]} business (₹)`);
-  headers.push(`${year} trips`, `${year} business (₹)`);
-  return {
-    headers,
-    rows: rows.map((r) => {
-      const o: Cellv[] = [r.label];
-      for (let m = 0; m < monthCount; m++) o.push(r.months[m].totalTrips, r.months[m].business ?? "");
-      o.push(r.yearTrips, r.yearBusiness ?? "");
-      return o;
-    }),
-  };
-}

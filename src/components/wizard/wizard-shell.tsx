@@ -6,7 +6,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 
-export const STEP_LABELS = [
+const STEP_LABELS = [
   "Process",
   "Customer",
   "Category",
@@ -18,7 +18,7 @@ export const STEP_LABELS = [
   "Upload",
   "Confirmation",
 ];
-export const TOTAL_STEPS = STEP_LABELS.length;
+const TOTAL_STEPS = STEP_LABELS.length;
 
 export function WizardShell({
   step,

@@ -38,7 +38,7 @@ export interface AgentSummaryRow {
 }
 
 /** Group raw session rows by staff id. */
-export function groupByAgent(sessions: WorkSessionRecord[]): Map<string, WorkSessionRecord[]> {
+function groupByAgent(sessions: WorkSessionRecord[]): Map<string, WorkSessionRecord[]> {
   const map = new Map<string, WorkSessionRecord[]>();
   for (const s of sessions) {
     const arr = map.get(s.staffId) ?? [];

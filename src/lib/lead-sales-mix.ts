@@ -36,7 +36,7 @@ import {
 } from "@/lib/mock-data";
 import type { InventoryItem } from "@/lib/inventory-data";
 
-export type SalesItemKind = "product" | "service";
+type SalesItemKind = "product" | "service";
 
 export interface LeadSalesMixInput {
   /** Already-scoped lead cohort (the SAME cohort the lead engine used). */
@@ -69,7 +69,7 @@ export interface SalesMixRow {
   leads: number;
 }
 
-export interface SalesMixCategoryRow {
+interface SalesMixCategoryRow {
   key: string;
   label: string;
   kind: SalesItemKind;

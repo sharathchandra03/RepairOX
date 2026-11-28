@@ -80,14 +80,11 @@ export function groupBy<T>(
     .sort((x, y) => y.value - x.value);
 }
 
-export function topN(series: SeriesPoint[], n: number): SeriesPoint[] {
-  return series.slice(0, n);
-}
 
 /* ─── Field resolution for the Custom Report Builder ────────────────────── */
 
 /** Records for a data source, already filtered. */
-export function recordsForSource(d: ReportDataset, source: DataSourceId): Record<string, unknown>[] {
+function recordsForSource(d: ReportDataset, source: DataSourceId): Record<string, unknown>[] {
   switch (source) {
     // Warranty records never appear in ticket-source report tables/exports —
     // they are service events, not billable repair tickets (spec §65).
@@ -104,7 +101,7 @@ export function recordsForSource(d: ReportDataset, source: DataSourceId): Record
 }
 
 /** Resolve a display value for a field key on a record (handles status labels). */
-export function resolveFieldValue(source: DataSourceId, rec: Record<string, unknown>, key: string): string | number {
+function resolveFieldValue(source: DataSourceId, rec: Record<string, unknown>, key: string): string | number {
   if (key === "__stockValue") {
     return Number(rec.currentStock ?? 0) * Number(rec.regularBuyingPrice ?? 0);
   }

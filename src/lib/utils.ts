@@ -34,7 +34,7 @@ export function initials(name: string) {
  *   country code (91) so WhatsApp can resolve it.
  * Returns an empty string when there aren't enough digits to be a number.
  */
-export function normalizeWhatsAppNumber(raw: string | undefined | null): string {
+function normalizeWhatsAppNumber(raw: string | undefined | null): string {
   if (!raw) return "";
   let digits = raw.replace(/\D/g, "");
   if (!digits) return "";

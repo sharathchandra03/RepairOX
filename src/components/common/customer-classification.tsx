@@ -39,7 +39,7 @@ const PILL = "inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-
 export type CustomerLifecycle = "new" | "existing";
 
 /** Whether a customer has any real transactional history yet. */
-export function isNewCustomer(
+function isNewCustomer(
   c: Pick<Customer, "totalTickets" | "totalInvoices" | "totalRepairs"> & { isContact?: boolean }
 ): boolean {
   // A virtual CRM-contact candidate is always "new" (never transacted).
@@ -98,7 +98,7 @@ export function CustomerTypeBadge({ type, className }: { type: CustomerType; cla
 }
 
 /** Customer Source / origin badge — subtle emerald tint, distinct from Type. */
-export function CustomerSourceBadge({ source, className }: { source?: CustomerSource; className?: string }) {
+function CustomerSourceBadge({ source, className }: { source?: CustomerSource; className?: string }) {
   if (!source) return null;
   return (
     <span className={cn(PILL, "bg-emerald-50 text-emerald-700 ring-emerald-200", className)}>
@@ -108,7 +108,7 @@ export function CustomerSourceBadge({ source, className }: { source?: CustomerSo
 }
 
 /** A single group tag using the group's configured colour token. */
-export function CustomerGroupBadge({ group, className }: { group: Pick<CustomerGroup, "name" | "color">; className?: string }) {
+function CustomerGroupBadge({ group, className }: { group: Pick<CustomerGroup, "name" | "color">; className?: string }) {
   return (
     <span className={cn(PILL, groupToneClasses(group.color), "normal-case", className)}>
       {group.name}

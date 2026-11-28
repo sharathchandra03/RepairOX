@@ -57,14 +57,6 @@ export function priorRefunded(refunds: InvoiceRefund[]): number {
   );
 }
 
-/** GUARD-reserved (over-refund reservation): succeeded + in-flight. */
-export function guardReserved(refunds: InvoiceRefund[]): number {
-  return round2(
-    refunds
-      .filter((r) => r.status === "succeeded" || r.status === "pending" || r.status === "processing")
-      .reduce((s, r) => s + (r.refundAmount || 0), 0),
-  );
-}
 
 /** What the UI may offer = base − realized refunded. */
 export function remainingRefundable(invoice: Invoice, refunds: InvoiceRefund[]): number {
@@ -78,33 +70,13 @@ export function remainingRefundable(invoice: Invoice, refunds: InvoiceRefund[]):
    till). The invoice is never mutated — the net is always gross − Σ succeeded.
    ────────────────────────────────────────────────────────────────────────── */
 
-/** Realized (succeeded) refunded amount for ONE invoice, from a mixed set. */
-export function refundedForInvoice(invoiceId: string, refunds: InvoiceRefund[]): number {
-  return priorRefunded(refundsForInvoice(refunds, invoiceId));
-}
 
-/** Realized (succeeded) refunded TAX for ONE invoice (to net-off tax KPIs). */
-export function refundedTaxForInvoice(invoiceId: string, refunds: InvoiceRefund[]): number {
-  return round2(
-    refundsForInvoice(refunds, invoiceId)
-      .filter((r) => r.status === "succeeded")
-      .reduce((s, r) => s + (r.refundTax || 0), 0),
-  );
-}
 
-/** Net revenue for ONE invoice = invoice total − realized refunds (never < 0). */
-export function netRevenueForInvoice(invoice: Invoice, refunds: InvoiceRefund[]): number {
-  return round2(Math.max(0, (invoice.total ?? 0) - refundedForInvoice(invoice.id, refunds)));
-}
 
-/** Net amount actually collected for ONE invoice = paid − realized refunds. */
-export function netCollectedForInvoice(invoice: Invoice, refunds: InvoiceRefund[]): number {
-  return round2(Math.max(0, (invoice.paidAmount ?? 0) - refundedForInvoice(invoice.id, refunds)));
-}
 
 /* ───────────────────────── scope tree (device/line) ───────────────────── */
 
-export type ScopeLine = {
+type ScopeLine = {
   deviceId: string;
   ticketDeviceId?: string;
   lineId: string;
@@ -167,7 +139,7 @@ export function buildScopeTree(invoice: Invoice): ScopeDevice[] {
 }
 
 /** Σ of every device/line gross net = subtotal + Σ repairCost. */
-export function invoiceNet(invoice: Invoice): number {
+function invoiceNet(invoice: Invoice): number {
   return round2(
     buildScopeTree(invoice).reduce(
       (s, d) => s + d.lines.reduce((ls, l) => ls + l.grossNet, 0),
@@ -182,17 +154,10 @@ function discountFactor(invoice: Invoice): number {
   return net > 0 ? (invoice.discount || 0) / net : 0;
 }
 
-/** The full refundable value of a single line id (net-after-discount + its tax
- *  share) — restated here beside the per-line remaining (NIT-1). */
-export function lineRefundableValue(invoice: Invoice, lineId: string): number {
-  const alloc = allocateScope(invoice, [lineId]);
-  const only = alloc.lines.find((l) => l.lineId === lineId);
-  return only ? round2(only.allocNet + only.allocTax) : 0;
-}
 
 /* ───────────────────────── allocation math (§5.4) ─────────────────────── */
 
-export type AllocatedLine = {
+type AllocatedLine = {
   deviceId: string;
   ticketDeviceId?: string;
   lineId: string;
@@ -295,22 +260,9 @@ export function allocateScope(
 
 /* ───────────────────── per-line / per-device remaining ────────────────── */
 
-/** Σ succeeded allocation amount for a line id. */
-export function lineRefundedAmount(
-  lineId: string,
-  refunds: InvoiceRefund[],
-  allocations: InvoiceRefundAllocation[],
-): number {
-  const succeeded = new Set(refunds.filter((r) => r.status === "succeeded").map((r) => r.id));
-  return round2(
-    allocations
-      .filter((a) => a.lineId === lineId && succeeded.has(a.refundId))
-      .reduce((s, a) => s + (a.allocAmount || 0), 0),
-  );
-}
 
 /** Σ succeeded allocation qty for a line id. */
-export function lineRefundedQty(
+function lineRefundedQty(
   lineId: string,
   refunds: InvoiceRefund[],
   allocations: InvoiceRefundAllocation[],
@@ -323,16 +275,6 @@ export function lineRefundedQty(
   );
 }
 
-export function lineRemainingValue(
-  invoice: Invoice,
-  lineId: string,
-  refunds: InvoiceRefund[],
-  allocations: InvoiceRefundAllocation[],
-): number {
-  return round2(
-    Math.max(0, lineRefundableValue(invoice, lineId) - lineRefundedAmount(lineId, refunds, allocations)),
-  );
-}
 
 export function lineRemainingQty(
   invoice: Invoice,
@@ -348,7 +290,7 @@ export function lineRemainingQty(
 
 /* ───────────────────────── eligibility (§5.3) ─────────────────────────── */
 
-export type EligibilityReason =
+type EligibilityReason =
   | "proforma"
   | "draft"
   | "cancelled_use_credit"
@@ -466,13 +408,6 @@ export function refundsForInvoice(refunds: InvoiceRefund[], invoiceId: string): 
   return refunds.filter((r) => r.invoiceId === invoiceId);
 }
 
-/** Convenience: allocations for one invoice. */
-export function allocationsForInvoice(
-  allocations: InvoiceRefundAllocation[],
-  invoiceId: string,
-): InvoiceRefundAllocation[] {
-  return allocations.filter((a) => a.invoiceId === invoiceId);
-}
 
 export const INVOICE_REFUNDS_PAISA = PAISA;
 export { round2 as roundMoney };

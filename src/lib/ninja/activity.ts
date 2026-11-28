@@ -11,7 +11,7 @@
 import { supabase } from "@/lib/supabase";
 import { uid } from "./outbox";
 
-export type ActivityKind =
+type ActivityKind =
   | "app_open" | "app_foreground" | "app_background"
   | "screen_view"
   | "jobs_tab_changed" | "jobs_filter_changed" | "jobs_search"

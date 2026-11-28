@@ -13,8 +13,8 @@ import { BRANCHES } from "@/lib/auth";
    All calls take the service-role `admin` client (bypasses RLS by design).
    ────────────────────────────────────────────────────────────────────────── */
 
-export const DEFAULT_ORG_NAME = process.env.ORG_NAME || "RepairOX";
-export const DEFAULT_ORG_SLUG = process.env.ORG_SLUG || "repairox";
+const DEFAULT_ORG_NAME = process.env.ORG_NAME || "RepairOX";
+const DEFAULT_ORG_SLUG = process.env.ORG_SLUG || "repairox";
 
 /** The head-office branch (first entry in BRANCHES) — used as the fallback. */
 export const HQ_BRANCH: string = BRANCHES[0];

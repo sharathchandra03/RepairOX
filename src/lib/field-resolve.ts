@@ -64,13 +64,13 @@ export interface ResolvedFieldRow {
 }
 
 /** Resolve the live Customer Master record for a job (by id). */
-export function resolveFieldCustomer(job: FieldJob, customers: Customer[]): Customer | null {
+function resolveFieldCustomer(job: FieldJob, customers: Customer[]): Customer | null {
   if (!job.customerId) return null;
   return customers.find((c) => c.id === job.customerId) ?? null;
 }
 
 /** Resolve the linked Ticket for a job (by id). */
-export function resolveFieldTicket(job: FieldJob, tickets: Ticket[]): Ticket | null {
+function resolveFieldTicket(job: FieldJob, tickets: Ticket[]): Ticket | null {
   if (!job.linkedTicketId) return null;
   return tickets.find((t) => t.id === job.linkedTicketId) ?? null;
 }
@@ -80,7 +80,7 @@ export function resolveFieldTicket(job: FieldJob, tickets: Ticket[]): Ticket | n
  * Prefers the explicit linkedTicketDeviceId; else the ticket's first device.
  * Returns null when there is no linked ticket.
  */
-export function resolveFieldTicketDevice(job: FieldJob, ticket: Ticket | null): DeviceRecord | null {
+function resolveFieldTicketDevice(job: FieldJob, ticket: Ticket | null): DeviceRecord | null {
   if (!ticket) return null;
   const devices = getTicketDevices(ticket);
   if (job.linkedTicketDeviceId) {
@@ -96,7 +96,7 @@ export function resolveFieldTicketDevice(job: FieldJob, ticket: Ticket | null): 
  *   2) the invoice whose ticketId matches the linked Ticket.
  * The amount is read from the invoice's total — never duplicated onto the job.
  */
-export function resolveFieldInvoice(job: FieldJob, ticket: Ticket | null, invoices: Invoice[]): Invoice | null {
+function resolveFieldInvoice(job: FieldJob, ticket: Ticket | null, invoices: Invoice[]): Invoice | null {
   if (job.linkedInvoiceId) {
     const direct = invoices.find((inv) => inv.id === job.linkedInvoiceId);
     if (direct) return direct;

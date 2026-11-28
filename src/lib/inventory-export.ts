@@ -5,7 +5,7 @@ import type { InventoryItem } from "@/lib/inventory-data";
 import { availableStock, effectiveSellingPrice, STOCK_STATUS_LABEL, stockStatus } from "@/lib/inventory-analytics";
 import { downloadCSV, downloadXLSX, toCSV } from "@/lib/csv-utils";
 
-export function stockExportTable(items: InventoryItem[], canCost: boolean): { headers: string[]; rows: (string | number)[][] } {
+function stockExportTable(items: InventoryItem[], canCost: boolean): { headers: string[]; rows: (string | number)[][] } {
   const headers = [
     "SKU", "Item Code", "Item Name", "Category", "Brand / Model", "Location", "Unit",
     "On Hand", "Reserved", "Available", "Min Stock", "Max Stock", "Status",

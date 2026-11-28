@@ -4,7 +4,7 @@
 import { parseCSV, downloadXLSX } from "@/lib/csv-utils";
 import type { StockLayerLike } from "@/lib/inventory-costing";
 
-export const TRANSFER_TEMPLATE_HEADERS = ["Item ID", "Item Name", "Current Quantity", "Transfer Quantity", "Comment"];
+const TRANSFER_TEMPLATE_HEADERS = ["Item ID", "Item Name", "Current Quantity", "Transfer Quantity", "Comment"];
 
 type ItemLike = { id: string; name: string; store: string; currentStock: number; uom?: string; itemCode?: string; barcode?: string; active?: boolean };
 

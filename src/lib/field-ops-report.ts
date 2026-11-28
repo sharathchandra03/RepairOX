@@ -14,7 +14,7 @@ export interface REvent { trip_id: string; new_status: string | null; occurred_a
 export interface RJob { id: string; branch_id: string | null; linked_ticket_id: string | null }
 export interface RInvoice { id: string; ticketId?: string; total: number; status: string; documentType?: string }
 
-export const FAILED = ["failed_attempt", "customer_unavailable"];
+const FAILED = ["failed_attempt", "customer_unavailable"];
 const DONE = ["completed"];
 const OPEN_EXCL = ["completed", "cancelled", "rescheduled", "failed_attempt", "customer_unavailable", "return_to_store"];
 
@@ -28,7 +28,7 @@ export function median(xs: number[]): number | null {
   const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
-export const isFinalized = (inv: RInvoice) => (inv.documentType ?? "invoice") !== "proforma" && inv.status === "paid";
+const isFinalized = (inv: RInvoice) => (inv.documentType ?? "invoice") !== "proforma" && inv.status === "paid";
 
 export interface NinjaRow {
   ninjaId: string; assignments: number; accepted: number; rejected: number; completed: number;

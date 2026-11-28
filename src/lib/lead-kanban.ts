@@ -250,33 +250,9 @@ export function noteColorOf(board: KanbanBoard, leadId: string): NoteColor {
 
 /* ─── Placement helpers (pure) ───────────────────────────────────────────── */
 
-/** All lead ids currently placed anywhere on the board. */
-export function placedLeadIds(board: KanbanBoard): Set<string> {
-  const set = new Set<string>();
-  for (const col of board.columns) for (const id of col.cardIds) set.add(id);
-  return set;
-}
 
-/** Find the column that holds a lead id (or null). */
-export function columnOfLead(board: KanbanBoard, leadId: string): KanbanColumn | null {
-  return board.columns.find((c) => c.cardIds.includes(leadId)) ?? null;
-}
 
-/** The default column new/unplaced leads land in — the first column. */
-export function defaultColumnId(board: KanbanBoard): string | null {
-  return board.columns[0]?.id ?? null;
-}
 
-/** Remove a lead id from every column (used before re-placing / when the lead
- *  is deleted or leaves the user's scope). Returns a NEW board. */
-export function withLeadRemoved(board: KanbanBoard, leadId: string): KanbanBoard {
-  return {
-    ...board,
-    columns: board.columns.map((c) =>
-      c.cardIds.includes(leadId) ? { ...c, cardIds: c.cardIds.filter((id) => id !== leadId) } : c,
-    ),
-  };
-}
 
 /**
  * Reconcile a board against the set of lead ids the user may currently see:

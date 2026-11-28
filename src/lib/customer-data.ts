@@ -1,7 +1,7 @@
 /* ─── Customer Master ─────────────────────────────────────────────── */
 
 export type CustomerType = "personal" | "business";
-export type CustomerStatus = "active" | "inactive";
+type CustomerStatus = "active" | "inactive";
 
 /* ─── Customer Source / Origin ─────────────────────────────────────────
    WHERE/HOW a customer first entered the business. This is a SEPARATE
@@ -74,33 +74,8 @@ export const CAPTURE_SOURCE_LABEL: Record<CaptureSource, string> = {
   manual: "Manual Entry",
 };
 
-/** Compact badge label (kept short so it doesn't overcrowd the table). */
-export const CAPTURE_SOURCE_BADGE: Record<CaptureSource, string> = {
-  walk_in: "Walk-In",
-  lead: "Lead",
-  ticket: "Ticket",
-  invoice: "Invoice",
-  field: "Field",
-  pos: "POS",
-  import: "Import",
-  manual: "Manual",
-};
 
-/** Subtle tone per capture source for the Source badge (RepairOX palette). */
-export const CAPTURE_SOURCE_TONE: Record<CaptureSource, string> = {
-  walk_in: "bg-amber-50 text-amber-700 ring-amber-200",
-  lead: "bg-violet-50 text-violet-700 ring-violet-200",
-  ticket: "bg-indigo-50 text-indigo-700 ring-indigo-200",
-  invoice: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  field: "bg-teal-50 text-teal-700 ring-teal-200",
-  pos: "bg-sky-50 text-sky-700 ring-sky-200",
-  import: "bg-slate-50 text-slate-600 ring-slate-200",
-  manual: "bg-zinc-50 text-zinc-600 ring-zinc-200",
-};
 
-export const CAPTURE_SOURCES: CaptureSource[] = [
-  "walk_in", "lead", "ticket", "invoice", "field", "pos", "import", "manual",
-];
 
 /* ─── Customer ORIGIN — the two-logic Source pill ──────────────────────────
    Business rule (RepairOX): the Customer Master "Source" column shows exactly
@@ -165,10 +140,10 @@ export const CUSTOMER_GROUP_COLORS = [
   "rose",
   "slate",
 ] as const;
-export type CustomerGroupColor = (typeof CUSTOMER_GROUP_COLORS)[number];
+type CustomerGroupColor = (typeof CUSTOMER_GROUP_COLORS)[number];
 
 /** Tailwind classes for a group tag by colour token. */
-export const CUSTOMER_GROUP_TONE: Record<CustomerGroupColor, string> = {
+const CUSTOMER_GROUP_TONE: Record<CustomerGroupColor, string> = {
   violet: "bg-violet-50 text-violet-700 ring-violet-200",
   indigo: "bg-indigo-50 text-indigo-700 ring-indigo-200",
   sky: "bg-sky-50 text-sky-700 ring-sky-200",
@@ -183,7 +158,7 @@ export function groupToneClasses(color?: string): string {
 }
 
 let _groupCounter = 100;
-export function generateCustomerGroupId(): string {
+function generateCustomerGroupId(): string {
   _groupCounter += 1;
   const ts = Date.now().toString(36).slice(-4).toUpperCase();
   return `CG-${ts}${String(_groupCounter).padStart(3, "0")}`;
@@ -249,7 +224,7 @@ export type Customer = {
 
 let _counter = 1000;
 
-export function generateCustomerId(): string {
+function generateCustomerId(): string {
   _counter += 1;
   const ts = Date.now().toString(36).slice(-4).toUpperCase();
   const seq = String(_counter).padStart(4, "0");

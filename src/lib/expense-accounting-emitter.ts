@@ -30,15 +30,6 @@ import {
   type PaymentMode as LedgerPaymentMode,
 } from "./daily-ledger-service";
 
-/* ─── Types ──────────────────────────────────────────────────────── */
-
-export interface ExpenseAccountingEvent {
-  type: "expense_created" | "expense_updated" | "expense_cancelled";
-  expense: Expense;
-  previousExpense?: Expense;
-  reason?: string;
-  actor: string;
-}
 
 /** The accounting context methods we need — passed in from the React component layer */
 export interface AccountingBridge {

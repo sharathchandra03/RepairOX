@@ -1384,7 +1384,7 @@ const ACCENT_CHIP: Record<string, string> = {
 /* Semantic left-accent bar colours for inner boxes (the thick coloured strip
    on the left edge, matching the KPI cards). Pick the one that fits the box's
    meaning. */
-export type BoxAccent = "violet" | "blue" | "emerald" | "amber" | "rose" | "sky" | "indigo" | "zinc";
+type BoxAccent = "violet" | "blue" | "emerald" | "amber" | "rose" | "sky" | "indigo" | "zinc";
 const ACCENT_BAR: Record<BoxAccent, string> = {
   violet: "bg-[#6D28D9]",
   blue: "bg-[#4361EE]",

@@ -95,10 +95,6 @@ export function togglePinned(id: string) {
   emit();
 }
 
-export function getSavedReports(): CustomReportConfig[] {
-  ensureHydrated();
-  return reports;
-}
 
 let snapshot: CustomReportConfig[] = [];
 let snapshotVersion = -1;

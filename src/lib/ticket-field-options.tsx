@@ -83,7 +83,7 @@ const norm = (s: string) => s.trim().toLowerCase();
 
 /** Merge built-ins + custom values for one field (deduped, built-ins first).
  *  `keep` makes sure a value already on a record is never dropped. */
-export function mergeTicketOptions(field: TicketOptionField, custom: TicketFieldOption[], keep?: string): SelectOption[] {
+function mergeTicketOptions(field: TicketOptionField, custom: TicketFieldOption[], keep?: string): SelectOption[] {
   const out: SelectOption[] = [];
   const seen = new Set<string>();
   const push = (o: SelectOption) => {
@@ -98,11 +98,6 @@ export function mergeTicketOptions(field: TicketOptionField, custom: TicketField
   return out;
 }
 
-/** Display label for a stored value (built-in value → its label, else the value). */
-export function ticketOptionLabel(field: TicketOptionField, value: string | undefined | null): string {
-  if (!value) return "";
-  return BUILT_IN_TICKET_OPTIONS[field].find((o) => o.value === value)?.label ?? value;
-}
 
 type Ctx = {
   options: TicketFieldOption[];

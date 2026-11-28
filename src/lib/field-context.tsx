@@ -280,11 +280,6 @@ function writeLS(key: string, value: unknown) {
 
 /** Custom event so any page can open a specific Field Job drawer. */
 export const FIELD_OPEN_EVENT = "repairox:open-field-job";
-export function openFieldJob(id: string) {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(FIELD_OPEN_EVENT, { detail: { id } }));
-  }
-}
 
 /* ─── Provider ────────────────────────────────────────────────────────── */
 

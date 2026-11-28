@@ -10,9 +10,8 @@
    ────────────────────────────────────────────────────────────────────────── */
 import { expandableNavGroups } from "@/lib/mock-data";
 
-export const ADMIN_HUB_LABEL = "People & Finance";
 /** Main-sidebar entry; the route just forwards to the first page the user may open. */
-export const ADMIN_HUB_HOME = "/admin-hub";
+const ADMIN_HUB_HOME = "/admin-hub";
 
 function adminHrefs(): string[] {
   return (expandableNavGroups.shop ?? []).flatMap((g) => g.children.map((c) => c.href));

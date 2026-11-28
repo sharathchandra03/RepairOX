@@ -50,14 +50,14 @@ export function moduleToWorkspace(mod: ReportModuleId): WorkspaceId {
 
 /* ─── Module metadata ────────────────────────────────────────────────────── */
 
-export interface ReportModuleMeta {
+interface ReportModuleMeta {
   id: ReportModuleId;
   label: string;
   reportTitle: string;
   description: string;
 }
 
-export const REPORT_MODULE_META: Record<ReportModuleId, ReportModuleMeta> = {
+const REPORT_MODULE_META: Record<ReportModuleId, ReportModuleMeta> = {
   shop: {
     id: "shop",
     label: "Shop Management",

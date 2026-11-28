@@ -113,7 +113,7 @@ export interface FollowUpHit {
   is_open: boolean;
 }
 
-export interface Group<T> {
+interface Group<T> {
   total: number;
   rows: T[];
 }
@@ -293,7 +293,7 @@ export async function rpcDecideHandoff(requestId: string, decision: "approve" | 
   if (error) throw new Error(friendlyHandoffError(error.message));
 }
 
-export function friendlyHandoffError(msg: string): string {
+function friendlyHandoffError(msg: string): string {
   if (msg.includes("handoff_reason_required")) return "Please give a reason for the handoff request.";
   if (msg.includes("handoff_already_owner")) return "You already own this lead.";
   if (msg.includes("handoff_lead_unassigned")) return "This lead has no owner yet — assign it directly instead.";

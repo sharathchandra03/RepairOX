@@ -296,7 +296,7 @@ export const LEAD_FIELD_BY_KEY: Record<LeadFieldKey, LeadFieldDef> =
 
 /** Smart defaults used when creating a new lead (only where a safe existing
  *  value exists — never invents business values). */
-export const LEAD_SMART_DEFAULTS: Partial<Record<LeadFieldKey, string>> = {
+const LEAD_SMART_DEFAULTS: Partial<Record<LeadFieldKey, string>> = {
   priority: "Normal",
   status: "New Lead",
   contactStatus: "Contacted",
@@ -577,7 +577,7 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-export function isValidPhone(phone: string): boolean {
+function isValidPhone(phone: string): boolean {
   const digits = phone.replace(/\D/g, "");
   return digits.length >= 7 && digits.length <= 15;
 }
@@ -685,7 +685,7 @@ export type LeadView = "assigned" | "all" | "notContacted" | "followUps";
 /** Not Contacted workspace sub-views (mirrors the Follow-ups Active/History). */
 export type NotContactedSub = "active" | "history";
 /** Active sub-categories: no outreach yet vs. attempted-with-no-response. */
-export type NotContactedFocus = "all" | "awaiting" | "attempted";
+type NotContactedFocus = "all" | "awaiting" | "attempted";
 
 export interface LeadFilters {
   query: string;
@@ -737,7 +737,7 @@ export interface LeadFilters {
 /** Multi-select: several accepted values for one field are stored in the single
  *  string joined with this separator (control char — can't occur in real values),
  *  so the existing `fields` shape, URLs and evidence links keep working. */
-export const FIELD_VALUE_SEP = "\u001f";
+const FIELD_VALUE_SEP = "\u001f";
 export const fieldValuesOf = (v: string | undefined): string[] => (v ? v.split(FIELD_VALUE_SEP).filter(Boolean) : []);
 export const joinFieldValues = (vs: string[]): string => vs.join(FIELD_VALUE_SEP);
 
@@ -777,7 +777,7 @@ export function leadIsExistingCustomer(l: Lead): boolean {
  *  Delegates to the SHARED boundary logic (isInListDateRange) so Leads resolve
  *  every preset (Today / 1 Month / Last Month / …) to the EXACT same window as
  *  Tickets and the Dashboard. */
-export function leadInDateRange(createdAt: string, range: LeadDateRange, customFrom?: string, customTo?: string): boolean {
+function leadInDateRange(createdAt: string, range: LeadDateRange, customFrom?: string, customTo?: string): boolean {
   return isInListDateRange(createdAt, range, customFrom, customTo);
 }
 
@@ -917,7 +917,7 @@ export function applyLeadFilters(
    ═══════════════════════════════════════════════════════════════════════ */
 
 /** 48 hours (2 days) — the grace period before a Not-Contacted lead is locked. */
-export const NOT_CONTACTED_LOCK_MS = 48 * 60 * 60 * 1000;
+const NOT_CONTACTED_LOCK_MS = 48 * 60 * 60 * 1000;
 
 /** True when a contactStatus value means the lead has NOT been contacted yet.
  *  Case-insensitive so an admin-renamed "not contacted" style value still
@@ -963,7 +963,7 @@ export function contactStatusClass(contactStatus: string): ContactClass {
 }
 
 /** Lead reached a terminal outcome (won / lost) — it leaves the working queues. */
-export function isTerminalLead(l: Pick<Lead, "convertedAt" | "lostAt">): boolean {
+function isTerminalLead(l: Pick<Lead, "convertedAt" | "lostAt">): boolean {
   return !!l.convertedAt || !!l.lostAt;
 }
 
@@ -1001,7 +1001,7 @@ export function isNotContactedHistory(l: Pick<Lead, "contactStatus" | "firstCont
  *  is not on the countdown (already contacted). Uses `notContactedSince` when
  *  present, else falls back to the lead's creation time so legacy rows still
  *  age correctly. */
-export function notContactedLockAt(lead: Pick<Lead, "contactStatus" | "notContactedSince" | "createdAt" | "date">): number | null {
+function notContactedLockAt(lead: Pick<Lead, "contactStatus" | "notContactedSince" | "createdAt" | "date">): number | null {
   if (!isNotContactedStatus(lead.contactStatus)) return null;
   const since = lead.notContactedSince || lead.createdAt || lead.date;
   const t = since ? new Date(since).getTime() : NaN;
@@ -1019,15 +1019,6 @@ export function isNotContactedLocked(
   return at != null && asOf >= at;
 }
 
-/** Milliseconds remaining before a Not-Contacted lead locks (negative once
- *  locked, null when not on the countdown). Drives the "locks in Xh" hint. */
-export function notContactedLockRemainingMs(
-  lead: Pick<Lead, "contactStatus" | "notContactedSince" | "createdAt" | "date">,
-  asOf: number = Date.now(),
-): number | null {
-  const at = notContactedLockAt(lead);
-  return at == null ? null : at - asOf;
-}
 
 /** Pinned-first ordering (preserves incoming order within each group). */
 export function pinnedFirst(leads: Lead[]): Lead[] {
@@ -1049,7 +1040,7 @@ export function pinnedFirst(leads: Lead[]): Lead[] {
 
 /** Persisted follow-up status. `scheduled` is the stored state; `Due`/`Overdue`
  *  are DERIVED from `dueAt` for display (see followUpLifecycle). */
-export type LeadFollowUpStatus = "scheduled" | "completed" | "cancelled" | "rescheduled" | "missed";
+type LeadFollowUpStatus = "scheduled" | "completed" | "cancelled" | "rescheduled" | "missed";
 
 /** The user-facing lifecycle label a follow-up is shown as. */
 export type LeadFollowUpState = "Pending" | "Due" | "Overdue" | "Completed" | "Cancelled";
@@ -1058,7 +1049,7 @@ export type LeadFollowUpState = "Pending" | "Due" | "Overdue" | "Completed" | "C
  *  sales terminology; extend via lead_options if an org needs more. Completing
  *  with "Converted"/"Lost" signals intent but the LEAD status is changed
  *  separately (completing a follow-up never auto-wins the lead). */
-export const LEAD_FOLLOWUP_OUTCOMES = [
+const LEAD_FOLLOWUP_OUTCOMES = [
   "Interested",
   "Needs More Time",
   "Quotation Requested",
@@ -1068,7 +1059,7 @@ export const LEAD_FOLLOWUP_OUTCOMES = [
   "Lost",
   "Other",
 ] as const;
-export type LeadFollowUpOutcome = (typeof LEAD_FOLLOWUP_OUTCOMES)[number];
+type LeadFollowUpOutcome = (typeof LEAD_FOLLOWUP_OUTCOMES)[number];
 
 /** A single follow-up record (one row of lead_followup_history). */
 export interface LeadFollowUp {
@@ -1327,7 +1318,7 @@ export function leadExpectedValue(lead: Pick<Lead, "estimate"> & { expectedValue
    This is deliberately about ATTRIBUTION EFFORT, not customer newness: an old/
    returning customer the agent actively pursues still counts; a customer who
    walks in themselves does not, just because a stale lead exists in their name. */
-export function isAgentDrivenLead(lead: Pick<Lead, "attributionMode" | "routedAt">): boolean {
+function isAgentDrivenLead(lead: Pick<Lead, "attributionMode" | "routedAt">): boolean {
   if (lead.attributionMode === "back_matched") return false;
   if (lead.attributionMode === "agent_routed") return true;
   // Unmarked (legacy) leads: a routing decision (routedAt) is the agent's work.
@@ -1588,13 +1579,13 @@ export function customerSalesAttribution(
 
 /** Per-route conversion counts for a lead set — based on the ROUTE + a real
  *  linked operational event, never on merely selecting a route. */
-export interface RouteConversionCounts {
+interface RouteConversionCounts {
   walkIn: number;   // Store / Walk-In leads that produced a linked walk-in
   pickup: number;   // Pickup & Drop leads that produced a linked field job
   onSite: number;   // On-Site leads that produced a linked field job
 }
 
-export function computeRouteConversions(leads: Lead[]): RouteConversionCounts {
+function computeRouteConversions(leads: Lead[]): RouteConversionCounts {
   let walkIn = 0, pickup = 0, onSite = 0;
   for (const l of leads) {
     const route = (l.fulfilmentRoute || "").toUpperCase();
@@ -1624,7 +1615,7 @@ function normalizeLeadPhone(phone: string): string {
  * ticket, not terminally lost/dropped, and not already converted. Such a lead
  * is a candidate to attribute a new walk-in/ticket to.
  */
-export function isOpenLead(lead: Lead): boolean {
+function isOpenLead(lead: Lead): boolean {
   if (lead.linkedTicketId) return false;               // already produced a ticket
   if (isLostStatus(lead.status, lead.finalResult)) return false;
   const fr = (lead.finalResult || "").toLowerCase();
@@ -1689,7 +1680,7 @@ export function findOpenLeadMatches(
    ═══════════════════════════════════════════════════════════════════════ */
 
 /** Days a freshly-created lead stays "actively owned" for repeat-call hints. */
-export const ACTIVE_OWNERSHIP_WINDOW_DAYS = 40;
+const ACTIVE_OWNERSHIP_WINDOW_DAYS = 40;
 
 export interface ActiveOwnedLead {
   lead: Lead;

@@ -12,7 +12,7 @@ import { createCustomer, findDuplicates } from "@/lib/customer-data";
 import type { TeamMember } from "@/lib/mock-data";
 
 /** Split a free-text full name into first / last parts. */
-export function splitName(full: string): { first: string; last: string } {
+function splitName(full: string): { first: string; last: string } {
   const parts = (full || "").trim().split(/\s+/).filter(Boolean);
   return { first: parts[0] || "", last: parts.slice(1).join(" ") || "" };
 }

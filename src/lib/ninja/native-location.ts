@@ -7,7 +7,7 @@
      says so). No dependency is imported here: the native plugin is discovered at
      runtime via window.Capacitor, so the web bundle stays unchanged. */
 
-export interface Fix { lat: number; lng: number; accuracy: number; speed: number | null; heading: number | null; at: number }
+interface Fix { lat: number; lng: number; accuracy: number; speed: number | null; heading: number | null; at: number }
 export type FixCb = (f: Fix) => void;
 export type ErrCb = (code: "denied" | "unavailable", message: string) => void;
 

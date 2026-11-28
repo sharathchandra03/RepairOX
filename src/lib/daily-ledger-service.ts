@@ -58,7 +58,7 @@ export type TransactionColorCode = "green" | "red" | "blue" | "orange" | "gray";
 
 export type ManualTransactionType = "Cash In" | "Cash Out" | "Transfer" | "Adjustment";
 
-export type DayStatus = "open" | "closed";
+type DayStatus = "open" | "closed";
 
 export interface LedgerTransaction {
   id: string;
@@ -86,14 +86,14 @@ export interface LedgerTransaction {
   auditHistory: AuditEntry[];
 }
 
-export interface AuditEntry {
+interface AuditEntry {
   action: string;
   by: string;
   at: string;
   details?: string;
 }
 
-export interface DailySession {
+interface DailySession {
   date: string;
   status: DayStatus;
   openingCash: number;
@@ -587,7 +587,7 @@ export function closeDay(date: string, actualClosingCash: number, actualClosingB
 }
 
 /** Reopen a day (admin only) */
-export function reopenDay(date: string, reopenedBy: string) {
+function reopenDay(date: string, reopenedBy: string) {
   ensureHydrated();
   sessions = sessions.map((s) =>
     s.date === date
@@ -599,7 +599,7 @@ export function reopenDay(date: string, reopenedBy: string) {
 }
 
 /** Get all transactions for a specific date */
-export function getTransactionsForDate(date: string): LedgerTransaction[] {
+function getTransactionsForDate(date: string): LedgerTransaction[] {
   ensureHydrated();
   return transactions
     .filter((t) => t.date === date)
@@ -607,13 +607,13 @@ export function getTransactionsForDate(date: string): LedgerTransaction[] {
 }
 
 /** Get session for a specific date */
-export function getSession(date: string): DailySession | undefined {
+function getSession(date: string): DailySession | undefined {
   ensureHydrated();
   return sessions.find((s) => s.date === date);
 }
 
 /** Compute daily summary for a date */
-export function getDailySummary(date: string): DailySummary | null {
+function getDailySummary(date: string): DailySummary | null {
   ensureHydrated();
   const session = sessions.find((s) => s.date === date);
   if (!session) return null;
@@ -645,7 +645,7 @@ export function getDailySummary(date: string): DailySummary | null {
 }
 
 /** Get all daily summaries sorted descending */
-export function getAllDailySummaries(): DailySummary[] {
+function getAllDailySummaries(): DailySummary[] {
   ensureHydrated();
   return sessions
     .map((s) => getDailySummary(s.date))
@@ -654,7 +654,7 @@ export function getAllDailySummaries(): DailySummary[] {
 }
 
 /** Get a single transaction by ID */
-export function getTransactionById(id: string): LedgerTransaction | undefined {
+function getTransactionById(id: string): LedgerTransaction | undefined {
   ensureHydrated();
   return transactions.find((t) => t.id === id);
 }
@@ -755,13 +755,3 @@ export const COLOR_CODE_STYLES: Record<TransactionColorCode, { bg: string; text:
   gray: { bg: "bg-zinc-100", text: "text-zinc-700", label: "Manual" },
 };
 
-export const MODULE_ICONS: Record<TransactionModule, string> = {
-  Expense: "Receipt",
-  Ticket: "Ticket",
-  Invoice: "FileText",
-  Salary: "Banknote",
-  "Salary Advance": "WalletCards",
-  Refund: "ArrowDownLeft",
-  Banking: "Landmark",
-  Manual: "Pencil",
-};

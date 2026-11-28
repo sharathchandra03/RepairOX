@@ -5,7 +5,7 @@
 import { docValue, type InvDoc, type Vendor } from "@/lib/inventory-ops";
 
 const DAY = 86_400_000;
-export const termsDays = (terms?: string) => { const m = /(\d+)/.exec(terms ?? ""); return m ? Number(m[1]) : 0; };
+const termsDays = (terms?: string) => { const m = /(\d+)/.exec(terms ?? ""); return m ? Number(m[1]) : 0; };
 export const grnPaid = (d: InvDoc) => (typeof d.data.paidAmount === "number" ? d.data.paidAmount : 0);
 export const grnBalance = (d: InvDoc) => Math.max(docValue(d) - grnPaid(d), 0);
 

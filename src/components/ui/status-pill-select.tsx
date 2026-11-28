@@ -16,7 +16,7 @@ import { STATUS_LABEL, STATUS_TONE, type TicketStatus } from "@/lib/mock-data";
  */
 
 /** The canonical order of statuses shown in the dropdown. */
-export const TICKET_STATUS_ORDER: TicketStatus[] = [
+const TICKET_STATUS_ORDER: TicketStatus[] = [
   "in_progress",
   "repaired",
   "repaired_collected",
@@ -26,7 +26,7 @@ export const TICKET_STATUS_ORDER: TicketStatus[] = [
   "waiting_approval",
 ];
 
-export function StatusPill({ status, className }: { status: TicketStatus; className?: string }) {
+function StatusPill({ status, className }: { status: TicketStatus; className?: string }) {
   return (
     <span
       className={cn(
@@ -47,7 +47,7 @@ export function StatusPill({ status, className }: { status: TicketStatus; classN
  * doesn't read as a box-inside-a-box. Colour is reused from STATUS_TONE (same
  * colour system) by pulling only its text-colour classes.
  */
-export function StatusDot({ status }: { status: TicketStatus }) {
+function StatusDot({ status }: { status: TicketStatus }) {
   const textTone = STATUS_TONE[status]
     .split(" ")
     .filter((c) => c.startsWith("text-"))

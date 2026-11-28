@@ -28,7 +28,7 @@ import {
 } from "@/lib/quotation-data";
 
 /** Build the PrintDocumentData for a quotation (same source as the print page). */
-export function quotationPrintData(q: Quotation, settings: StoreSettings, policy: QuotationPolicy = DEFAULT_QUOTATION_POLICY) {
+function quotationPrintData(q: Quotation, settings: StoreSettings, policy: QuotationPolicy = DEFAULT_QUOTATION_POLICY) {
   const store = buildStoreInfo(settings);
   const message = buildQuotationMessage(q, store, policy);
   return buildQuotationPrintData(
@@ -129,7 +129,3 @@ async function tryDownloadPdf(
   }
 }
 
-/** Just build the quotation PDF blob (for future API upload / preview). */
-export async function quotationPdfBlob(q: Quotation, settings: StoreSettings, policy: QuotationPolicy = DEFAULT_QUOTATION_POLICY): Promise<Blob> {
-  return generatePdfFromData(quotationPrintData(q, settings, policy));
-}

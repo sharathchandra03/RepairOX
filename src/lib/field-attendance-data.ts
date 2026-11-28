@@ -7,7 +7,7 @@ import { DEFAULT_POLICY, gpsKmByDay, monthDays, type GpsTripRow, type DayLog, ty
 
 export const LOG_COLS = "staff_id,day,start_reading,end_reading,travelled_km,start_photo,end_photo";
 const num = (v: unknown, d: number) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
-export const rowToPolicy = (r: any): Policy => !r ? DEFAULT_POLICY : ({
+const rowToPolicy = (r: any): Policy => !r ? DEFAULT_POLICY : ({
   fuelRatePerKm: num(r.fuel_rate_per_km, DEFAULT_POLICY.fuelRatePerKm),
   festivalLeavePerYear: num(r.festival_leave_per_year, DEFAULT_POLICY.festivalLeavePerYear),
   casualLeavePerMonth: num(r.casual_leave_per_month, DEFAULT_POLICY.casualLeavePerMonth),
@@ -23,7 +23,7 @@ export const rowToLog = (r: any): DayLog => ({
 export const rowToMark = (r: any): Mark => ({
   id: r.id, staffId: r.staff_id, day: String(r.day).slice(0, 10), kind: r.kind as MarkKind, status: r.status, reason: r.reason ?? null, requestedAt: r.created_at ?? null,
 });
-export const rowToSession = (r: any): WorkSessionRecord => ({
+const rowToSession = (r: any): WorkSessionRecord => ({
   id: r.id, staffId: r.staff_id, branchId: r.branch_id ?? null, startedAt: r.started_at, endedAt: r.ended_at ?? null,
   status: r.status, lastSeenAt: r.last_seen_at ?? r.started_at,
   breaks: ((r.breaks ?? r.work_session_breaks ?? []) as any[]).map((b) => ({ startedAt: b.started_at, endedAt: b.ended_at ?? null })),

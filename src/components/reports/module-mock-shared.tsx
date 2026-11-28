@@ -22,47 +22,23 @@ import type { KpiFormat, SeriesPoint } from "@/lib/reports/types";
 
 /* ─── Deterministic pseudo-random scaling (stable per seed string) ──────── */
 
-function seedNumber(seed: string): number {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) {
-    h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-  return h;
-}
 
-/** Returns a stable multiplier in [0.55, 1.45] for a given seed, so the same
- *  seed always renders the same mock numbers (no flicker on re-render) but
- *  different seeds (different period/entity) look visibly different. */
-export function mockFactor(seed: string): number {
-  const h = seedNumber(seed);
-  return 0.55 + (h % 900) / 1000;
-}
 
-/** Scale a base metric map by a seed-derived factor — the mock equivalent of
- *  "recompute this metric for a different period/entity". */
-export function mockMetrics<K extends string>(base: Record<K, number>, seed: string): Record<K, number> {
-  const factor = mockFactor(seed);
-  const out = {} as Record<K, number>;
-  for (const key of Object.keys(base) as K[]) {
-    out[key] = Math.round(base[key] * factor);
-  }
-  return out;
-}
 
 /* ─── Mock data-source definitions (for the Builder preview) ────────────── */
 
-export interface MockFieldDef {
+interface MockFieldDef {
   key: string;
   label: string;
   kind: "text" | "number" | "currency" | "date" | "status";
 }
 
-export interface MockGroupDef {
+interface MockGroupDef {
   key: string;
   label: string;
 }
 
-export interface MockMetricDef {
+interface MockMetricDef {
   key: string;
   label: string;
 }
@@ -77,33 +53,6 @@ export interface MockDataSourceDef {
   groupSamples: Record<string, SeriesPoint[]>;
 }
 
-const STATUS_SAMPLES = ["Active", "Pending", "Completed", "In Progress", "On Hold"];
 
-/** Generic filler for the Builder's detail-table mode when no precomputed
- *  sample rows exist for a source — deterministic, so it doesn't jump around
- *  on every render, and varied enough by field kind to look believable. */
-export function generateMockRows(fields: MockFieldDef[], count = 6): (string | number)[][] {
-  return Array.from({ length: count }, (_, row) =>
-    fields.map((f, col) => {
-      const seed = seedNumber(`${f.key}-${row}-${col}`);
-      switch (f.kind) {
-        case "currency":
-          return 5000 + (seed % 40) * 1500;
-        case "number":
-          return 1 + (seed % 25);
-        case "date": {
-          const d = new Date();
-          d.setDate(d.getDate() - (seed % 28));
-          return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-        }
-        case "status":
-          return STATUS_SAMPLES[seed % STATUS_SAMPLES.length];
-        case "text":
-        default:
-          return `${f.label} ${row + 1}`;
-      }
-    })
-  );
-}
 
 export type { KpiFormat, SeriesPoint };

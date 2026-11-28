@@ -239,7 +239,7 @@ export interface DeviceSelection {
 }
 
 /** Build the cached display label from the resolved catalog rows. */
-export function deviceLabel(brandName?: string, modelName?: string, categoryName?: string): string {
+function deviceLabel(brandName?: string, modelName?: string, categoryName?: string): string {
   const bm = [brandName, modelName].filter(Boolean).join(" ").trim();
   return bm || categoryName || "";
 }
@@ -342,7 +342,7 @@ function MiniSelect({
    brands stay distinguishable.
    ═══════════════════════════════════════════════════════════════════════ */
 
-export function DeviceModelSearch({
+function DeviceModelSearch({
   value, onChange, placeholder = "Search any model (e.g. iPhone 14, Galaxy S23)…",
 }: {
   value: DeviceSelection;

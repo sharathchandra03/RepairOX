@@ -2,7 +2,7 @@
    stable id (used as the DB idempotency key). Items replay in order when the
    network returns. Never shown as committed until the server accepted it. */
 
-export type OutboxKind = "transition" | "event" | "handover";
+type OutboxKind = "transition" | "event" | "handover";
 
 export interface OutboxItem {
   id: string;                 // uuid = idempotency key
@@ -43,7 +43,6 @@ export function updateItem(id: string, patch: Partial<OutboxItem>) {
   write(readOutbox().map((i) => (i.id === id ? { ...i, ...patch } : i)));
 }
 export function removeItem(id: string) { write(readOutbox().filter((i) => i.id !== id)); }
-export function clearResolved() { write(readOutbox().filter((i) => i.state === "pending")); }
 export function subscribeOutbox(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; }
 
 /** Network-level failure (not a server rejection) => safe to queue and retry. */

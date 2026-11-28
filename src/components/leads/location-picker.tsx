@@ -74,12 +74,12 @@ export interface PickedLocation {
 
 /** Build a shareable maps URL for a point. Uses Google Maps (universally
  *  openable on any device) with the coordinates as the query. */
-export function mapsUrlFor(lat: number, lng: number): string {
+function mapsUrlFor(lat: number, lng: number): string {
   return `https://www.google.com/maps?q=${lat},${lng}`;
 }
 
 /** Parse a pasted "lat, lng" (or "lat lng") string into a point, or null. */
-export function parseCoordinates(raw: string): { lat: number; lng: number } | null {
+function parseCoordinates(raw: string): { lat: number; lng: number } | null {
   if (!raw) return null;
   const m = raw.trim().match(/^(-?\d{1,3}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)$/);
   if (!m) return null;
@@ -91,7 +91,7 @@ export function parseCoordinates(raw: string): { lat: number; lng: number } | nu
 }
 
 /** True when the pasted text is a map link (Google short/long, OSM) rather than a place name. */
-export function looksLikeMapsLink(raw: string): boolean {
+function looksLikeMapsLink(raw: string): boolean {
   const t = (raw || "").trim();
   if (!t || /\s/.test(t)) return false;
   return /^(https?:\/\/)?([a-z0-9-]+\.)*(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|openstreetmap\.org)/i.test(t)

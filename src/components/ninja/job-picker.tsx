@@ -10,7 +10,7 @@ import { Empty, Skeleton } from "./ui";
 import { TYPE_STYLE } from "./trip-card";
 
 const WEEK = 7 * 864e5;
-export function usableJobs(trips: NinjaTrip[]): NinjaTrip[] {
+function usableJobs(trips: NinjaTrip[]): NinjaTrip[] {
   return trips
     .filter((t) => !["assigned", "awaiting_assignment"].includes(t.status) && (!isClosed(t) || (t.status === "completed" && Date.now() - new Date(t.completed_at ?? t.updated_at).getTime() < WEEK)))
     .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""));

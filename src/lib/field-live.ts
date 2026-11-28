@@ -6,7 +6,7 @@ import type { FieldJob } from "@/lib/field-data";
 import { fieldTripAction, type TripAction } from "@/lib/field-table";
 import { stepperFor, statusRank, type NinjaTrip, type TripStatus, type TripType } from "@/lib/ninja/model";
 
-export const REJECT_BLINK_MS = 60_000;
+const REJECT_BLINK_MS = 60_000;
 const CLOSED: TripStatus[] = ["completed", "cancelled", "rescheduled", "failed_attempt", "customer_unavailable", "return_to_store"];
 
 export interface LiveTripRow {
@@ -40,7 +40,6 @@ export function buildJobLive(trips: LiveTripRow[], rejections: LiveAssignmentRow
   return out;
 }
 
-export const needsReassign = (l?: JobLive | null) => !!l?.rejected;
 export const isRejectBlinking = (l: JobLive | null | undefined, nowMs: number) => !!l?.rejected && nowMs - new Date(l.rejected.at).getTime() < REJECT_BLINK_MS;
 
 /** Trip statuses that need the Field Manager to plan the trip again. */

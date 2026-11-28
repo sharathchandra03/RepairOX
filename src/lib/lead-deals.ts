@@ -33,13 +33,6 @@ export type DealStatus =
   | "rejected"
   | "cancelled";
 
-export const DEAL_STATUSES: DealStatus[] = [
-  "pending_approval",
-  "changes_requested",
-  "approved",
-  "rejected",
-  "cancelled",
-];
 
 export const DEAL_STATUS_LABEL: Record<DealStatus, string> = {
   pending_approval: "Pending Approval",
@@ -54,10 +47,6 @@ export function isOpenDealStatus(status: DealStatus): boolean {
   return status === "pending_approval" || status === "changes_requested";
 }
 
-/** A terminal status (no further workflow). */
-export function isTerminalDealStatus(status: DealStatus): boolean {
-  return status === "approved" || status === "rejected" || status === "cancelled";
-}
 
 /** Restrained, semantic tones for a Deal status chip (ring + bg + text).
  *  Pending = amber (awaiting), Approved = emerald, Rejected = rose,
@@ -341,7 +330,6 @@ export function canDecideDeal(deal: LeadDeal, meId: string, ownerOverride = fals
    The Lead-side business label that triggers the Deal workflow. Kept as the
    familiar team term; the approval record/workflow is the "Deal". Matched
    case-insensitively so an admin-renamed lead_option still triggers. */
-export const DISCOUNTED_LEAD_LABEL = "Discounted Lead";
 
 /** True when a lead status / lead-category value reads as the Discounted Lead
  *  (a.k.a. "Deal") trigger — substring, tolerant of admin-renamed labels.

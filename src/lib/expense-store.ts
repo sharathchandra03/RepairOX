@@ -23,7 +23,7 @@ export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
 export const PAYMENT_MODE_OPTIONS: { label: string; value: string }[] =
   Object.entries(PAYMENT_MODE_LABELS).map(([value, label]) => ({ value, label }));
 
-export type ExpenseStatus = "active" | "cancelled";
+type ExpenseStatus = "active" | "cancelled";
 
 export interface ExpenseCategory {
   id: string;
@@ -238,15 +238,11 @@ function ensureHydrated() {
 
 /* ─── Expense Operations ─────────────────────────────────────────── */
 
-export function getExpenses(): Expense[] {
+function getExpenses(): Expense[] {
   ensureHydrated();
   return expenses;
 }
 
-export function getExpenseById(id: string): Expense | undefined {
-  ensureHydrated();
-  return expenses.find((e) => e.id === id);
-}
 
 export async function addExpense(input: NewExpense): Promise<Expense> {
   ensureHydrated();
@@ -334,7 +330,7 @@ export function linkLedgerEntry(expenseId: string, ledgerEntryId: string) {
 
 /* ─── Category Operations ────────────────────────────────────────── */
 
-export function getCategories(): ExpenseCategory[] {
+function getCategories(): ExpenseCategory[] {
   ensureHydrated();
   return categories;
 }

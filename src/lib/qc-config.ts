@@ -31,7 +31,7 @@ import { supabase, isSupabaseConfigured } from "./supabase";
 
 /* ─── Types ──────────────────────────────────────────────────────── */
 
-export type QCItem = {
+type QCItem = {
   /** Stable key stored in the per-device `qc` map. */
   id: string;
   /** Human-readable label shown in the QC form. */
@@ -91,7 +91,7 @@ export type QCConfig = {
  *  v2 = the authoritative 20-item list (Device Powering On … WiFi / Bluetooth).
  *  v3 = multi-template model (legacy single checklist migrated to one template,
  *       but the v2 20-item content is preserved so it is NOT force-reset). */
-export const CURRENT_QC_VERSION = 3;
+const CURRENT_QC_VERSION = 3;
 
 /** Default (seed) template id for a fresh org. */
 export const DEFAULT_QC_TEMPLATE_ID = "standard";
@@ -350,7 +350,7 @@ export function getCachedQCConfig(): QCConfig | null {
 }
 
 /** Invalidate the in-memory cache (call after saving changes). */
-export function invalidateQCConfigCache(): void {
+function invalidateQCConfigCache(): void {
   _cache = null;
   _cachePromise = null;
 }
@@ -496,17 +496,7 @@ export function activeCategoriesForTemplate(template: QCTemplate | undefined): Q
     .filter((c) => c.items.length > 0);
 }
 
-/** @deprecated Active categories of the DEFAULT template (legacy single-list
- *  callers). New code should resolve a template then call
- *  `activeCategoriesForTemplate`. */
-export function activeCategories(config: QCConfig): QCCategory[] {
-  return activeCategoriesForTemplate(resolveTemplate(config));
-}
 
-/** Flat list of active item ids across the default template's active categories. */
-export function activeItemIds(config: QCConfig): string[] {
-  return activeCategories(config).flatMap((c) => c.items.map((i) => i.id));
-}
 
 /**
  * Resolve a QC item id/key to its display label using the loaded config, then

@@ -11,7 +11,7 @@ import { availableQty, isService, searchStock, sellPrice, stockState, STOCK_LABE
 import { useNinja } from "@/lib/ninja/ninja-context";
 import { AppliedChip, Btn, Empty, Pill, Sheet, Skeleton, inputCls } from "./ui";
 
-export function StockCard({ item, onClick, action }: { item: InventoryItem; onClick?: () => void; action?: React.ReactNode }) {
+function StockCard({ item, onClick, action }: { item: InventoryItem; onClick?: () => void; action?: React.ReactNode }) {
   const s = stockState(item);
   const Icon = isService(item) ? Wrench : Boxes;
   return (

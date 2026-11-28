@@ -14,7 +14,7 @@
    UI asks the user to confirm / type the address. Coordinates are NEVER guessed.
    ────────────────────────────────────────────────────────────────────────── */
 
-export type MapsUrlKind = "empty" | "coordinates" | "address" | "short" | "place" | "invalid";
+type MapsUrlKind = "empty" | "coordinates" | "address" | "short" | "place" | "invalid";
 
 export interface ParsedMapsUrl {
   /** Original text exactly as submitted (trimmed). "" when empty. */

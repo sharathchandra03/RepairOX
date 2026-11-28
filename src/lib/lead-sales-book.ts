@@ -45,7 +45,7 @@ import { normaliseRoute, type FulfilmentRoute } from "@/lib/field-data";
 const DAY = 86_400_000;
 
 /** Tunable operational constants (documented, not a settings UI). */
-export const SALES_BOOK = {
+const SALES_BOOK = {
   /** A lead with no recorded activity for this long is "stalled". */
   STALE_DAYS: 8,
   /** A qualified open lead with no progress for this long needs attention. */
@@ -166,7 +166,7 @@ function leadCreatedMs(lead: Lead): number {
 }
 
 /** Which mutually-exclusive stage a lead occupies. Highest terminal wins. */
-export function leadStage(lead: Lead): LeadStage {
+function leadStage(lead: Lead): LeadStage {
   if (isWonStatus(lead.status, lead.finalResult)) return "won";
   if (isLostStatus(lead.status, lead.finalResult) || lead.lostAt) return "lost";
   if (isQualifiedLead(lead)) return "qualified";
@@ -184,7 +184,7 @@ export interface SalesBookSources {
 }
 
 /** Build the fully-derived ledger row for one lead. */
-export function buildLeadLedgerRow(
+function buildLeadLedgerRow(
   lead: Lead,
   followUps: LeadFollowUp[],
   src: SalesBookSources,

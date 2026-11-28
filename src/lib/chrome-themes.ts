@@ -10,7 +10,7 @@
    applied by <ChromeThemeApplier/>. Settings → System → Preferences edits it.
    ────────────────────────────────────────────────────────────────────────── */
 
-export type Tone = "dark" | "light";
+type Tone = "dark" | "light";
 
 export type Sidebar = {
   id: string; name: string; tone: Tone;

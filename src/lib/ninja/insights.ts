@@ -7,11 +7,11 @@ import { kindOf, type NinjaTrip, type TripKind } from "./model";
 
 export type Period = "today" | "week" | "month";
 export const PERIOD_LABEL: Record<Period, string> = { today: "Today", week: "7 days", month: "30 days" };
-export const ON_TIME_GRACE_MIN = 15;
+const ON_TIME_GRACE_MIN = 15;
 
 export interface AssignmentRow { trip_id: string; outcome: string; reject_reason: string | null; assigned_at: string; responded_at: string | null }
 export interface TripStatRow { trip_id: string; distance_m: number | null; travel_seconds: number | null; service_seconds: number | null }
-export interface InvoiceLite { id: string; total: number; paidAmount: number; status: string }
+interface InvoiceLite { id: string; total: number; paidAmount: number; status: string }
 export interface InsightInput {
   trips: NinjaTrip[];
   assignments: AssignmentRow[];
@@ -26,7 +26,7 @@ const DAY = 86_400_000;
 const startOfDay = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const dayKey = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
 
-export function periodRange(p: Period, now: number): { from: number; to: number; prevFrom: number; prevTo: number } {
+function periodRange(p: Period, now: number): { from: number; to: number; prevFrom: number; prevTo: number } {
   const today = startOfDay(now);
   const days = p === "today" ? 1 : p === "week" ? 7 : 30;
   const from = today - (days - 1) * DAY;

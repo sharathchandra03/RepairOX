@@ -100,7 +100,7 @@ export const SERIAL_STATUS_LABEL: Record<SerialStatus, string> = {
 export type Tone = "neutral" | "info" | "warning" | "success" | "danger" | "violet";
 
 /** What a transition does to stock. Executed by use-inventory-actions. */
-export type DocEffect =
+type DocEffect =
   | "grn_in"            // + each line qty at its unit cost, update the linked PO
   | "out"               // − each line qty (vendor return sent, transfer dispatched)
   | "transfer_in"       // + each line qty into the destination item

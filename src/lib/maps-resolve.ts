@@ -22,7 +22,7 @@ export function isShortMapsLink(raw: string): boolean {
 }
 
 /** Google sometimes bounces through consent.google.com?continue=<real url>. */
-export function unwrapConsent(url: URL): URL {
+function unwrapConsent(url: URL): URL {
   if (url.hostname.toLowerCase().startsWith("consent.") ) {
     const cont = url.searchParams.get("continue");
     if (cont) { try { return new URL(cont); } catch { /* keep */ } }

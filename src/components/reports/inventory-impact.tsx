@@ -15,13 +15,13 @@ import { TONE, type MetricTone } from "./report-theme";
 import type { InventoryImpactData } from "./selectors";
 import type { SeriesPoint } from "@/lib/reports/types";
 
-export interface ImpactStat {
+interface ImpactStat {
   label: string;
   value: string;
   tone?: string;
 }
 
-export interface ImpactWatchItem {
+interface ImpactWatchItem {
   label: string;
   detail: string;
 }

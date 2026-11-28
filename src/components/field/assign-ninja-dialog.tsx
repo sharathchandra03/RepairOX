@@ -15,7 +15,7 @@ import { isDropLeg, normaliseLeadType, type FieldJob } from "@/lib/field-data";
 
 export type AssignLeg = "pickup" | "drop";
 /** Which leg a manager is assigning right now for this job. */
-export function assignLegFor(j: FieldJob): AssignLeg {
+function assignLegFor(j: FieldJob): AssignLeg {
   return j.status === "ready_for_drop" || isDropLeg(j.status) ? "drop" : "pickup";
 }
 

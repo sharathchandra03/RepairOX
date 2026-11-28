@@ -21,7 +21,6 @@ export const BRANCHES = [
   "Warehouse A",
 ] as const;
 
-export type Branch = (typeof BRANCHES)[number];
 
 /* ── Salary types ────────────────────────────────────────────────────────
    How a staff member is compensated. Drives payroll generation downstream. */
@@ -112,7 +111,3 @@ export function computeLandingHref(allowed: WorkspaceDef[]): string {
   return allowed[0].homeHref;
 }
 
-/** Convenience: landing straight from a role id. */
-export function landingForRole(roleId: string): string {
-  return computeLandingHref(getAllowedWorkspaces(roleId));
-}

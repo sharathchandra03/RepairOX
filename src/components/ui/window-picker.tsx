@@ -36,7 +36,7 @@ const addMin = (hhmm: string, mins: number) => {
   const t = Math.min(23 * 60 + 59, h * 60 + m + mins);
   return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
 };
-export function formatWindow(day: Date, from: string, to: string): string {
+function formatWindow(day: Date, from: string, to: string): string {
   return `${day.getDate()} ${MON[day.getMonth()]} ${day.getFullYear()} · ${to12(from)} – ${to12(to)}`;
 }
 /** Parse a value written by formatWindow (older free-text values return null). */

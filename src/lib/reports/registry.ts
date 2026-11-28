@@ -659,7 +659,7 @@ export const REPORT_MODULES: ModuleDef[] = [
   },
 ];
 
-export const MODULE_MAP: Record<ReportModuleId, ModuleDef> = Object.fromEntries(
+const MODULE_MAP: Record<ReportModuleId, ModuleDef> = Object.fromEntries(
   REPORT_MODULES.map((m) => [m.id, m])
 ) as Record<ReportModuleId, ModuleDef>;
 

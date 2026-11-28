@@ -30,7 +30,6 @@ export type InvNavSection = {
   items: InvNavItem[];
 };
 
-export const INVENTORY_HOME = "/inventory";
 
 export const INVENTORY_NAV: InvNavSection[] = [
   {

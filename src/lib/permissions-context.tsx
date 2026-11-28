@@ -186,7 +186,7 @@ export function resolveGrantedKeys(grants: GrantMap, roleId: string): Set<Permis
   return new Set(g);
 }
 
-export function checkGrantedPermission(grants: GrantMap, roleId: string, key: PermissionKey): boolean {
+function checkGrantedPermission(grants: GrantMap, roleId: string, key: PermissionKey): boolean {
   const set = resolveGrantedKeys(grants, roleId);
   return set.has(key) || set.has("full_access");
 }
@@ -197,7 +197,7 @@ export function checkGrantedPermission(grants: GrantMap, roleId: string, key: Pe
  *  scope. Only the exact key or the platform wildcard `*` (which resolveGrantedKeys
  *  represents as "all") counts. Mirrors the DB's auth_has_store_capability
  *  (migration 0039). */
-export function checkStoreCapability(grants: GrantMap, roleId: string, key: PermissionKey): boolean {
+function checkStoreCapability(grants: GrantMap, roleId: string, key: PermissionKey): boolean {
   const g = grants[roleId];
   // "all" is the client representation of the platform wildcard '*' → cross-store.
   if (g === "all") return true;

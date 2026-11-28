@@ -27,6 +27,3 @@ export const CardDescription = ({ className, ...props }: React.HTMLAttributes<HT
 export const CardContent = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn("p-5 sm:p-6 pt-0", className)} {...props} />
 );
-export const CardFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex items-center p-5 sm:p-6 pt-0", className)} {...props} />
-);

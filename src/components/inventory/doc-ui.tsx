@@ -182,7 +182,7 @@ export function DocListPage({
 /* ── Create dialog ──────────────────────────────────────────────────────── */
 const RETURN_REASONS = ["Dead on arrival", "Defective", "Wrong item", "Excess / not needed", "Damaged in transit"];
 
-export function DocCreateDialog({ type, open, onClose }: { type: DocType; open: boolean; onClose: () => void }) {
+function DocCreateDialog({ type, open, onClose }: { type: DocType; open: boolean; onClose: () => void }) {
   const meta = DOC_META[type];
   const router = useRouter();
   const { vendors } = useInventoryOps();

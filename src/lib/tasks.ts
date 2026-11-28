@@ -20,7 +20,7 @@ import { logActivity, buildChanges } from "./activity-log";
 /* ─── Types ──────────────────────────────────────────────────────── */
 
 export type TaskPriority = "low" | "medium" | "high" | "critical";
-export type TaskStatus = "open" | "completed";
+type TaskStatus = "open" | "completed";
 
 export interface Task {
   id: string;

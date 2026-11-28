@@ -18,7 +18,7 @@ import { useRouter } from "next/navigation";
 import { FileText, Ticket as TicketIcon, ReceiptText, Receipt, ShieldCheck, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type LineageKind = "estimate" | "ticket" | "proforma" | "invoice" | "warranty";
+type LineageKind = "estimate" | "ticket" | "proforma" | "invoice" | "warranty";
 
 export type LineageNode = {
   kind: LineageKind;

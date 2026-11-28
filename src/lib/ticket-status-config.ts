@@ -21,7 +21,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 import { STATUS_LABEL, type TicketStatus } from "@/lib/mock-data";
 
-export interface StatusCategory { id: string; name: string }
+interface StatusCategory { id: string; name: string }
 export interface CustomTicketStatus {
   id: string;            // "cs_xxx" — stable, stored on tickets/devices
   name: string;
@@ -115,7 +115,7 @@ export function normalizeStatusConfig(raw: unknown): TicketStatusConfig {
 }
 
 /* ─── Options + display ─────────────────────────────────────────────── */
-export interface StatusOption {
+interface StatusOption {
   /** Unique key: "sys:<status>" or the custom id. */
   key: string;
   status: TicketStatus;

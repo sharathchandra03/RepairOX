@@ -40,7 +40,7 @@ function DefaultIcon({ size }: { size: number }) {
 
 /* ─── StoreLogo ──────────────────────────────────────────────────────── */
 
-export type StoreLogoSize = "xs" | "sm" | "md" | "lg" | "xl";
+type StoreLogoSize = "xs" | "sm" | "md" | "lg" | "xl";
 
 const SIZE_MAP: Record<StoreLogoSize, number> = {
   xs: 24,

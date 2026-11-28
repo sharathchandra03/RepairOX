@@ -19,11 +19,11 @@ export const CATALOG_COLUMNS = [
   "Display Size", "Part Name", "SKU", "Price", "Warranty", "Availability", "Device Image",
 ] as const;
 
-export const REQUIRED_COLUMNS = ["Category", "Brand", "Model"] as const;
+const REQUIRED_COLUMNS = ["Category", "Brand", "Model"] as const;
 
 /** Visible label of the decorative divider column the template inserts between
  *  the MODEL/DEVICE group and the PART group. Never a real data column. */
-export const CATALOG_DIVIDER_HEADER = "│";
+const CATALOG_DIVIDER_HEADER = "│";
 
 /** Map a normalized header string to a CatalogImportRow key. */
 const HEADER_MAP: Record<string, keyof CatalogImportRow> = {
@@ -174,7 +174,7 @@ export function parseCatalogCSV(text: string): ParsedCatalogCSV {
 
 /* ─── Row validation ─────────────────────────────────────────────── */
 
-export type RowIssue = { level: "error" | "warning"; message: string };
+type RowIssue = { level: "error" | "warning"; message: string };
 
 export interface ValidatedRow {
   row: CatalogImportRow;
@@ -360,33 +360,23 @@ export async function readSpreadsheetFileToCSV(file: File): Promise<string> {
  * everything from it onward is per-part data. (Device Image belongs to the
  * model, so it lives in the model group at the end.)
  */
-export const CATALOG_MODEL_COLUMNS = [
+const CATALOG_MODEL_COLUMNS = [
   "Category", "Brand", "Model", "Year", "Variant", "Chip", "Storage", "Display Size",
 ] as const;
-export const CATALOG_PART_COLUMNS = [
+const CATALOG_PART_COLUMNS = [
   "Part Name", "SKU", "Price", "Warranty", "Availability",
 ] as const;
-/** Index of the first PART column within CATALOG_COLUMNS. */
-export const CATALOG_PART_START = CATALOG_MODEL_COLUMNS.length; // 8 → "Part Name"
-/** Index of the last PART column within CATALOG_COLUMNS. */
-export const CATALOG_PART_END = CATALOG_PART_START + CATALOG_PART_COLUMNS.length - 1; // 12 → "Availability"
 
 /** Example rows — TWO parts for the SAME model so it is obvious the model
  *  columns repeat on every row and each row is one part. */
-export const CATALOG_TEMPLATE_EXAMPLES: (string | number)[][] = [
+const CATALOG_TEMPLATE_EXAMPLES: (string | number)[][] = [
   ["Laptop", "Apple", "MacBook Air M3", "2024", "Base", "Apple M3", "256GB",
     "13.6 inch", "Display Assembly", "661-28751", "18500", "3 Months", "In Stock", ""],
   ["Laptop", "Apple", "MacBook Air M3", "2024", "Base", "Apple M3", "256GB",
     "13.6 inch", "Battery", "661-30123", "6500", "6 Months", "In Stock", ""],
 ];
 
-/** Back-compat single example (first row). */
-export const CATALOG_TEMPLATE_EXAMPLE: (string | number)[] = CATALOG_TEMPLATE_EXAMPLES[0];
 
-/** Downloadable blank template with the canonical headers + example rows. */
-export function catalogTemplateCSV(): string {
-  return toCSV([...CATALOG_COLUMNS], CATALOG_TEMPLATE_EXAMPLES);
-}
 
 /**
  * Download the catalog IMPORT TEMPLATE as an Excel (.xlsx) file (Excel-only).
@@ -496,7 +486,7 @@ export async function downloadCatalogXLSX(
 /** Flatten the whole catalog into CSV rows (one row per part; models with no
  *  parts still get a row so the catalog round-trips). Shared by the Shop and
  *  Settings export actions. */
-export function buildCatalogRows(
+function buildCatalogRows(
   categories: DeviceCategory[],
   brands: PriceListBrand[],
   models: PriceListModel[],

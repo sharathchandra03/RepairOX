@@ -9,7 +9,7 @@
 import type { FieldJob, FieldJobDraft, FieldTripDevice } from "@/lib/field-data";
 
 let seq = 0;
-export const newTripDeviceId = () => `td-${Date.now().toString(36)}-${(++seq).toString(36)}-${Math.random().toString(16).slice(2, 6)}`;
+const newTripDeviceId = () => `td-${Date.now().toString(36)}-${(++seq).toString(36)}-${Math.random().toString(16).slice(2, 6)}`;
 
 export function emptyTripDevice(id?: string): FieldTripDevice {
   return { id: id ?? newTripDeviceId(), label: "", categoryId: "", brandId: "", modelId: "", imei: "", issue: "", condition: "", accessories: "" };

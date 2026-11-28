@@ -46,37 +46,7 @@ export function suggestedReorderQty(it: InventoryItem): number {
   return Math.max(0, Math.ceil(target - availableStock(it)));
 }
 
-/* ── Totals ─────────────────────────────────────────────────────────────── */
 
-export type StockTotals = {
-  skus: number;
-  units: number;
-  reserved: number;
-  low: number;
-  out: number;
-  /** Value at selling price (always available). */
-  sellValue: number;
-  /** Value at cost — undefined when no item carries a cost (sales users). */
-  costValue: number | undefined;
-};
-
-export function stockTotals(items: InventoryItem[]): StockTotals {
-  let units = 0, reserved = 0, low = 0, out = 0, sellValue = 0, costValue = 0, anyCost = false;
-  for (const it of items) {
-    const cur = Math.max(it.currentStock ?? 0, 0);
-    units += cur;
-    reserved += it.reservedStock ?? 0;
-    sellValue += cur * effectiveSellingPrice(it);
-    if (it.costState === "configured" && it.costPrice !== undefined) {
-      costValue += cur * it.costPrice;
-      anyCost = true;
-    }
-    const st = stockStatus(it);
-    if (st === "low") low++;
-    if (st === "out") out++;
-  }
-  return { skus: items.length, units, reserved, low, out, sellValue, costValue: anyCost ? costValue : undefined };
-}
 
 export type GroupRow = { name: string; skus: number; units: number; value: number };
 
@@ -108,7 +78,7 @@ type InvoiceLike = {
   items: { sku?: string; qty: number; kind?: string }[];
 };
 
-export function consumptionBySku(invoices: InvoiceLike[], days: number, now = Date.now()): Map<string, number> {
+function consumptionBySku(invoices: InvoiceLike[], days: number, now = Date.now()): Map<string, number> {
   const since = now - days * 86_400_000;
   const out = new Map<string, number>();
   for (const inv of invoices) {
@@ -165,8 +135,8 @@ export function buildForecast(items: InventoryItem[], invoices: InvoiceLike[], h
    Urgent  : out of stock, or cover ≤ lead time (the order is already late)
    Soon    : buffer ≤ SOON_BUFFER_DAYS
    Healthy : otherwise · No demand : nothing sold in the window */
-export const SOON_BUFFER_DAYS = 7;
-export const DEFAULT_LEAD_DAYS = 7;
+const SOON_BUFFER_DAYS = 7;
+const DEFAULT_LEAD_DAYS = 7;
 export type ForecastStatus = "urgent" | "soon" | "healthy" | "none";
 export type ForecastPlan = {
   row: ForecastRow;
@@ -232,9 +202,7 @@ export function movementSeries(movements: StockMovement[], days = 30, now = new 
 }
 
 /* ── Loss / damage write-offs (stored as Adjustment movements, WO- prefix) ── */
-export const WRITE_OFF_PREFIX = "WO-";
-export const WRITE_OFF_REASONS = ["Damaged", "Lost / Missing", "Expired / Defective", "Used for testing", "Theft", "Other"] as const;
-export type WriteOffReason = (typeof WRITE_OFF_REASONS)[number];
+const WRITE_OFF_PREFIX = "WO-";
 
 export const isWriteOff = (m: StockMovement) => m.docNumber.startsWith(WRITE_OFF_PREFIX);
 export const writeOffReason = (m: StockMovement) => m.toStore.replace(/^Write-off:\s*/, "") || "Other";
@@ -260,7 +228,7 @@ export const findLinkedItem = (index: SkuIndex, partNumber?: string): InventoryI
   index.get((partNumber ?? "").trim().toLowerCase());
 
 /** Price List availability label derived from live stock. */
-export function availabilityFromStock(it: InventoryItem): "In Stock" | "Limited" | "Out of Stock" {
+function availabilityFromStock(it: InventoryItem): "In Stock" | "Limited" | "Out of Stock" {
   const s = stockStatus(it);
   return s === "out" ? "Out of Stock" : s === "low" ? "Limited" : "In Stock";
 }

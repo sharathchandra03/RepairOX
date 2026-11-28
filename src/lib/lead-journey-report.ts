@@ -24,7 +24,7 @@ import type { Quotation } from "@/lib/quotation-data";
 import type { IntelligenceRevenueSources } from "@/lib/lead-intelligence";
 
 const DAY = 86_400_000;
-export const JOURNEY_MIN_SAMPLE = 10;
+const JOURNEY_MIN_SAMPLE = 10;
 
 /** One row of lead_status_history (client shape). */
 export interface LeadStatusEvent {
@@ -52,7 +52,7 @@ export interface JourneyReportInput {
 }
 
 /** A "with vs without" comparison: counts always, rate only above the sample floor. */
-export interface JourneyCompareRow {
+interface JourneyCompareRow {
   key: string;
   label: string;
   leads: number;
@@ -61,37 +61,37 @@ export interface JourneyCompareRow {
   sufficient: boolean;
   evidenceIds: string[];
 }
-export interface JourneyTransitionRow { from: string; to: string; moves: number; leads: number; evidenceIds: string[] }
-export interface JourneyLostWhereRow { stage: string; count: number; share: number; evidenceIds: string[] }
-export interface JourneySpeedRow { key: string; label: string; n: number; medianDays: number | null; evidenceIds: string[] }
-export interface JourneyRouteRow {
+interface JourneyTransitionRow { from: string; to: string; moves: number; leads: number; evidenceIds: string[] }
+interface JourneyLostWhereRow { stage: string; count: number; share: number; evidenceIds: string[] }
+interface JourneySpeedRow { key: string; label: string; n: number; medianDays: number | null; evidenceIds: string[] }
+interface JourneyRouteRow {
   route: string; label: string; leads: number; converted: number; rate: number; sufficient: boolean;
   revenue: number; medianDaysToConvert: number | null; evidenceIds: string[];
 }
-export interface JourneyDealsReport {
+interface JourneyDealsReport {
   leadsWithDeal: number;
   rows: { key: string; label: string; count: number; evidenceIds: string[] }[];
   compare: JourneyCompareRow[];
 }
-export interface JourneyQuotationReport {
+interface JourneyQuotationReport {
   leadsQuoted: number;
   sent: number;
   compare: JourneyCompareRow[];
 }
-export interface JourneyOwnershipReport {
+interface JourneyOwnershipReport {
   reassigned: number;
   totalHandoffs: number;
   compare: JourneyCompareRow[];
   hasData: boolean;
 }
 
-export interface FollowUpDepthRow {
+interface FollowUpDepthRow {
   key: "0" | "1" | "2" | "3" | "4+";
   label: string;
   leads: number;
   evidenceIds: string[];
 }
-export interface FollowUpOutcomeRow {
+interface FollowUpOutcomeRow {
   outcome: string;
   /** Closed follow-ups carrying this outcome. */
   closed: number;
@@ -102,7 +102,7 @@ export interface FollowUpOutcomeRow {
   sufficient: boolean;
   evidenceIds: string[];
 }
-export interface RevivedLeadRow {
+interface RevivedLeadRow {
   leadId: string;
   leadNo: string;
   name: string;

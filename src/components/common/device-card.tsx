@@ -9,7 +9,7 @@
 import { ChevronRight, Laptop, Monitor, Smartphone, Tablet, Watch } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function DeviceGlyph({ label, className = "h-4 w-4" }: { label: string; className?: string }) {
+function DeviceGlyph({ label, className = "h-4 w-4" }: { label: string; className?: string }) {
   const s = (label || "").toLowerCase();
   if (/laptop|macbook|notebook|xps|thinkpad|ideapad|pavilion|vivobook|zenbook|inspiron|latitude|chromebook|surface laptop/.test(s)) return <Laptop className={className} />;
   if (/ipad|tablet|\btab\b|galaxy tab/.test(s)) return <Tablet className={className} />;

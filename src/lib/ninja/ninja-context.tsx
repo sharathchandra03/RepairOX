@@ -26,7 +26,7 @@ export interface GeoState {
   background: boolean;
 }
 
-export interface HandoverInput {
+interface HandoverInput {
   kind: "customer_to_ninja" | "ninja_to_store" | "store_to_ninja" | "ninja_to_customer";
   status: "pending" | "accepted";
   deviceIdentity?: string;

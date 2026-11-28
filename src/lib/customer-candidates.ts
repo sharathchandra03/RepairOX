@@ -46,7 +46,7 @@ export type CustomerCandidate = Customer & {
 };
 
 /** Build a virtual Customer-shaped candidate from a CRM Contact. */
-export function contactToCandidate(contact: Contact): CustomerCandidate {
+function contactToCandidate(contact: Contact): CustomerCandidate {
   const now = contact.createdAt || new Date().toISOString();
   const mobile = contact.mobile || contact.phone || "";
   return {
@@ -91,7 +91,7 @@ export function contactToCandidate(contact: Contact): CustomerCandidate {
  * This guarantees a person shows up exactly once (as the real Customer when
  * one exists, otherwise as a New contact-candidate).
  */
-export function buildCustomerCandidates(
+function buildCustomerCandidates(
   customers: Customer[],
   contacts: Contact[]
 ): CustomerCandidate[] {
@@ -141,38 +141,6 @@ export function searchCustomerCandidates(
   return searchCustomers(merged, query) as CustomerCandidate[];
 }
 
-/**
- * The CRM contacts that are still genuine PROSPECTS — i.e. NOT yet promoted to
- * a Customer Master record. A contact is considered promoted (and excluded)
- * when it is linked (`customerId`) OR its phone/email already matches an
- * existing customer. This second check reconciles historical contacts whose
- * `customerId` was never back-filled, so the same person never shows in both
- * the Customers and CRM Contacts tabs.
- */
-export function unpromotedContacts(
-  contacts: Contact[],
-  customers: Customer[]
-): Contact[] {
-  const customerIds = new Set(customers.map((c) => c.id));
-  const customerPhones = new Set<string>();
-  const customerEmails = new Set<string>();
-  for (const c of customers) {
-    const m = normalizeContactMobile(c.mobile);
-    if (m) customerPhones.add(m);
-    const am = normalizeContactMobile(c.altMobile);
-    if (am) customerPhones.add(am);
-    const e = normalizeContactEmail(c.email);
-    if (e) customerEmails.add(e);
-  }
-  return contacts.filter((ct) => {
-    if (ct.customerId && customerIds.has(ct.customerId)) return false;
-    const m = normalizeContactMobile(ct.mobile || ct.phone);
-    if (m && customerPhones.has(m)) return false;
-    const e = normalizeContactEmail(ct.email);
-    if (e && customerEmails.has(e)) return false;
-    return true;
-  });
-}
 
 /**
  * CRM-visible contacts — the list for the CRM Contacts surface.

@@ -20,7 +20,7 @@ export function useShiftHeartbeat() {
   }, [openSession, touch]);
 }
 
-export function useShift() {
+function useShift() {
   const ws = useWorkSession();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!ws.openSession) return; const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, [ws.openSession]);

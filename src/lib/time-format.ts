@@ -11,14 +11,7 @@ export function setTimeFormat(f: TimeFormat | null | undefined) {
   current = f === "24h" ? "24h" : "12h";
 }
 
-export function getTimeFormat(): TimeFormat {
-  return current;
-}
 
-/** Intl `hour12` flag for the current org preference. */
-export function useHour12(): boolean {
-  return current === "12h";
-}
 
 /** Format a Date / ISO string / epoch ms as a clock time (e.g. "5:40 PM"). */
 export function formatClock(input: Date | string | number, opts?: { timeZone?: string; pad?: boolean }): string {

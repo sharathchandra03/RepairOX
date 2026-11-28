@@ -24,15 +24,8 @@ import type { PermissionKey } from "@/lib/permissions";
 /** The five access levels, from least to most. */
 export type AccessLevel = "none" | "view" | "work" | "manage" | "full";
 
-export const ACCESS_LEVELS: { id: AccessLevel; label: string; hint: string }[] = [
-  { id: "none", label: "No Access", hint: "Hidden — cannot open this module" },
-  { id: "view", label: "View", hint: "Can see, but not change anything" },
-  { id: "work", label: "Work", hint: "Day-to-day: create & edit records" },
-  { id: "manage", label: "Manage", hint: "Full control incl. delete & approve" },
-  { id: "full", label: "Full", hint: "Everything, including admin actions" },
-];
 
-export const ACCESS_LEVEL_ORDER: AccessLevel[] = ["none", "view", "work", "manage", "full"];
+const ACCESS_LEVEL_ORDER: AccessLevel[] = ["none", "view", "work", "manage", "full"];
 
 /** A module = one row in the simple matrix. Each level lists the KEYS granted
  *  at that level. Levels are CUMULATIVE by intent but we list keys explicitly
@@ -482,9 +475,6 @@ export const PERMISSION_MODULES: ModuleDef[] = [
   },
 ];
 
-export const MODULE_BY_ID: Record<string, ModuleDef> = Object.fromEntries(
-  PERMISSION_MODULES.map((m) => [m.id, m])
-);
 
 /** Expand a module + level to the exact set of keys granted (cumulative). */
 export function levelToKeys(module: ModuleDef, level: AccessLevel): PermissionKey[] {
@@ -504,7 +494,7 @@ export function allModuleKeys(module: ModuleDef): PermissionKey[] {
 }
 
 /** The list of levels a module actually supports (skips undefined tiers). */
-export function supportedLevels(module: ModuleDef): AccessLevel[] {
+function supportedLevels(module: ModuleDef): AccessLevel[] {
   const has = (lv: AccessLevel) => lv === "none" || (module.levels[lv]?.length ?? 0) > 0;
   return ACCESS_LEVEL_ORDER.filter(has);
 }
@@ -528,170 +518,6 @@ export function keysToLevel(module: ModuleDef, granted: Set<PermissionKey>): Acc
   return anyGranted ? "custom" : "none";
 }
 
-/* ── ROLE PRESETS ───────────────────────────────────────────────────────────
-   Ready-made templates expressed in the simple { moduleId: level } language.
-   Applying a preset expands to the underlying keys. These map to the proposed
-   final role list; a Master Owner can start from one and fine-tune. */
-export interface RolePreset {
-  id: string;
-  label: string;
-  icon: string;
-  summary: string;
-  /** Suggested store scope shown alongside (informational for the UI). */
-  scope: "store" | "assigned" | "all_shops" | "platform";
-  levels: Record<string, AccessLevel>;
-}
 
-export const ROLE_PRESETS: RolePreset[] = [
-  {
-    id: "preset_owner",
-    label: "Master Shop Owner",
-    icon: "Crown",
-    summary: "Runs the whole business — all stores, staff, reports and settings.",
-    scope: "all_shops",
-    levels: {
-      dashboard: "full", tickets: "full", invoices: "full", walkin: "manage", leads: "manage",
-      field: "manage", inventory: "manage", loss_damage: "manage", stock_audit: "full", catalog: "manage", customers: "manage", loyalty: "manage",
-      employees: "manage", accounts: "manage", reports: "manage", stores: "full",
-      employees_admin: "manage", settings: "full", account: "work", deals: "full",
-      work_session: "full", trash: "manage", lead_reassignment: "work",
-    },
-  },
-  {
-    id: "preset_store_manager",
-    label: "Store Manager",
-    icon: "Store",
-    summary: "Full control of their assigned store — not the whole organization.",
-    scope: "assigned",
-    levels: {
-      dashboard: "manage", tickets: "manage", invoices: "manage", walkin: "manage", leads: "work",
-      field: "manage", inventory: "manage", loss_damage: "manage", stock_audit: "manage", catalog: "work", customers: "manage", loyalty: "manage",
-      employees: "view", accounts: "work", reports: "manage", stores: "view",
-      employees_admin: "view", settings: "view", account: "work", deals: "manage",
-      work_session: "manage", lead_reassignment: "work",
-    },
-  },
-  {
-    id: "preset_reception",
-    label: "Reception / Front Desk",
-    icon: "Footprints",
-    summary: "Creates tickets, bills customers, handles walk-ins in their store.",
-    scope: "store",
-    levels: {
-      dashboard: "view", tickets: "work", invoices: "work", walkin: "work", leads: "none",
-      field: "view", inventory: "view", loss_damage: "view", stock_audit: "view", catalog: "view", customers: "work", loyalty: "view",
-      employees: "none", accounts: "none", reports: "view", stores: "none",
-      employees_admin: "none", settings: "none", account: "work", work_session: "view",
-    },
-  },
-  {
-    id: "preset_technician",
-    label: "Technician",
-    icon: "Wrench",
-    summary: "Works assigned repair jobs and updates status — nothing financial.",
-    scope: "assigned",
-    levels: {
-      dashboard: "view", tickets: "work", invoices: "none", walkin: "none", leads: "none",
-      field: "none", inventory: "view", loss_damage: "view", stock_audit: "view", catalog: "view", customers: "view", loyalty: "view",
-      employees: "none", accounts: "none", reports: "none", stores: "none",
-      employees_admin: "none", settings: "none", account: "work", work_session: "view",
-    },
-  },
-  {
-    id: "preset_senior_tech",
-    label: "Senior Technician",
-    icon: "Wrench",
-    summary: "Technician plus QC, technician assignment and stock adjustment.",
-    scope: "assigned",
-    levels: {
-      dashboard: "view", tickets: "manage", invoices: "view", walkin: "none", leads: "none",
-      field: "view", inventory: "work", loss_damage: "work", stock_audit: "work", catalog: "view", customers: "view", loyalty: "view",
-      employees: "none", accounts: "none", reports: "view", stores: "none",
-      employees_admin: "none", settings: "none", account: "work", work_session: "view",
-    },
-  },
-  {
-    id: "preset_sales",
-    label: "Sales Executive",
-    icon: "TrendingUp",
-    summary: "Works leads and quotations, consults the price list, bills sales.",
-    scope: "assigned",
-    levels: {
-      dashboard: "view", tickets: "none", invoices: "work", walkin: "work", leads: "work",
-      field: "none", inventory: "none", loss_damage: "none", stock_audit: "none", catalog: "view", customers: "work", loyalty: "work",
-      employees: "none", accounts: "none", reports: "view", stores: "none",
-      employees_admin: "none", settings: "none", account: "work", deals: "work", work_session: "view",
-    },
-  },
-  {
-    id: "preset_inventory",
-    label: "Inventory Manager",
-    icon: "Package",
-    summary: "Manages stock, purchasing, transfers and the catalog.",
-    scope: "assigned",
-    levels: {
-      dashboard: "view", tickets: "none", invoices: "none", walkin: "none", leads: "none",
-      field: "none", inventory: "manage", loss_damage: "manage", stock_audit: "manage", catalog: "manage", customers: "none",
-      employees: "none", accounts: "none", reports: "view", stores: "none",
-      employees_admin: "none", settings: "none", account: "work", work_session: "view",
-    },
-  },
-  {
-    id: "preset_field",
-    label: "Field Manager",
-    icon: "Truck",
-    summary: "Runs pickup & drop logistics and assigns ninjas.",
-    scope: "assigned",
-    levels: {
-      dashboard: "view", tickets: "view", invoices: "none", walkin: "none", leads: "none",
-      field: "manage", inventory: "none", loss_damage: "none", stock_audit: "none", catalog: "none", customers: "view", loyalty: "view",
-      employees: "none", accounts: "none", reports: "view", stores: "none",
-      employees_admin: "none", settings: "none", account: "work", work_session: "view",
-    },
-  },
-  {
-    id: "preset_cashier",
-    label: "Cashier / Accounts",
-    icon: "Wallet",
-    summary: "Handles billing, payments and daily accounts.",
-    scope: "store",
-    levels: {
-      dashboard: "view", tickets: "view", invoices: "manage", walkin: "none", leads: "none",
-      field: "none", inventory: "none", loss_damage: "none", stock_audit: "none", catalog: "none", customers: "view", loyalty: "view",
-      employees: "none", accounts: "manage", reports: "view", stores: "none",
-      employees_admin: "none", settings: "none", account: "work", work_session: "view",
-    },
-  },
-  {
-    id: "preset_readonly",
-    label: "Read Only",
-    icon: "Eye",
-    summary: "Can see dashboards, records and reports — cannot change anything.",
-    scope: "store",
-    levels: {
-      dashboard: "view", tickets: "view", invoices: "view", walkin: "view", leads: "view",
-      field: "view", inventory: "view", loss_damage: "view", stock_audit: "view", catalog: "view", customers: "view", loyalty: "view",
-      employees: "view", accounts: "view", reports: "view", stores: "none",
-      employees_admin: "none", settings: "view", account: "work", work_session: "view",
-    },
-  },
-];
 
-/** Expand a full { moduleId: level } map to a flat, de-duped key list. */
-export function presetToKeys(levels: Record<string, AccessLevel>): PermissionKey[] {
-  const set = new Set<PermissionKey>();
-  for (const [moduleId, level] of Object.entries(levels)) {
-    const mod = MODULE_BY_ID[moduleId];
-    if (!mod) continue;
-    for (const k of levelToKeys(mod, level)) set.add(k);
-  }
-  return Array.from(set);
-}
 
-/** Build the per-module level map for a role from its current granted keys —
- *  used to render the simple matrix from whatever is saved. */
-export function grantsToLevelMap(granted: Set<PermissionKey>): Record<string, AccessLevel | "custom"> {
-  const out: Record<string, AccessLevel | "custom"> = {};
-  for (const mod of PERMISSION_MODULES) out[mod.id] = keysToLevel(mod, granted);
-  return out;
-}

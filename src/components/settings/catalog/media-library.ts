@@ -79,10 +79,6 @@ export function collectMedia({ categories, brands, models, parts }: CatalogSlice
   return groups;
 }
 
-/** Flatten all images across groups (used by the pick-from-library modal). */
-export function collectAllMedia(slice: CatalogSlice): MediaImage[] {
-  return collectMedia(slice).flatMap((g) => g.images);
-}
 
 /** Total usable images across the catalog. */
 export function mediaCount(slice: CatalogSlice): number {

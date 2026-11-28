@@ -16,7 +16,7 @@ import { CheckCircle2, AlertTriangle, X, Info } from "lucide-react";
 export type ToastVariant = "success" | "error" | "info";
 
 /** Optional call-to-action rendered inside the toast (e.g. "View Lead"). */
-export type ToastAction = { label: string; onClick: () => void };
+type ToastAction = { label: string; onClick: () => void };
 
 export type ToastMessage = {
   id: string;

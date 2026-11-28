@@ -80,7 +80,7 @@ function scoreToken(l: Lead, tok: string, h: ReturnType<typeof haystacks>): numb
   return best;
 }
 
-export function scoreLead(l: Lead, query: string): number {
+function scoreLead(l: Lead, query: string): number {
   const toks = query.trim().split(/\s+/).filter(Boolean);
   if (toks.length === 0) return 0;
   // "+91 86607 71346" — the whole query is one phone number.

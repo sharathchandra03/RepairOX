@@ -34,11 +34,6 @@ export const FULFILMENT_ROUTE_LABEL: Record<FulfilmentRoute, string> = {
   ON_SITE: "On-Site",
 };
 
-export const FULFILMENT_ROUTES: { value: FulfilmentRoute; label: string; hint: string }[] = [
-  { value: "STORE_VISIT", label: "Store / Walk-In", hint: "Customer visits a store; handled as a Walk-In." },
-  { value: "PICKUP_DROP", label: "Pickup & Drop",  hint: "Device is picked up from the customer by a field agent." },
-  { value: "ON_SITE",     label: "On-Site",        hint: "A field agent/technician services the customer at their location." },
-];
 
 /** Normalise any stored value (label or internal) to a stable route value. */
 export function normaliseRoute(v: string | null | undefined): FulfilmentRoute | "" {
@@ -50,13 +45,6 @@ export function normaliseRoute(v: string | null | undefined): FulfilmentRoute | 
   return "";
 }
 
-/** Map a Lead service route to the Field Job TYPE used for its trip workflow.
- *  STORE_VISIT is handled as a Walk-In (no field job); the other two create a
- *  Field Job of the matching type. */
-export function routeToFieldLeadType(route: FulfilmentRoute): FieldLeadType {
-  if (route === "ON_SITE") return "onsite";
-  return "pickup"; // PICKUP_DROP
-}
 
 /* ─── Field Job TYPE (the "Lead Type" column in the prototype) ─────────────
    The operational nature of the trip. Distinct from the FulfilmentRoute (which
@@ -95,21 +83,8 @@ export const FIELD_LEAD_TYPE_TONE: Record<FieldLeadType, string> = {
 export const FIELD_LEAD_TYPES: { value: FieldLeadType; label: string }[] =
   (Object.keys(FIELD_LEAD_TYPE_LABEL) as FieldLeadType[]).map((v) => ({ value: v, label: FIELD_LEAD_TYPE_LABEL[v] }));
 
-/** True for warranty variants — used to apply warranty context in the workflow. */
-export function isWarrantyType(t: FieldLeadType): boolean {
-  return t === "warranty_pickup" || t === "warranty_onsite";
-}
 
-/** True when the type has a customer→store pickup leg (everything except a pure Drop). */
-export function typeHasPickup(t: FieldLeadType): boolean {
-  return t !== "drop";
-}
 
-/** True when the type has a store→customer drop leg (everything except a pure pickup-only
- *  or an on-site job where the device never leaves — here On-Site keeps a return step). */
-export function typeHasDrop(t: FieldLeadType): boolean {
-  return t !== "buyback"; // all other types end with the device back at the customer; a buyback keeps the device
-}
 
 /** Normalise any stored/legacy value to a stable FieldLeadType. Defaults to
  *  "pickup" (the historical behaviour — every Field Job was a pickup & drop). */
@@ -213,15 +188,15 @@ export const FIELD_STATUS_TONE: Record<FieldJobStatus, string> = {
 };
 
 /** Terminal statuses — a job here needs no further field action. */
-export const FIELD_TERMINAL_STATUSES: FieldJobStatus[] = ["completed", "cancelled"];
+const FIELD_TERMINAL_STATUSES: FieldJobStatus[] = ["completed", "cancelled"];
 
 /** Statuses that belong to the PICKUP leg (customer → store). */
-export const PICKUP_LEG_STATUSES: FieldJobStatus[] = [
+const PICKUP_LEG_STATUSES: FieldJobStatus[] = [
   "pending_assignment", "assigned", "pickup_scheduled", "out_for_pickup", "picked_up", "failed_pickup",
 ];
 
 /** Statuses that belong to the DROP leg (store → customer). */
-export const DROP_LEG_STATUSES: FieldJobStatus[] = [
+const DROP_LEG_STATUSES: FieldJobStatus[] = [
   "ready_for_drop", "drop_scheduled", "out_for_drop", "delivered", "failed_drop",
 ];
 
@@ -436,14 +411,14 @@ export type FieldJobDraft = Partial<Omit<FieldJob, "id" | "jobNo" | "createdAt" 
 /** Normalize a store prefix ("KOR", "KOR-", " kor ") into the canonical
  *  uppercase, dash-terminated form used inside a Field Job number ("KOR-"),
  *  or null when there is no prefix. Mirrors the ticket/invoice prefix helper. */
-export function fieldPrefixSep(prefix?: string | null): string | null {
+function fieldPrefixSep(prefix?: string | null): string | null {
   const raw = (prefix ?? "").trim().toUpperCase().replace(/-+$/, "");
   return raw ? `${raw}-` : null;
 }
 
 /** Format a Field Job number: `<PREFIX>FJ-001`. Default (no prefix) → `FJ-001`.
  *  A store prefix like "KOR" yields `KOR-FJ-001`. */
-export function formatFieldJobNo(seq: number, prefix?: string | null): string {
+function formatFieldJobNo(seq: number, prefix?: string | null): string {
   const p = fieldPrefixSep(prefix) ?? "";
   return `${p}FJ-${String(seq).padStart(3, "0")}`;
 }
@@ -451,7 +426,7 @@ export function formatFieldJobNo(seq: number, prefix?: string | null): string {
 /** Extract the numeric sequence from a Field Job number. When a prefix is
  *  supplied, only numbers carrying that exact prefix are counted so per-store
  *  sequences never interfere with each other. */
-export function fieldJobSeq(jobNo: string, prefix?: string | null): number {
+function fieldJobSeq(jobNo: string, prefix?: string | null): number {
   const v = String(jobNo || "");
   const p = fieldPrefixSep(prefix);
   const re = p
@@ -530,11 +505,6 @@ export function isDelayed(job: FieldJob, now: Date = new Date()): boolean {
   return false;
 }
 
-/** Whether a status transition is a leg that a Ninja can act on. */
-export function ninjaActionable(status: FieldJobStatus): boolean {
-  return ["assigned", "pickup_scheduled", "out_for_pickup",
-          "drop_scheduled", "out_for_drop"].includes(status);
-}
 
 /* ─── Guarded status transitions (prototype §21–23) ───────────────────────
    The Service Status pill only exposes VALID next states so the operational
@@ -591,10 +561,6 @@ export function allowedFieldTransitions(status: FieldJobStatus, leadType?: Field
   return next;
 }
 
-/** True when moving from `from` → `to` is a permitted transition for the type. */
-export function canTransition(from: FieldJobStatus, to: FieldJobStatus, leadType?: FieldLeadType): boolean {
-  return allowedFieldTransitions(from, leadType).includes(to);
-}
 
 /* ─── Field Job queues (operational views) ────────────────────────────── */
 
@@ -614,21 +580,6 @@ export type FieldQueue =
   | "needs_action"   // pending_assignment ∪ delayed
   | "in_store";      // at_store ∪ ready_for_drop
 
-export const FIELD_QUEUES: { value: FieldQueue; label: string }[] = [
-  { value: "all",                label: "All Jobs" },
-  { value: "today_pickup",       label: "Today's Pickup" },
-  { value: "upcoming_pickup",    label: "Upcoming Pickup" },
-  { value: "pending_assignment", label: "Pending Assignment" },
-  { value: "in_transit",         label: "In Transit" },
-  { value: "at_store",           label: "At Store" },
-  { value: "ready_for_drop",     label: "Ready for Drop" },
-  { value: "today_drop",         label: "Today's Drop" },
-  { value: "delayed",            label: "Delayed" },
-  { value: "completed",          label: "Completed" },
-  { value: "today_visits",       label: "Today's Visits (pickups + drops)" },
-  { value: "needs_action",       label: "Needs Action (unassigned + delayed)" },
-  { value: "in_store",           label: "In Store (at store + ready for drop)" },
-];
 
 export function jobMatchesQueue(job: FieldJob, queue: FieldQueue, now: Date = new Date()): boolean {
   const today = now.toISOString().slice(0, 10);
@@ -670,7 +621,7 @@ export const EMPTY_FIELD_FILTERS: FieldJobFilters = {
   leadType: "", source: "",
 };
 
-export function searchFieldJob(job: FieldJob, q: string): boolean {
+function searchFieldJob(job: FieldJob, q: string): boolean {
   if (!q) return true;
   const needle = q.trim().toLowerCase();
   const hay = [
@@ -699,9 +650,6 @@ export function applyFieldFilters(jobs: FieldJob[], filters: FieldJobFilters, no
   });
 }
 
-export function hasActiveFieldFilters(f: FieldJobFilters): boolean {
-  return !!(f.query || f.status || f.branch || f.fieldManagerId || f.ninjaId || f.leg || f.delayed || f.hasTicket || f.leadType || f.source);
-}
 
 /* ─── Visual helpers (deterministic accent colours) ───────────────────── */
 
@@ -725,13 +673,6 @@ export function accentColor(label: string): string {
   return STRIP_COLORS[hashString(label) % STRIP_COLORS.length];
 }
 
-/** Two-letter initials from a name, e.g. "Rahul Singh" → "RS". */
-export function initials(name: string): string {
-  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 /* ─── Field date range (reuses the shared list date-range vocabulary) ──── */
 export type FieldDateRange =

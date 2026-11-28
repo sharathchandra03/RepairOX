@@ -77,7 +77,7 @@ export interface RevenueSources {
 
    These weights live in ONE place (STAGE_PROBABILITY) so the business can tune
    them without touching the metric code. */
-export const STAGE_PROBABILITY = {
+const STAGE_PROBABILITY = {
   inFulfilment: 0.8, // a real linked ticket exists → far along
   qualified: 0.55,
   contacted: 0.35,
@@ -85,7 +85,7 @@ export const STAGE_PROBABILITY = {
 } as const;
 
 /** Explainable stage-probability for a single OPEN lead. */
-export function leadStageProbability(lead: Lead, hasOpenFollowUp: boolean): number {
+function leadStageProbability(lead: Lead, hasOpenFollowUp: boolean): number {
   if (lead.linkedTicketId) return STAGE_PROBABILITY.inFulfilment;
   if (isQualifiedLead(lead)) return STAGE_PROBABILITY.qualified;
   const contacted =
@@ -101,7 +101,7 @@ export function leadStageProbability(lead: Lead, hasOpenFollowUp: boolean): numb
    ═══════════════════════════════════════════════════════════════════════ */
 
 /** A generic categorical breakdown row (Source / Status / Priority). */
-export interface BreakdownRow {
+interface BreakdownRow {
   key: string;          // the raw structured value ("Google", "Qualified", "Hot")
   label: string;        // display label (same as key unless remapped)
   leads: number;        // lead count in this bucket
@@ -111,7 +111,7 @@ export interface BreakdownRow {
 }
 
 /** Per-route performance (Walk-In / Pickup & Drop / On-Site). */
-export interface RoutePerfRow {
+interface RoutePerfRow {
   route: "STORE_VISIT" | "PICKUP_DROP" | "ON_SITE";
   label: string;
   leads: number;         // leads routed this way
@@ -121,7 +121,7 @@ export interface RoutePerfRow {
 }
 
 /** The agent's lead funnel, from structured status/relationships (never UI text). */
-export interface LeadFunnel {
+interface LeadFunnel {
   total: number;
   contacted: number;
   qualified: number;
@@ -132,7 +132,7 @@ export interface LeadFunnel {
 }
 
 /** Follow-up load, split by lifecycle (from lead_followup_history records). */
-export interface FollowUpBreakdown {
+interface FollowUpBreakdown {
   pending: number;   // scheduled, future day
   dueToday: number;
   overdue: number;
@@ -251,7 +251,7 @@ function upsert(map: Map<string, BreakdownRow>, key: string, label: string): Bre
  * Build a leadId → open (scheduled) follow-up map from a flat follow-up list.
  * Shared so every breakdown uses ONE datetime-precise source of urgency.
  */
-export function openFollowUpsByLeadId(followUps: LeadFollowUp[]): Map<string, LeadFollowUp> {
+function openFollowUpsByLeadId(followUps: LeadFollowUp[]): Map<string, LeadFollowUp> {
   const byLead = new Map<string, LeadFollowUp[]>();
   for (const f of followUps) {
     const arr = byLead.get(f.leadId) ?? [];
@@ -474,7 +474,7 @@ export function computeAgentPerformance(
 
    `rankScore` exposes the primary metric so the UI can show WHY an agent
    ranks where they do. Nothing about the order is opaque. */
-export function rankAgents(agents: AgentPerformance[]): AgentPerformance[] {
+function rankAgents(agents: AgentPerformance[]): AgentPerformance[] {
   // Rank by EARNED (agent-driven) revenue/conversions — self-initiated
   // conversions the agent didn't drive never inflate their rank.
   const ranked = [...agents].sort((a, b) => {
@@ -540,56 +540,8 @@ export function computeOwnerPerformance(input: OwnerPerformanceInput): AgentPerf
   return rankAgents(rows);
 }
 
-/**
- * Compute a single agent's performance (individual dashboard / owner drill-down).
- * Leads are attributed by ownership. Returns the row with rank/rankScore = 0
- * (ranking is a comparative concept only meaningful in the owner table); when
- * the caller has the full ranked owner list it can look up this agent's rank.
- */
-export function computeSingleAgentPerformance(
-  agent: Pick<SalesAgent, "id" | "name" | "avatarUrl" | "roleLabel">,
-  leads: Lead[],
-  followUps: LeadFollowUp[],
-  revenue: RevenueSources,
-): AgentPerformance {
-  const own = leads.filter((l) => l.assignedTo === agent.id);
-  return computeAgentPerformance(agent, own, followUps, revenue);
-}
 
-/* ═══════════════════════════════════════════════════════════════════════
-   OWNER TOTALS (footer / summary cards) — summed from the per-agent rows so
-   the total always equals the visible rows (drilldown consistency).
-   ═══════════════════════════════════════════════════════════════════════ */
-export interface OwnerTotals {
-  agents: number;
-  leads: number;
-  qualified: number;
-  converted: number;
-  revenueWon: number;
-  projection: number;
-  ticketsWon: number;
-  pendingFollowUp: number;
-  conversionRate: number;
-}
 
-export function computeOwnerTotals(rows: AgentPerformance[]): OwnerTotals {
-  const t: OwnerTotals = {
-    agents: rows.length,
-    leads: 0, qualified: 0, converted: 0, revenueWon: 0, projection: 0,
-    ticketsWon: 0, pendingFollowUp: 0, conversionRate: 0,
-  };
-  for (const r of rows) {
-    t.leads += r.leads;
-    t.qualified += r.qualified;
-    t.converted += r.converted;
-    t.revenueWon += r.revenueWon;
-    t.projection += r.projection;
-    t.ticketsWon += r.ticketsWon;
-    t.pendingFollowUp += r.pendingFollowUp;
-  }
-  t.conversionRate = t.leads > 0 ? t.converted / t.leads : 0;
-  return t;
-}
 
 /* ═══════════════════════════════════════════════════════════════════════
    ROW-SUMMED TOTALS — sum the EXACT rows a table renders so the summary cards
@@ -818,7 +770,7 @@ export const EMPTY_PERF_FILTERS: PerfFilters = {
   route: "",
 };
 
-export function hasActivePerfFilters(f: PerfFilters): boolean {
+function hasActivePerfFilters(f: PerfFilters): boolean {
   return f.dateRange !== "all" || !!f.source || !!f.status || !!f.priority || !!f.route;
 }
 
@@ -958,7 +910,7 @@ export function computeAgentMonthlyPerformance(
    tier (kept honest — a low conversion rate earns no badge). */
 export type ConversionTier = "Diamond" | "Gold" | "Silver" | "";
 
-export const CONVERSION_TIER_THRESHOLD = {
+const CONVERSION_TIER_THRESHOLD = {
   Diamond: 0.6, // ≥ 60% conversion
   Gold: 0.4,    // ≥ 40%
   Silver: 0.2,  // ≥ 20%
@@ -984,93 +936,13 @@ export function conversionTier(conversionRate: number): ConversionTier {
 /** Minimum sample before a comparative/segment claim is allowed to be strong.
  *  Below this, callers show "Not enough data" instead of a headline number.
  *  Documented + centralised so it can be tuned in ONE place. */
-export const PERF_MIN_SAMPLE = 5;
+const PERF_MIN_SAMPLE = 5;
 
-/* ── KPI trend comparison ──────────────────────────────────────────────────
-   A trend pill only appears when a VALID prior period exists. "Valid" means we
-   actually have a previous comparable value to compare against (a prior month
-   row). A delta is never shown when the previous value is absent — matching the
-   spec rule "do not display comparison text when there is no meaningful
-   comparison". */
-export interface PerfDelta {
-  /** Signed percentage change vs the previous period (rounded, e.g. 12 or -8). */
-  pct: number;
-  /** True when higher-is-better for THIS metric (drives the green/red tone). */
-  up: boolean;
-  /** The raw previous value (for tooltips). */
-  previous: number;
-  /** The raw current value (for tooltips). */
-  current: number;
-}
 
-/**
- * Compute a trend delta between the latest and the immediately-previous period
- * value. Returns null when there is no valid comparison (no previous period, or
- * the previous value is 0 so a percentage is meaningless). `higherIsBetter`
- * lets the caller mark metrics where a rise is NOT favourable (e.g. overdue
- * follow-ups) so the tone is honest — never "green = bigger" blindly.
- */
-export function perfDelta(
-  current: number,
-  previous: number | undefined,
-  higherIsBetter = true,
-): PerfDelta | null {
-  if (previous == null || previous === 0) return null;
-  if (!isFinite(current) || !isFinite(previous)) return null;
-  const change = ((current - previous) / Math.abs(previous)) * 100;
-  const pct = Math.round(change);
-  if (pct === 0) return null; // no movement → no pill (keeps the UI honest)
-  const rising = change > 0;
-  return { pct, up: higherIsBetter ? rising : !rising, previous, current };
-}
 
-/* ── Sparkline series from the agent's real month rows ─────────────────────
-   Builds a chronological (oldest→newest) numeric series for a KPI sparkline
-   straight from the PeriodPerformance rows. No synthetic/decorative points —
-   every point is a real month's derived value. Returns [] when fewer than two
-   months exist (the Sparkline component then shows its "not enough data"
-   state rather than a fake line). */
-export type PerfSeriesMetric =
-  | "leads" | "qualified" | "converted" | "revenueWon" | "conversionRate" | "pendingFollowUp";
 
-function metricValue(row: PeriodPerformance, metric: PerfSeriesMetric): number {
-  switch (metric) {
-    case "leads": return row.leads;
-    case "qualified": return row.qualified;
-    case "converted": return row.convertedAgentDriven;
-    case "revenueWon": return row.revenueWonAgentDriven;
-    case "conversionRate": return Math.round(row.conversionRate * 100);
-    case "pendingFollowUp": return row.pendingFollowUp;
-  }
-}
 
-/** Chronological {key,label,value} points for one metric across the agent's
- *  month rows. `months` is the newest-first array from
- *  computeAgentMonthlyPerformance; this reverses it to oldest→newest for the
- *  sparkline. */
-export function perfSparkline(
-  months: PeriodPerformance[],
-  metric: PerfSeriesMetric,
-): { key: string; label: string; value: number }[] {
-  if (months.length < 2) return [];
-  return [...months]
-    .sort((a, b) => a.periodStart - b.periodStart)
-    .map((m) => ({ key: m.periodKey, label: m.periodLabel, value: metricValue(m, metric) }));
-}
 
-/** The latest + previous month values for a metric, for the KPI trend pill.
- *  Returns previous = undefined when only one month exists (→ no pill). */
-export function perfLatestVsPrevious(
-  months: PeriodPerformance[],
-  metric: PerfSeriesMetric,
-): { current: number; previous: number | undefined } {
-  const asc = [...months].sort((a, b) => a.periodStart - b.periodStart);
-  const n = asc.length;
-  if (n === 0) return { current: 0, previous: undefined };
-  const current = metricValue(asc[n - 1], metric);
-  const previous = n >= 2 ? metricValue(asc[n - 2], metric) : undefined;
-  return { current, previous };
-}
 
 /* ── Conversion summary ────────────────────────────────────────────────────
    The three insight cards below the monthly table. Distinct from the top KPIs:
@@ -1153,7 +1025,7 @@ export function funnelRevenueOutcome(p: AgentPerformance): FunnelRevenueOutcome 
    walk-in/field job AND a won status) as the converted count, so the donut
    reflects actual completed conversions per route — never mere route
    assignment. Shares are of the converted total (not all leads). */
-export interface RouteMixRow {
+interface RouteMixRow {
   route: RoutePerfRow["route"];
   label: string;
   converted: number;
@@ -1208,8 +1080,3 @@ export function topSourceByVolume(p: AgentPerformance): TopSource | null {
   };
 }
 
-/** Source rows for a compact source-performance table (top N by volume, real
- *  values only). Excludes the "Unspecified" bucket from the headline list. */
-export function sourcePerformanceRows(p: AgentPerformance, limit = 6): BreakdownRow[] {
-  return p.bySource.filter((r) => r.key !== "Unspecified").slice(0, limit);
-}

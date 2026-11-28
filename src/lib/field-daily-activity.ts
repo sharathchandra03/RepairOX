@@ -21,7 +21,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 export type LegType = "pickup" | "drop" | "onsite";
 /** A trip longer than this many km (GPS distance) is an "XL trip". */
-export const XL_KM = 40;
+const XL_KM = 40;
 export interface Leg {
   id: string;
   jobId: string;
@@ -41,10 +41,10 @@ export interface Leg {
   /** Tracked GPS distance in metres; null when the trip has no tracking. */
   distanceM: number | null;
 }
-export const isAssignedLeg = (l: Pick<Leg, "status">) => l.status !== "cancelled";
-export const isDoneLeg = (l: Pick<Leg, "status">) => l.status === "completed";
+const isAssignedLeg = (l: Pick<Leg, "status">) => l.status !== "cancelled";
+const isDoneLeg = (l: Pick<Leg, "status">) => l.status === "completed";
 export const isXlLeg = (l: Pick<Leg, "distanceM">) => l.distanceM != null && l.distanceM / 1000 > XL_KM;
-export const THRESHOLDS = [6, 9] as const;
+const THRESHOLDS = [6, 9] as const;
 
 export const isMacBook = (device: string) => /mac\s*book/i.test(device);
 export function isNewerIphone(device: string, above = 14): boolean {
@@ -52,7 +52,7 @@ export function isNewerIphone(device: string, above = 14): boolean {
   return !!m && Number(m[1]) > above;
 }
 
-export interface Cell { assigned: number; completed: number }
+interface Cell { assigned: number; completed: number }
 const cell = (): Cell => ({ assigned: 0, completed: 0 });
 export interface NinjaDayRow {
   ninjaId: string;

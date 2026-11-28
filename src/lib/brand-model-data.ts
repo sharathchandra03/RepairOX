@@ -42,11 +42,11 @@ export type DeviceModel = {
 
 /* ─── ID Generation ──────────────────────────────────────────────── */
 
-export function generateBrandId(): string {
+function generateBrandId(): string {
   return `BRD-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-export function generateModelId(): string {
+function generateModelId(): string {
   return `MDL-${crypto.randomUUID().slice(0, 8)}`;
 }
 
@@ -153,13 +153,6 @@ export function findBrandInCategory(
   return brands.find((b) => b.categoryId === categoryId && b.name.toLowerCase() === key);
 }
 
-/**
- * True when a category has at least one brand configured under it.
- */
-export function categoryHasConfiguredBrands(brands: Brand[], categoryId: string | null | undefined): boolean {
-  if (!categoryId) return false;
-  return brands.some((b) => !b.archived && b.categoryId === categoryId);
-}
 
 /* ─── Legacy → category-scoped migration ─────────────────────────────
  *
