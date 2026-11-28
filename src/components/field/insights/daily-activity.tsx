@@ -21,10 +21,11 @@ import type { AggregateCtx, DateBounds } from "@/lib/field-dashboard";
 import {
   ninjaDayRows, ninjaPeriodRows, storeDayRows, storePeriodRows, sumDayRows, pickableDays, avgRating, type Leg, type LegType, type NinjaDayRow,
 } from "@/lib/field-daily-activity";
+import { dayLabel } from "@/lib/date-labels";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const dayLabel = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+
 
 interface TripRow { id: string; job_id: string; trip_type: string; status: string; ninja_id: string | null; assigned_at: string | null; created_at: string }
 

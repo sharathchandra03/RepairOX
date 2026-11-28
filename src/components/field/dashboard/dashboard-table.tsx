@@ -3,7 +3,6 @@ import { useRef } from "react";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useScrollEdges } from "@/hooks/use-scroll-edges";
-import { TRIP_GROUP_LABEL, newCount, type GroupMoney, type TripGroup, type Bucket } from "@/lib/field-dashboard";
 
 export const inr = (n: number | null | undefined) => (n == null ? "—" : `₹${Math.round(n).toLocaleString("en-IN")}`);
 
@@ -46,7 +45,6 @@ export function NameCell({ label, sub, onReport, reportLabel = "Report" }: { lab
 }
 
 
-type StatTone = "sky" | "emerald" | "violet" | "amber" | "rose" | "zinc";
 
 
 

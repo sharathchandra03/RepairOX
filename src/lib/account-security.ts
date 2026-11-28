@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomBytes, timingSafeEqual } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { createAdminClient } from "@/lib/supabase-admin";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 

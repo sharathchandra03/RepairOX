@@ -40,7 +40,7 @@
 
 import { mapsOpenUrl } from "@/lib/maps-url";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useReducedMotion } from "framer-motion";
 import {

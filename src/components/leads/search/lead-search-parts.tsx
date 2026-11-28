@@ -1,7 +1,7 @@
 "use client";
 import { type ReactNode } from "react";
 import {
-  UserRound, Briefcase, Contact as ContactIcon, CalendarClock, Eye, Lock, Phone, Mail, Smartphone,
+  UserRound, Briefcase, Contact as ContactIcon, CalendarClock, Eye, Phone, Mail, Smartphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { statusTone } from "@/components/leads/lead-pills";

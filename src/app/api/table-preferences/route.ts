@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-admin";
+import { extractToken } from "@/lib/api-token";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +26,7 @@ export const dynamic = "force-dynamic";
    the client layer uses localStorage and never hits this route.
    ────────────────────────────────────────────────────────────────────────── */
 
-function extractToken(req: Request): string {
-  const header = req.headers.get("authorization") ?? "";
-  return header.toLowerCase().startsWith("bearer ") ? header.slice(7) : "";
-}
+
 
 /** Normalize an incoming value to a string[] of stable ids, or null. Rejects
  *  anything that isn't an array of strings so a malformed payload can't corrupt

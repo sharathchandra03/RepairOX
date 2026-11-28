@@ -10,9 +10,10 @@ import { localDateKey } from "@/lib/work-session";
 import { useMyPay } from "@/lib/ninja/my-pay";
 import { describePlan, dailyBonusFor } from "@/lib/field-incentives";
 import { Card, SectionTitle, Skeleton } from "@/components/ninja/ui";
+import { shiftYm } from "@/lib/date-labels";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const shiftYm = (ym: string, d: number) => { const [y, m] = ym.split("-").map(Number); const x = new Date(y, m - 1 + d, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; };
+
 const rupees = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 function Bar({ value, max, tone = "bg-[#4361EE]" }: { value: number; max: number; tone?: string }) {

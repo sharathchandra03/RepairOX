@@ -203,7 +203,6 @@ export const salesPerformerDimensions: PerformerDimension[] = [
 
 /* ─── Comparison Engine configs (mock) ──────────────────────────────────── */
 
-import type { KpiFormat } from "@/lib/reports/types";
 
 
 
@@ -211,7 +210,6 @@ import type { KpiFormat } from "@/lib/reports/types";
 
 /* ─── Builder mock data source definitions ──────────────────────────────── */
 
-import type { MockDataSourceDef } from "../module-mock-shared";
 
 
 /* ─── Saved reports sample entries ──────────────────────────────────────── */

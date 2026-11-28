@@ -39,7 +39,7 @@ import type { Customer } from "@/lib/customer-data";
 import type { DeviceSelection } from "@/components/leads/lead-form-fields";
 import {
   type Quotation, type QuotationDraft,
-  emptyQuotationDraft, applyCustomerToDraft, computeQuotationTotals,
+  emptyQuotationDraft, applyCustomerToDraft, 
   validateQuotationForGenerate,
 } from "@/lib/quotation-data";
 import { QuotationItemsEditor, QuotationDeviceIssue, WarrantyField, QuotationPreview } from "@/components/quotations/quotation-editor";

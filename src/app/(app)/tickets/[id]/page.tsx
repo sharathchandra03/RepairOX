@@ -47,6 +47,7 @@ import { PinnedRail } from "@/components/common/pinned-rail";
 import { useDiagnosticReport } from "@/hooks/use-diagnostic-report";
 import { CrmContactIdentity } from "@/components/common/crm-contact-identity";
 import { DetailSection as SharedDetailSection, DetailHero, type Accent } from "@/components/common/detail-page";
+import { fmtDate, fmtDateShort, getElapsedLabel } from "@/lib/date-labels";
 
 /* ─── Helpers ────────────────────────────────────────────────────────── */
 
@@ -87,11 +88,7 @@ function DeviceFailedQC({ dev }: { dev: DeviceRecord }) {
   );
 }
 
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
-}
+
 
 /** ISO → value for a <input type="datetime-local"> ("YYYY-MM-DDTHH:mm") in
  *  LOCAL time, so the picker shows the same wall-clock time we display. */
@@ -111,18 +108,9 @@ function localInputToIso(local: string): string | undefined {
   return d.toISOString();
 }
 
-function fmtDateShort(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-IN", { dateStyle: "medium" });
-}
 
-function getElapsedLabel(createdAt: string): string {
-  const mins = Math.floor((Date.now() - new Date(createdAt).getTime()) / 60_000);
-  if (mins < 60) return `${mins}m ago`;
-  if (mins < 1440) return `${Math.floor(mins / 60)}h ago`;
-  return `${Math.floor(mins / 1440)}d ago`;
-}
+
+
 
 /* ─── Mock Timeline Data ─────────────────────────────────────────────── */
 

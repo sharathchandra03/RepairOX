@@ -12,7 +12,7 @@
 import type { FieldJob } from "@/lib/field-data";
 import { summarize } from "@/lib/field-reports";
 import {
-  groupKey, tripDateOf, tripGroupOf, TRIP_GROUP_LABEL, GROUP_BY_LABEL, isCompleted,
+  groupKey, tripDateOf, tripGroupOf, TRIP_GROUP_LABEL, GROUP_BY_LABEL, 
   type AggregateCtx, type DateBounds, type DashPreset, type GroupBy, type TripGroup,
 } from "@/lib/field-dashboard";
 

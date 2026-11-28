@@ -699,27 +699,6 @@ export function buildRefundAnnotation(
   return `PARTIALLY REFUNDED ₹${refundedAmount.toLocaleString("en-IN")}${date ? ` on ${date}` : ""}${cns ? ` (${cns})` : ""}`;
 }
 
-/* ─── Master Default + Custom Templates ──────────────────────────────────
- *
- * The store-level print fields (termsAndConditions / warrantyText / printFooter
- * / printSlogan) act as the MASTER DEFAULT. Tickets and invoices do NOT use it —
- * they are independent. It exists so that NEW document types (quotation,
- * estimate, delivery note, …) can inherit a single house style, optionally
- * overriding per template.
- *
- * To wire a future document type: register a CustomPrintTemplate in
- * Settings → Store → Printing, then at print time call
- * `resolveCustomTemplate(settings, templateId)` to get the effective text and
- * feed it into buildCustomTemplatePrintData().
- * ──────────────────────────────────────────────────────────────────────── */
-
-/** The store master-default print text (single house style). */
-type ResolvedPrintText = {
-  termsAndConditions: string;
-  warrantyText: string;
-  printFooter: string;
-  printSlogan: string;
-};
 
 
 

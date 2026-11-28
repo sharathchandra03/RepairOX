@@ -20,11 +20,12 @@ import { cn } from "@/lib/utils";
 import { casualBalance, festivalBalance, MARK_LABEL, STATUS_LABEL, type DayCell, type DayStatus, type Mark } from "@/lib/field-attendance";
 import { DEFAULT_PLAN, planFor } from "@/lib/field-incentives";
 import type { RosterNinja } from "@/lib/field-attendance-data";
+import { dayLabel } from "@/lib/date-labels";
 
 type View = "summary" | "grid" | "requests" | "festival";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const dayLabel = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+
 
 export function AttendancePage() {
   const a = useActivity();

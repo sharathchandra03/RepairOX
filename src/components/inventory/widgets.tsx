@@ -1,13 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "framer-motion";
-import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Dropdown, MenuItem } from "@/components/ui/dropdown";
-import { AnimatedNumber } from "@/components/dashboard/kpi-card";
-import { itemHealth, STOCK_HEALTH_LABEL, STOCK_HEALTH_TONE, type InventoryItem, type StockHealth } from "@/lib/inventory-data";
+import { STOCK_HEALTH_LABEL, STOCK_HEALTH_TONE, type StockHealth } from "@/lib/inventory-data";
 
 /* ── Compact stat tile — icon + animated value + sublabel ─────────────────
    A denser sibling of KpiCard for dashboards with many metrics. */

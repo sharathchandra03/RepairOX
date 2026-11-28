@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-admin";
+import { extractToken } from "@/lib/api-token";
 
 export const dynamic = "force-dynamic";
 
@@ -26,10 +27,7 @@ export const dynamic = "force-dynamic";
    uses localStorage in that case, so this route is only hit in Supabase mode).
    ────────────────────────────────────────────────────────────────────────── */
 
-function extractToken(req: Request): string {
-  const header = req.headers.get("authorization") ?? "";
-  return header.toLowerCase().startsWith("bearer ") ? header.slice(7) : "";
-}
+
 
 export async function GET(req: Request) {
   const token = extractToken(req);

@@ -124,12 +124,6 @@ export function itemHealth(it: InventoryItem): StockHealth {
   return classifyStock(it.currentStock, it.minStock, it.maxStock);
 }
 
-/* ── Dashboard aggregates ─────────────────────────────────────────────── */
-
-
-
-/* ── Inventory Approvals ──────────────────────────────────────────────── */
-type ApprovalStatus = "pending" | "approved" | "rejected";
 
 
 

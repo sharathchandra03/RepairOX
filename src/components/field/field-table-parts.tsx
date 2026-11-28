@@ -5,7 +5,7 @@
    the EXISTING transition map — no second status engine). */
 import { useMemo, useRef, useState } from "react";
 import { ModalPortal } from "@/components/ui/modal-portal";
-import { ChevronDown, Check, LayoutList } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   FIELD_STATUS_LABEL, FIELD_STATUS_TONE, normaliseLeadType, allowedFieldTransitions,

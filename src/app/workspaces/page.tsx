@@ -16,6 +16,7 @@ import { InfoModal, type ModuleFeature } from "@/components/common/info-modal";
 import { cn } from "@/lib/utils";
 import { WORKSPACES, type WorkspaceId } from "@/lib/permissions";
 import { usePermissions } from "@/lib/permissions-context";
+import { greeting } from "@/lib/date-labels";
 
 type Accent = "violet" | "rose" | "emerald";
 
@@ -91,10 +92,7 @@ const WORKSPACE_CARDS: Record<WorkspaceId, WorkspaceCardDef> = {
   },
 };
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
+
 
 export default function WorkspacesPage() {
   const router = useRouter();

@@ -23,7 +23,6 @@ import {
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { usePermissions } from "@/lib/permissions-context";
 import { useSession } from "@/lib/use-session";
-import { demoKey } from "@/lib/demo-mode";
 import { toast } from "@/components/ui/toaster";
 import { logActivity } from "@/lib/activity-log";
 import { softDeletePatch, pushLocalTombstone } from "@/lib/trash";
@@ -49,6 +48,8 @@ import {
   type LeadDevice,
   LEAD_FIELD_BY_KEY,
 } from "@/lib/leads-data";
+import { isMissingTableError, isUndefinedColumnError } from "@/lib/db-errors";
+import { readLS, uid, writeLS } from "@/lib/local-store";
 
 /* A field's CUSTOM TITLE is persisted as a sentinel row in the same
    `lead_options` table (no schema change / migration needed): the row's `field`
@@ -443,10 +444,7 @@ export function rowToConversionEvent(r: any): LeadConversionEvent {
  *  it yet, every contacts query fails with "relation does not exist" —
  *  treat that the same as "no contacts yet" instead of surfacing an error,
  *  mirroring how LEAD_OPTIONAL_COLUMNS degrades gracefully above. */
-function isMissingTableError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  return err.code === "42P01" || /relation .* does not exist/i.test(err.message ?? "");
-}
+
 
 /* ─── Context shape ───────────────────────────────────────────────────── */
 
@@ -630,17 +628,10 @@ const LeadsContext = createContext<LeadsContextValue | null>(null);
 
 /* ─── Local helpers ───────────────────────────────────────────────────── */
 
-const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
-function readLS<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try { const raw = localStorage.getItem(demoKey(key)); return raw ? (JSON.parse(raw) as T) : fallback; }
-  catch { return fallback; }
-}
-function writeLS(key: string, value: unknown) {
-  if (typeof window === "undefined") return;
-  try { localStorage.setItem(demoKey(key), JSON.stringify(value)); } catch { /* ignore quota */ }
-}
+
+
+
 
 /* ─── Schema-drift resilience ───────────────────────────────────────────
    The fulfilment-route + downstream-link columns (fulfilment_route,
@@ -663,14 +654,7 @@ const LEAD_OPTIONAL_COLUMNS = [
   "devices",
 ];
 
-function isUndefinedColumnError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  return (
-    err.code === "42703" ||
-    err.code === "PGRST204" ||
-    /column .* does not exist|could not find the .* column/i.test(err.message ?? "")
-  );
-}
+
 
 function extractMissingColumn(err: { message?: string } | null): string | null {
   const m = err?.message ?? "";

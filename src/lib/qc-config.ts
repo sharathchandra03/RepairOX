@@ -28,6 +28,7 @@
  */
 
 import { supabase, isSupabaseConfigured } from "./supabase";
+import { getOrgId } from "@/lib/org-id";
 
 /* ─── Types ──────────────────────────────────────────────────────── */
 
@@ -327,17 +328,7 @@ function saveToLocalStorage(config: QCConfig) {
 
 /* ─── Supabase helpers ───────────────────────────────────────────── */
 
-async function getOrgId(): Promise<string | null> {
-  if (!supabase) return null;
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session?.user) return null;
-  const { data: staffRow } = await supabase
-    .from("staff")
-    .select("organization_id")
-    .eq("auth_user_id", sessionData.session.user.id)
-    .maybeSingle();
-  return (staffRow?.organization_id as string) ?? null;
-}
+
 
 /* ─── In-memory cache ────────────────────────────────────────────── */
 

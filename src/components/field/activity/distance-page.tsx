@@ -14,11 +14,12 @@ import { usePermissions } from "@/lib/permissions-context";
 import { allow, CAP } from "@/lib/capabilities";
 import { KM_CHECK_LABEL, monthlyKm, type DayCell } from "@/lib/field-attendance";
 import type { RosterNinja } from "@/lib/field-attendance-data";
+import { dayLabel } from "@/lib/date-labels";
 
 type View = "summary" | "review" | "months";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-const dayLabel = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+
 const reasons = (d: DayCell) => [d.missingReading && "No odometer reading", d.kmCheck && KM_CHECK_LABEL[d.kmCheck], d.kmFlag && "More than 300 km in a day", d.missingPhoto && "Odometer photo missing"].filter(Boolean) as string[];
 
 export function DistancePage() {

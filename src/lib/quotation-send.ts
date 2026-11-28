@@ -20,7 +20,7 @@
 
 import type { StoreSettings } from "@/lib/store-settings";
 import { buildStoreInfo, buildQuotationPrintData, getQuotationPrintUrl } from "@/lib/print-utils";
-import { generatePdfFromData, downloadSinglePdf } from "@/lib/pdf-generator";
+import { downloadSinglePdf } from "@/lib/pdf-generator";
 import {
   type Quotation, type QuotationPolicy, DEFAULT_QUOTATION_POLICY,
   buildQuotationMessage, buildQuotationWhatsAppUrl, warrantyLabel,

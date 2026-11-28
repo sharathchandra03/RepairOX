@@ -26,11 +26,12 @@ import { cn } from "@/lib/utils";
 import { STATUS_LABEL, monthDays, type DayStatus, type MarkKind } from "@/lib/field-attendance";
 import { describePlan, planFor, planRowFor, salaryFor } from "@/lib/field-incentives";
 import { SEVERITY_LABEL, buildAttention, isBehindPace, projectedTrips, todayState, type Tone } from "@/lib/field-activity";
+import { dayLabel } from "@/lib/date-labels";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-const dayLabel = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+
 const TONE: Record<Tone, string> = { green: "bg-emerald-50 text-emerald-700 ring-emerald-200", slate: "bg-zinc-100 text-zinc-600 ring-zinc-200", amber: "bg-amber-50 text-amber-800 ring-amber-200", violet: "bg-violet-50 text-violet-700 ring-violet-200", rose: "bg-rose-50 text-rose-700 ring-rose-200", sky: "bg-sky-50 text-sky-700 ring-sky-200" };
 const CHIP: Record<DayStatus, string> = {
   present: "bg-emerald-50 text-emerald-700 ring-emerald-200", half_day: "bg-amber-50 text-amber-700 ring-amber-200", absent: "bg-rose-50 text-rose-700 ring-rose-200",

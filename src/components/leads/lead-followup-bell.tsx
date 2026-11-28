@@ -30,16 +30,11 @@ import {
   isFollowUpNotification,
 } from "@/lib/notifications";
 import { formatClock } from "@/lib/time-format";
+import { timeAgo } from "@/lib/date-labels";
 
 type FeedTab = "followups" | "others";
 
-function timeAgo(ts: number): string {
-  const s = Math.floor((Date.now() - ts) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
+
 
 /** The dedupeKey the watcher uses — kept in sync so read/clear here maps to the
  *  same durable notification. */

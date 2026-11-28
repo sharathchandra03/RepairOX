@@ -26,41 +26,26 @@ import {
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { usePermissions } from "@/lib/permissions-context";
 import { useSession } from "@/lib/use-session";
-import { demoKey } from "@/lib/demo-mode";
 import { toast } from "@/components/ui/toaster";
 import { logActivity } from "@/lib/activity-log";
 import {
   type Quotation, type QuotationDraft, type QuotationStatus,
   rowToQuotation, quotationToRow, computeQuotationTotals,
 } from "@/lib/quotation-data";
+import { readLS, uid, writeLS } from "@/lib/local-store";
+import { isMissingTableError, isUndefinedColumnError } from "@/lib/db-errors";
 
 /* ─── Local-storage keys (prototype / demo mode) ─────────────────────────── */
 const QUOTES_KEY = "repairox-quotations";
 const QUOTE_SEQ_KEY = "repairox-quotation-seq";
 
-const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto
-  ? crypto.randomUUID()
-  : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
-function readLS<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try { const raw = localStorage.getItem(demoKey(key)); return raw ? (JSON.parse(raw) as T) : fallback; }
-  catch { return fallback; }
-}
-function writeLS(key: string, value: unknown) {
-  if (typeof window === "undefined") return;
-  try { localStorage.setItem(demoKey(key), JSON.stringify(value)); } catch { /* ignore quota */ }
-}
 
-function isMissingTableError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  return err.code === "42P01" || /relation .* does not exist/i.test(err.message ?? "");
-}
-function isUndefinedColumnError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  return err.code === "42703" || err.code === "PGRST204" ||
-    /column .* does not exist|could not find the .* column/i.test(err.message ?? "");
-}
+
+
+
+
+
 
 /** Pull the offending column name out of a Postgres (`column "x" does not
  *  exist`) OR PostgREST (`Could not find the 'x' column … in the schema

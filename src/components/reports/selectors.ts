@@ -9,7 +9,6 @@
    already-correct numbers for the new visual components.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { STATUS_LABEL } from "@/lib/mock-data";
 import { applyFilters, rangeFromFilters } from "@/lib/reports/filters";
 import { previousRange, autoGranularity } from "@/lib/reports/date-ranges";
 import { seriesByTime, groupBy } from "@/lib/reports/aggregations";

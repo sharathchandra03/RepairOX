@@ -35,6 +35,8 @@ import {
   type FieldJobEvent, type FieldJobEventKind,
 } from "@/lib/field-data";
 import { useStoreContext } from "@/lib/store-context";
+import { isUndefinedColumnError } from "@/lib/db-errors";
+import { readLS } from "@/lib/local-store";
 
 const JOBS_KEY = "repairox-field-jobs";
 const EVENTS_KEY = "repairox-field-job-events";
@@ -122,14 +124,7 @@ const OPTIONAL_JOB_COLUMNS = [
 
 /** True when a Supabase error is about an unknown column (schema not migrated).
  *  Covers Postgres 42703 and PostgREST's PGRST204 schema-cache message. */
-function isUndefinedColumnError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  return (
-    err.code === "42703" ||
-    err.code === "PGRST204" ||
-    /column .* does not exist|could not find the .* column/i.test(err.message ?? "")
-  );
-}
+
 
 /** True when a Supabase error is a unique-constraint violation (Postgres 23505)
  *  — e.g. two concurrent field jobs racing for the same job_no. Recoverable by
@@ -268,11 +263,7 @@ const FieldContext = createContext<FieldContextValue | null>(null);
 
 /* ─── Local helpers ───────────────────────────────────────────────────── */
 
-function readLS<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try { const raw = localStorage.getItem(demoKey(key)); return raw ? (JSON.parse(raw) as T) : fallback; }
-  catch { return fallback; }
-}
+
 function writeLS(key: string, value: unknown) {
   if (typeof window === "undefined") return;
   try { localStorage.setItem(demoKey(key), JSON.stringify(value)); } catch { /* quota */ }

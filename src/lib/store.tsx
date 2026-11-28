@@ -62,6 +62,7 @@ import {
   SEED_ASSIGNED_TO_OPTIONS, type AssignedToOption,
 } from "@/lib/assigned-to-data";
 import { DEFAULT_ISSUES } from "@/lib/issue-library";
+import { isUndefinedColumnError } from "@/lib/db-errors";
 
 /* ─── Types ──────────────────────────────────────────────────────────── */
 
@@ -719,14 +720,7 @@ function isDuplicateKeyError(err: { code?: string; message?: string } | null): b
 /** True when a Supabase error is about an unknown column (schema not yet migrated).
  *  Covers Postgres 42703 and PostgREST's PGRST204 ("Could not find the 'X'
  *  column ... in the schema cache"). */
-function isUndefinedColumnError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  return (
-    err.code === "42703" ||
-    err.code === "PGRST204" ||
-    /column .* does not exist|could not find the .* column/i.test(err.message ?? "")
-  );
-}
+
 
 /** Extract the offending column name from an undefined-column error message,
  *  e.g. "Could not find the 'pinned_at' column ..." → "pinned_at". Returns null

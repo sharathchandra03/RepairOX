@@ -14,8 +14,8 @@
 import type { FieldJob, FieldJobStatus } from "@/lib/field-data";
 import { isDelayed } from "@/lib/field-data";
 import {
-  inBounds, tripDateOf, tripGroupOf, isWarranty, isCompleted, isAssigned, TRIP_GROUP_LABEL,
-  type AggregateCtx, type DateBounds, type TripGroup,
+  inBounds, tripDateOf, isCompleted, isAssigned, 
+  type AggregateCtx, type DateBounds,
 } from "@/lib/field-dashboard";
 
 const HOUR = 3600000;

@@ -8,7 +8,7 @@
    server-side — the shapes and helpers below stay the same.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { WORKSPACES, getAllowedWorkspaces, type WorkspaceDef } from "@/lib/permissions";
+import { WORKSPACES, type WorkspaceDef } from "@/lib/permissions";
 
 /* ── Branches ────────────────────────────────────────────────────────────
    The physical locations a staff member can be assigned to. Kept here as a

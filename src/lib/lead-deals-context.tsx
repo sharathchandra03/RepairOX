@@ -24,7 +24,6 @@ import {
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { usePermissions } from "@/lib/permissions-context";
 import { useSession } from "@/lib/use-session";
-import { demoKey } from "@/lib/demo-mode";
 import { toast } from "@/components/ui/toaster";
 import { logActivity } from "@/lib/activity-log";
 import { notify } from "@/lib/notifications";
@@ -35,6 +34,8 @@ import {
   formatDealDiscount, DEAL_STATUS_LABEL,
 } from "@/lib/lead-deals";
 import type { Lead } from "@/lib/leads-data";
+import { readLS, uid, writeLS } from "@/lib/local-store";
+import { isMissingTableError, isUndefinedColumnError } from "@/lib/db-errors";
 
 /* The roles that review discount requests (used only to TARGET notifications —
    never a security gate; the DB guard + CAP are the real boundary). */
@@ -46,27 +47,13 @@ const DEAL_COMMENTS_KEY = "repairox-lead-deal-comments";
 const DEAL_REVISIONS_KEY = "repairox-lead-deal-revisions";
 const DEAL_SEQ_KEY = "repairox-lead-deal-seq";
 
-const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
-function readLS<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try { const raw = localStorage.getItem(demoKey(key)); return raw ? (JSON.parse(raw) as T) : fallback; }
-  catch { return fallback; }
-}
-function writeLS(key: string, value: unknown) {
-  if (typeof window === "undefined") return;
-  try { localStorage.setItem(demoKey(key), JSON.stringify(value)); } catch { /* ignore quota */ }
-}
 
-function isMissingTableError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  return err.code === "42P01" || /relation .* does not exist/i.test(err.message ?? "");
-}
-function isUndefinedColumnError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  return err.code === "42703" || err.code === "PGRST204" ||
-    /column .* does not exist|could not find the .* column/i.test(err.message ?? "");
-}
+
+
+
+
+
 
 /* ─── Context shape ───────────────────────────────────────────────────── */
 

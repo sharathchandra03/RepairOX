@@ -25,7 +25,6 @@
 
 import type { Lead } from "@/lib/leads-data";
 import type { Customer } from "@/lib/customer-data";
-import type { InventoryItem } from "@/lib/inventory-data";
 import type { DevicePart } from "@/lib/price-list-data";
 import type { PrintStoreInfo } from "@/lib/print-utils";
 

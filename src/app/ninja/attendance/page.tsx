@@ -16,11 +16,12 @@ import { DEFAULT_PLAN } from "@/lib/field-incentives";
 import { buildNinjaMonth, casualBalance, festivalBalance, MARK_LABEL, STATUS_LABEL, type DayCell, type DayStatus, type Mark, type MarkKind } from "@/lib/field-attendance";
 import { Btn, Card, FormLabel, Pill, SectionTitle, Sheet, Skeleton, inputCls } from "@/components/ninja/ui";
 import type { Tone } from "@/lib/ninja/model";
+import { dayLabel, shiftYm } from "@/lib/date-labels";
 
 const TONE: Record<DayStatus, Tone> = { present: "green", half_day: "amber", absent: "rose", week_off: "slate", casual_leave: "violet", festival_leave: "sky", requested: "amber", pending: "blue", future: "slate" };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const shiftYm = (ym: string, d: number) => { const [y, m] = ym.split("-").map(Number); const x = new Date(y, m - 1 + d, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; };
-const dayLabel = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+
+
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 export default function AttendancePage() {

@@ -39,20 +39,13 @@ import { CrmContactIdentity } from "@/components/common/crm-contact-identity";
 import { DetailSection as SharedDetailSection, DetailHero, type Accent } from "@/components/common/detail-page";
 import { ProfitabilityBreakdown } from "@/components/invoice/profitability-breakdown";
 import { GitBranch, RotateCcw } from "lucide-react";
+import { fmtDate, fmtDateShort, getElapsedLabel } from "@/lib/date-labels";
 
 /* ─── Helpers ────────────────────────────────────────────────────────── */
 
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
-}
 
-function fmtDateShort(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-IN", { dateStyle: "medium" });
-}
+
+
 
 /** Friendly label for a payment mode; custom modes are title-cased. */
 const PAYMENT_MODE_LABELS: Record<string, string> = {
@@ -114,12 +107,7 @@ function generateActivity(invoice: Invoice, linkedTicketNo?: string) {
   return events.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
 }
 
-function getElapsedLabel(createdAt: string): string {
-  const mins = Math.floor((Date.now() - new Date(createdAt).getTime()) / 60_000);
-  if (mins < 60) return `${mins}m ago`;
-  if (mins < 1440) return `${Math.floor(mins / 60)}h ago`;
-  return `${Math.floor(mins / 1440)}d ago`;
-}
+
 
 /* ─── Page Component ─────────────────────────────────────────────────── */
 

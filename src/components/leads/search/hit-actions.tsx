@@ -11,17 +11,14 @@
      • New Lead for this customer  → the normal Add Lead flow, identity only
      • Request Handoff             → lead_request_handoff() — never transfers
    ────────────────────────────────────────────────────────────────────────── */
-import { useState, type ReactNode, type MouseEvent } from "react";
+import { type ReactNode, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Phone, MessageCircle, Mail, Copy, UserPlus, ArrowRightLeft, Eye, Pencil } from "lucide-react";
+import { Phone, MessageCircle, Mail, Copy, UserPlus, Eye } from "lucide-react";
 import { toast } from "@/components/ui/toaster";
 import { usePermissions } from "@/lib/permissions-context";
 import { allow, CAP } from "@/lib/capabilities";
-import { useSession } from "@/lib/use-session";
 import { normalizeCustomerPhone } from "@/lib/customer-data";
-import { newLeadForCustomerHref, customerHref, leadHref, type CustomerHit, type LeadHit } from "@/lib/lead-search";
-import type { Lead } from "@/lib/leads-data";
-import { HandoffRequestDialog } from "@/components/leads/search/reference-mode";
+import { newLeadForCustomerHref, customerHref, type CustomerHit } from "@/lib/lead-search";
 import { cn } from "@/lib/utils";
 
 async function copyText(text: string, label: string) {

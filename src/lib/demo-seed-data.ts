@@ -11,7 +11,6 @@
 
 import type { TeamMember } from "@/lib/mock-data";
 import { hashPassword, DEFAULT_SEED_PASSWORD } from "@/lib/auth";
-import type { GrantMap } from "@/lib/permissions-context";
 
 /* ── Demo team members (staff for the demo workspace) ─────────────────── */
 

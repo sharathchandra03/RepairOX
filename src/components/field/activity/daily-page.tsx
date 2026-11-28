@@ -15,10 +15,11 @@ import { usePermissions } from "@/lib/permissions-context";
 import { cn } from "@/lib/utils";
 import { monthDays } from "@/lib/field-attendance";
 import { avgRating, ninjaDayRows, ninjaPeriodRows, pickableDays, sumDayRows, type NinjaDayRow } from "@/lib/field-daily-activity";
+import { dayLabel } from "@/lib/date-labels";
 
 type View = "day" | "month";
 type Row = Omit<NinjaDayRow, "hit6" | "hit9"> & { hit6?: boolean; hit9?: boolean; days6?: number; days9?: number };
-const dayLabel = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+
 const ratio = (c: { assigned: number; completed: number }) => (c.assigned ? <><b>{c.completed}</b><span className="text-muted-foreground"> / {c.assigned}</span></> : <Dash />);
 const n0 = (n: number) => (n ? n : <Dash />);
 

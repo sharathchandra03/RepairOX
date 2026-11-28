@@ -13,8 +13,9 @@ import { TripCard, TYPE_STYLE } from "@/components/ninja/trip-card";
 import { ShiftCard } from "@/components/ninja/shift";
 import { MonthGlance } from "@/components/ninja/month-glance";
 import { formatClock } from "@/lib/time-format";
+import { greeting } from "@/lib/date-labels";
 
-function greeting() { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; }
+
 const sameDay = (iso: string | null) => !!iso && new Date(iso).toDateString() === new Date().toDateString();
 const hhmm = (iso: string | null) => (iso ? formatClock(iso) : "Anytime");
 

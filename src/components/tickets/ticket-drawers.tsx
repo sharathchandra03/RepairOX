@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, MessageSquarePlus, CreditCard, Mail, MessageCircle, Printer, Send, Eye, FileText, Receipt, Tag } from "lucide-react";
-import { Drawer, DetailRow } from "@/components/ui/drawer";
+import { ArrowRightLeft, MessageSquarePlus, CreditCard, Mail, MessageCircle, Printer, Send, FileText, Receipt, Tag } from "lucide-react";
+import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea, Label, Select } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import type { Ticket } from "@/lib/mock-data";
-import { STATUS_LABEL, STATUS_TONE, getTicketDevices, getTicketType } from "@/lib/mock-data";
 import { formatINR, openWhatsApp } from "@/lib/utils";
 import { getTicketPrintUrl, type PrintFormat } from "@/lib/print-utils";
 

@@ -17,6 +17,7 @@ import { formatHm } from "@/lib/work-session";
 import { cn } from "@/lib/utils";
 import type { RosterNinja } from "@/lib/field-attendance-data";
 import { MARK_LABEL, STATUS_LABEL, KM_CHECK_LABEL, type DayCell, type DayStatus, type Mark, type MarkKind, type Policy } from "@/lib/field-attendance";
+import { dayLabel } from "@/lib/date-labels";
 export const CHIP: Record<DayStatus, { t: string; c: string }> = {
   present: { t: "P", c: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
   half_day: { t: "½", c: "bg-amber-50 text-amber-700 ring-amber-200" },
@@ -29,7 +30,7 @@ export const CHIP: Record<DayStatus, { t: string; c: string }> = {
   future: { t: "", c: "text-zinc-300 ring-transparent" },
 };
 const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-const dayLabel = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+
 
 
 export function DayDialog({ ninja, cell, tz, policy, canManage, mark, onClose, onMark, onDecide, onSaved }: {

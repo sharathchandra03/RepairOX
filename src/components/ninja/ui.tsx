@@ -5,7 +5,7 @@ import { ChevronsRight } from "lucide-react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { fitFontSize } from "@/lib/utils";
-import { STATUS_META, type Tone, type TripStatus } from "@/lib/ninja/model";
+import { type Tone } from "@/lib/ninja/model";
 
 export const TONE: Record<Tone, string> = {
   blue: "bg-[#EEF1FD] text-[#3450D8] ring-[#4361EE]/20",
