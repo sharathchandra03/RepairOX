@@ -8,7 +8,7 @@ import { usePermissions } from "@/lib/permissions-context";
 import { useStoreSettings } from "@/lib/store-settings";
 import { localDateKey } from "@/lib/work-session";
 import { useMyPay } from "@/lib/ninja/my-pay";
-import { describePlan, dailyBonusFor, reviewBonusAt } from "@/lib/field-incentives";
+import { describePlan, dailyBonusFor } from "@/lib/field-incentives";
 import { Card, SectionTitle, Skeleton } from "@/components/ninja/ui";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

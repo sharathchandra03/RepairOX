@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Ticket as TicketIcon, FileText, Footprints, Users, Trash2, RotateCcw, RefreshCw, X,
+  Ticket as TicketIcon, FileText, Footprints, Users, Trash2, RotateCcw, RefreshCw,
 } from "lucide-react";
 import { SettingsBreadcrumb } from "@/components/settings/settings-breadcrumb";
 import { RequireCapability } from "@/components/common/require-capability";

@@ -4,12 +4,11 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   Phone, PhoneIncoming, PhoneOutgoing, PhoneMissed, Clock, Plus,
-  Search, Filter, Play, User,
+  Search, Play, User,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar } from "@/components/ui/avatar";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { Can } from "@/components/common/can";
 import { cn } from "@/lib/utils";

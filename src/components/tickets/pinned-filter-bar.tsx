@@ -1,8 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
-import { Pin, PinOff, X, ChevronDown } from "lucide-react";
-import { Select } from "@/components/ui/input";
+import { PinOff, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ─── Filter Definition ──────────────────────────────────────────────── */

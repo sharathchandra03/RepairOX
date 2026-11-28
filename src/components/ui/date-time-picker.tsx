@@ -22,7 +22,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, CalendarClock, CalendarDays, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatClock, formatHHmm } from "@/lib/time-format";
+import { formatClock } from "@/lib/time-format";
 
 /* ─── ISO helpers (local wall-clock) ── */
 function pad(n: number) { return String(n).padStart(2, "0"); }

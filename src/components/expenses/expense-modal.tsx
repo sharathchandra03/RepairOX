@@ -4,7 +4,6 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Plus, Upload, Receipt, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea, NumericInput } from "@/components/ui/input";
 import { TimePicker } from "@/components/ui/time-picker";

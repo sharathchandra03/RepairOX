@@ -21,7 +21,6 @@ import { useRouter } from "next/navigation";
 import { Printer, FileSpreadsheet, FileText, ChevronDown, SlidersHorizontal, Loader2, Store, TrendingUp, Map } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dropdown, MenuItem } from "@/components/ui/dropdown";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 import { useReportData } from "@/lib/reports/use-report-data";

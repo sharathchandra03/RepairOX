@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Customer } from '@/lib/customer-data';
-import { searchForCustomer, formatCustomerName, formatPhone, findOrCreateCustomer } from '@/lib/customer-service';
+import { searchForCustomer, formatCustomerName, formatPhone } from '@/lib/customer-service';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { X, Phone, Mail, Search } from 'lucide-react';

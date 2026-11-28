@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   X, Check, AlertTriangle, Plus, Trash2,
   User, Phone, Mail, MapPin, Building2, StickyNote,
-  Globe, Briefcase, Tag, Users, Eye,
+  Tag, Users, Eye,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";

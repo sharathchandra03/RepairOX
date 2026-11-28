@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, SlidersHorizontal, CalendarDays, User, Layers, X, ScrollText, ArrowLeft } from "lucide-react";
+import { Search, CalendarDays, User, Layers, X, ScrollText, ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { Dropdown, MenuItem, MenuLabel } from "@/components/ui/dropdown";

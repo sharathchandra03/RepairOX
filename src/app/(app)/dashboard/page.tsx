@@ -3,7 +3,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, Filter, Download, ArrowRight, MoreHorizontal, ArrowDownToLine,
-  ChevronUp, ChevronDown, Inbox, Ticket,
+  ChevronUp, Inbox, Ticket,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";

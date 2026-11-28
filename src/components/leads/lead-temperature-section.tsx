@@ -19,7 +19,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Thermometer, Flame, ArrowRight, Check, X, History, ChevronDown } from "lucide-react";
+import { Thermometer, Flame, ArrowRight, Check, X, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLeads } from "@/lib/leads-context";

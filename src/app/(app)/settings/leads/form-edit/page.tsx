@@ -12,13 +12,12 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import {
   DragDropContext, Droppable, Draggable,
   type DropResult, type DraggableProvided,
 } from "@hello-pangea/dnd";
 import {
-  ArrowLeft, Plus, X, Check, Pencil, EyeOff, Eye, Trash2, Lock,
+  Plus, X, Check, Pencil, EyeOff, Eye, Trash2, Lock,
   GripVertical, ListChecks, Users, RotateCcw, FolderX, RotateCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

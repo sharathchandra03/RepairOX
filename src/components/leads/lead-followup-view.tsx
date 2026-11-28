@@ -39,7 +39,7 @@ import {
   isCallBackStatus,
 } from "@/lib/leads-data";
 import { LeadFollowUpCell, LeadStatusCell } from "@/components/leads/lead-followup-cell";
-import { formatClock, formatHHmm } from "@/lib/time-format";
+import { formatClock } from "@/lib/time-format";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 

@@ -17,7 +17,7 @@
      3. Content metadata for the Coming Soon page (dynamically generated)
    ────────────────────────────────────────────────────────────────────────── */
 
-import { navItems, navGroups, expandableNavGroups, type NavItem, type ExpandableNavGroup } from "@/lib/mock-data";
+import { navItems, navGroups, expandableNavGroups, type ExpandableNavGroup } from "@/lib/mock-data";
 import type { WorkspaceId } from "@/lib/permissions";
 
 /* ── Types ───────────────────────────────────────────────────────────────── */

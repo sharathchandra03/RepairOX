@@ -7,7 +7,6 @@ import { RoxCenteredForm } from '@/components/ui/rox-centered-form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { AlertCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { usePermissions } from '@/lib/permissions-context';
 import { CAP, allow } from '@/lib/capabilities';
 import { toast } from '@/components/ui/toaster';

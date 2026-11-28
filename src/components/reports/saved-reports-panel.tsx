@@ -3,7 +3,7 @@
 /* RepairOX — Reporting · Saved report library. Favourite, pin, run, export or
    edit any report the user has built. */
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackPill } from "@/components/common/back-pill";
 import { useMemo, useState } from "react";
 import { Star, Pin, Trash2, Pencil, FileSpreadsheet, FileText, Printer, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";

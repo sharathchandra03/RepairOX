@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MotionConfig, motion, useMotionValue, useTransform, animate } from "framer-motion";
-import { Activity, Bell, Boxes, Briefcase, CloudOff, FilePlus2, Home, Loader2, Plus, RefreshCw, Ticket, User, Wifi } from "lucide-react";
+import { Activity, Bell, Boxes, Briefcase, CloudOff, FilePlus2, Home, Loader2, Plus, RefreshCw, Ticket, Wifi } from "lucide-react";
 import { usePermissions } from "@/lib/permissions-context";
 import { allow, CAP } from "@/lib/capabilities";
 import { track } from "@/lib/ninja/activity";

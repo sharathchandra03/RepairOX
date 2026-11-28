@@ -27,9 +27,8 @@ import { loadDeviceColours, getCachedColours, DEFAULT_COLOURS, type DeviceColour
 import { TimePicker } from "@/components/ui/time-picker";
 import { Avatar } from "@/components/ui/avatar";
 import { useStore } from "@/lib/store";
-import { searchCustomers, createCustomer, type CustomerType } from "@/lib/customer-data";
+import { type CustomerType } from "@/lib/customer-data";
 import { searchCustomerCandidates, type CustomerCandidate } from "@/lib/customer-candidates";
-import { findOrCreateCustomer } from "@/lib/customer-service";
 import { CustomerBadges, resolveGroups, CustomerLifecycleBadge, customerLifecycle } from "@/components/common/customer-classification";
 import { walkInTypeToCustomerSource } from "@/lib/walk-in-data";
 import { useLeads } from "@/lib/leads-context";
@@ -37,7 +36,7 @@ import { usePermissions, resolveGrantedKeys } from "@/lib/permissions-context";
 import { OpenLeadBanner } from "@/components/leads/open-lead-banner";
 import { CrmContactIdentity } from "@/components/common/crm-contact-identity";
 import type { Contact } from "@/lib/leads-data";
-import { createProspectContact, findContactMatches, type ContactSeed, normalizeContactMobile, normalizeContactEmail } from "@/lib/contact-service";
+import { createProspectContact, findContactMatches, type ContactSeed } from "@/lib/contact-service";
 import { IssueSelector } from "@/components/common/issue-selector";
 import { FollowUpHistoryTimeline } from "@/components/walk-in/walk-in-followup-cell";
 
@@ -52,7 +51,6 @@ import {
   getWalkInDevices,
 } from "@/lib/mock-data";
 import { Plus, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 export function WalkInFormDrawer({
   open,

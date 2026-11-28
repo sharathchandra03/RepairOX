@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { ChevronRight, Search, RotateCcw, Info, Eye, CheckCircle2, Trash2, Users, Mail, UserCog, Plus, KeyRound, MoreHorizontal, Power, Ban, Phone, Sparkles, CircleUser } from "lucide-react";
+import { ChevronRight, Search, RotateCcw, Info, Eye, CheckCircle2, Trash2, Mail, UserCog, Plus, KeyRound, MoreHorizontal, Power, Ban, Phone, Sparkles, CircleUser } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

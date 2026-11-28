@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea, Label } from "@/components/ui/input";
 import { cn, formatINR } from "@/lib/utils";
 import { useDeals } from "@/lib/lead-deals-context";
-import { currentDealForLead, formatDealDiscount, type LeadDeal } from "@/lib/lead-deals";
+import { currentDealForLead, type LeadDeal } from "@/lib/lead-deals";
 import type { Lead } from "@/lib/leads-data";
 
 export function DealRequestModal({

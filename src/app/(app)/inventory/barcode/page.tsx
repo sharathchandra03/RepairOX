@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  RefreshCw, ScanBarcode, Printer, Eye, Store, ArrowRight, Package, Calendar,
+  RefreshCw, ScanBarcode, Printer, Eye, Store, ArrowRight, Calendar,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";

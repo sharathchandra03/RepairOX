@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowRight, ArrowLeft, Check, Plus, Trash2, Copy, Save,
+  ArrowRight, ArrowLeft, Check, Plus, Trash2, Save,
   User, FileText, Package, IndianRupee, StickyNote, ClipboardCheck, Sparkles, X, Search, Link2, PackageSearch, Wrench, Info,
   Mail, Phone, Building2,
 } from "lucide-react";
@@ -25,7 +25,6 @@ import { useStoreSettings } from "@/lib/store-settings";
 import { toast } from "@/components/ui/toaster";
 import { cn, formatINR } from "@/lib/utils";
 import type { Invoice, InvoiceLineItem, InvoiceStatus, InvoiceType, InvoiceDeviceRecord, TicketStatus, DocumentType } from "@/lib/mock-data";
-import { createInvoiceDeviceRecord } from "@/lib/mock-data";
 import { loadDeviceCategories, getCachedCategories } from "@/lib/device-categories";
 import { detectIdentifier, sanitizeIdentifierInput, resolveIdentifierType, identifierDisplayLabel, IDENTIFIER_PLACEHOLDER } from "@/lib/identifier-detection";
 import { StatusPillSelect } from "@/components/ui/status-pill-select";
@@ -36,7 +35,6 @@ import { InventorySearchBox } from "@/components/inventory/inventory-search-box"
 import { AddInventoryModal } from "@/components/inventory/add-inventory-modal";
 import { resolvePartUnitCost, type StockLayerLike } from "@/lib/inventory-costing";
 import { Can } from "@/components/common/can";
-import { searchCustomers, type Customer } from "@/lib/customer-data";
 import { searchCustomerCandidates, resolvePromotionOrigin, type CustomerCandidate } from "@/lib/customer-candidates";
 import { findOrCreateCustomer } from "@/lib/customer-service";
 import { useLeads } from "@/lib/leads-context";

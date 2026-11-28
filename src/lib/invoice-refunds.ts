@@ -29,7 +29,6 @@ import {
   type InvoiceRefund,
   type InvoiceRefundAllocation,
   type RefundStatus,
-  type RefundScope,
 } from "./mock-data";
 
 const PAISA = 0.01;

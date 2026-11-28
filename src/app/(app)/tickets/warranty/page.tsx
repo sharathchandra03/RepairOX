@@ -13,11 +13,11 @@
    architecture. See spec §11–§29, §38–§40, §52–§62, §67–§69.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackLink } from "@/components/common/back-pill";
 import { useState, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowLeft, Search, Shield, ShieldCheck, ShieldAlert, Smartphone, Ticket as TicketIcon, X } from "lucide-react";
+import { Search, Shield, ShieldCheck, ShieldAlert, Smartphone, Ticket as TicketIcon, X } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea, Select } from "@/components/ui/input";

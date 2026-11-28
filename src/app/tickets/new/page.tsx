@@ -5,15 +5,14 @@ import React, { useState, useEffect, useRef, useMemo, Suspense } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowRight, Camera, Image as ImageIcon, FileSignature, ShieldCheck,
-  CheckCircle2, Check, XCircle, MinusCircle, Mail, Phone, MessageCircle,
-  Printer, FileText, Plus, Search, User, UserPlus, Building2, Sparkles,
-  Upload, ArrowLeft, RotateCcw, Trash2, Package, AlertTriangle, Minus,
-  Shield, ChevronDown, ChevronUp, StickyNote, CircleDot, ClipboardList, Clock,
-  X, IndianRupee, Zap, BarChart3, Store as StoreIcon, Link2,
+  ArrowRight, ShieldCheck,
+  CheckCircle2, Check, XCircle, MinusCircle, Mail, Phone, 
+  FileText, Plus, Search, User, UserPlus, Building2, Sparkles,
+  ArrowLeft, RotateCcw, Trash2, Package, AlertTriangle, Minus,
+  Shield, ChevronDown, StickyNote, CircleDot, ClipboardList, Clock,
+  IndianRupee, Zap, BarChart3, Store as StoreIcon, Link2,
 } from "lucide-react";
 import { WizardShell } from "@/components/wizard/wizard-shell";
-import { OptionGrid } from "@/components/wizard/option-grid";
 import { CategoryWheel, AddCategoryDialog } from "@/components/wizard/category-wheel";
 import { CreationSuccess } from "@/components/ui/creation-success";
 import { CompletionScreen } from "@/components/completion/completion-screen";
@@ -23,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { RSelect } from "@/components/ui/rselect";
 import { SegmentedTabs } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ModalPortal } from "@/components/ui/modal-portal";
 import { useStore } from "@/lib/store";
@@ -37,7 +35,7 @@ import { AddInventoryModal } from "@/components/inventory/add-inventory-modal";
 import { Can } from "@/components/common/can";
 import { useStoreSettings } from "@/lib/store-settings";
 import { cn, formatINR } from "@/lib/utils";
-import { deriveTicketStatus, createWalkInDevice, getWalkInDevices, getRecordType, getTicketDevices, getInvoiceDevices, type Ticket, type TicketStatus, type WalkIn, type WalkInDevice, type Invoice } from "@/lib/mock-data";
+import { deriveTicketStatus, createWalkInDevice, getWalkInDevices, getRecordType, getInvoiceDevices, type Ticket, type TicketStatus, type WalkIn, type WalkInDevice, type Invoice } from "@/lib/mock-data";
 import { loadDeviceColours, saveDeviceColours, getCachedColours, subscribeDeviceColours, DEFAULT_COLOURS, type DeviceColourItem } from "@/lib/device-colours";
 import type { InventoryItem } from "@/lib/inventory-data";
 import { createCustomer, type Customer } from "@/lib/customer-data";
@@ -55,7 +53,7 @@ import { NoPermission } from "@/components/common/no-permission";
 import { type PermissionKey } from "@/lib/permissions";
 import { loadDeviceCategories, getCachedCategories, categoryLabel } from "@/lib/device-categories";
 import { loadQCConfig, getCachedQCConfig, resolveTemplate as qcResolveTemplate, activeTemplates as qcActiveTemplates, activeCategoriesForTemplate as qcActiveCategoriesForTemplate, type QCConfig } from "@/lib/qc-config";
-import { detectIdentifier, sanitizeIdentifierInput, resolveIdentifierType, normalizeIdentifierType, IDENTIFIER_NEUTRAL_LABEL, IDENTIFIER_PLACEHOLDER } from "@/lib/identifier-detection";
+import { detectIdentifier, sanitizeIdentifierInput, resolveIdentifierType, normalizeIdentifierType, IDENTIFIER_PLACEHOLDER } from "@/lib/identifier-detection";
 import { nextWalkInNumber, genWalkInId, ticketSourceToWalkInType, canonicalizeSource } from "@/lib/walk-in-data";
 
 /* Wrap the page in Suspense to support useSearchParams during static generation */

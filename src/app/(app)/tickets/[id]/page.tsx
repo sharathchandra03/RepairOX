@@ -1,22 +1,21 @@
 "use client";
 
 import { TicketPhotoViewer } from "@/components/tickets/ticket-photo-viewer";
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackLink } from "@/components/common/back-pill";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  ArrowLeft, Pencil, MoreHorizontal, Printer, Trash2,
-  ArrowRightLeft, MessageSquarePlus, FileText, Clock, Check,
+  Pencil, MoreHorizontal, Printer, Trash2,
+  ArrowRightLeft, MessageSquarePlus, FileText, Check,
   User, Smartphone, Wrench, CreditCard, AlertTriangle,
-  CheckCircle2, Phone, Mail, Building2, MapPin, Shield,
-  Package, Hash, Calendar, Tag, CircleDot, Receipt, Ban, GitBranch,
+  CheckCircle2, Phone, Shield,
+  Package, Calendar, Tag, CircleDot, Receipt, Ban, GitBranch,
   Ticket as TicketIcon, Stethoscope,
   Camera,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Avatar } from "@/components/ui/avatar";
 import { Dropdown, MenuItem } from "@/components/ui/dropdown";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { QuickEditDrawer } from "@/components/ui/quick-edit-drawer";
@@ -31,11 +30,11 @@ import { CAP, allow } from "@/lib/capabilities";
 import { useStoreSettings } from "@/lib/store-settings";
 import { formatINR, cn } from "@/lib/utils";
 import {
-  STATUS_LABEL, STATUS_TONE, PRIORITY_LABEL, PRIORITY_TONE,
+  STATUS_LABEL, PRIORITY_LABEL, PRIORITY_TONE,
   type Ticket, type TicketStatus, type TicketPriority, type DeviceRecord,
   getTicketDevices, formatDeviceColour,
   ticketInvoiceCoverage, findInvoiceForTicketDevice,
-  isEstimate, getRecordType, ESTIMATE_STATUS_LABEL, ESTIMATE_STATUS_TONE, ESTIMATE_STATUS_OPTIONS, type EstimateStatus,
+  isEstimate, ESTIMATE_STATUS_LABEL, ESTIMATE_STATUS_TONE, ESTIMATE_STATUS_OPTIONS, type EstimateStatus,
   isProforma,
   isWarranty, WARRANTY_STATUS_LABEL, WARRANTY_STATUS_TONE, WARRANTY_STATUS_OPTIONS, type WarrantyStatus,
   deviceWarrantyEligibility, warrantyEligibilityLabel,

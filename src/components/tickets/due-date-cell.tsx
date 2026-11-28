@@ -20,12 +20,12 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { DateTimePopover } from "@/components/ui/date-time-picker";
 import type { Ticket } from "@/lib/mock-data";
-import { formatClock, formatHHmm } from "@/lib/time-format";
+import { formatClock } from "@/lib/time-format";
 
 /* ─── The cell (trigger + popover) ─────────────────────────────────────── */
 

@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Clock, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
-import { STATUS_META, assignedStamp, type TripStatus, type TripType } from "@/lib/ninja/model";
+import { STATUS_META, assignedStamp, type TripStatus } from "@/lib/ninja/model";
 import { stagesFor, statusRank, type JobLive } from "@/lib/field-live";
 import { formatDateTime } from "@/lib/time-format";
 

@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Plus, Trash2, Save, Loader2, Pencil, Check, X, Search, Shield,
+  Plus, Save, Loader2, Pencil, Check, X, Search, Shield,
   ChevronDown, ChevronUp, Archive, ArchiveRestore, ArrowUp, ArrowDown, Undo2,
   Copy, Layers, Star,
 } from "lucide-react";
@@ -19,8 +19,6 @@ import {
   DEFAULT_QC_TEMPLATE_ID,
   type QCConfig,
   type QCCategory,
-  type QCItem,
-  type QCTemplate,
 } from "@/lib/qc-config";
 
 /* ─── Helpers ────────────────────────────────────────────────────── */

@@ -20,7 +20,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import {
   Bar, BarChart, Cell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip as RcTooltip, XAxis, YAxis,

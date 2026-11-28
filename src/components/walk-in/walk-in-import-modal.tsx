@@ -26,7 +26,6 @@ import {
   parseWalkInCsv,
   readSpreadsheetToCsvText,
   isRowValid,
-  nextWalkInNumber,
   formatWalkInNumber,
   walkInSeq,
   genWalkInId,

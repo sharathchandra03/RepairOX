@@ -3,7 +3,7 @@
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Search, SlidersHorizontal, MoreHorizontal, ChevronLeft, ChevronRight,
+  Search, MoreHorizontal, ChevronLeft, ChevronRight,
   ChevronsLeft, ChevronsRight, Eye, Inbox, X, Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";

@@ -6,7 +6,7 @@
    ninja database). */
 
 import { useMemo, useState } from "react";
-import { Search, Check, User } from "lucide-react";
+import { Search, Check } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/lib/permissions-context";

@@ -32,7 +32,7 @@ import { useStoreSettings } from "@/lib/store-settings";
 import { useLeads } from "@/lib/leads-context";
 import { useDeals } from "@/lib/lead-deals-context";
 import { useQuotations } from "@/lib/quotations-context";
-import { currentDealForLead, isDiscountedLeadValue, formatDealDiscount } from "@/lib/lead-deals";
+import { currentDealForLead, formatDealDiscount } from "@/lib/lead-deals";
 import { buildStoreInfo, getQuotationPrintUrl } from "@/lib/print-utils";
 import { sendQuotationOnWhatsApp } from "@/lib/quotation-send";
 import {

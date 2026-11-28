@@ -1,11 +1,10 @@
 "use client";
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { BackLink } from "@/components/common/back-pill";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Save, Plus, Package, Wrench, Tag, CheckCircle2 } from "lucide-react";
+import { Save, Plus, Package, Wrench, Tag, CheckCircle2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

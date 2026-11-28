@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { StatTile } from "@/components/inventory/widgets";
 import { Badge } from "@/components/ui/badge";
-import { formatINR, cn } from "@/lib/utils";
+import { formatINR } from "@/lib/utils";
 import {
   inventoryStats, stockMovements, approvals,
   MOVEMENT_STATUS_TONE, MOVEMENT_STATUS_LABEL, type MovementType,

@@ -31,7 +31,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { InfoHint } from "@/components/ui/info-hint";
 import { FieldKpiCards } from "@/components/field/field-kpi-cards";
 import { Panel } from "@/components/field/overview/widgets";
-import { Frame, Head, NameCell, Dash, EmptyRows, inr } from "@/components/field/dashboard/dashboard-table";
+import { EmptyRows, inr } from "@/components/field/dashboard/dashboard-table";
 import { useFieldDashboard } from "@/components/field/dashboard/use-field-dashboard";
 import { InsightsDeck, ChipToggle, type DeckItem } from "@/components/field/insights/insights-deck";
 import { CompareBars, TrendLines, ENTITY_COLORS } from "@/components/field/insights/compare-charts";
@@ -43,7 +43,7 @@ import {
 } from "@/lib/field-dashboard";
 import { jobsInWindow, statusMix, funnel, exceptions, type ExceptionKind } from "@/lib/field-reports";
 import {
-  insightRows, totalRow, previousBounds, boundsLabel, trendBuckets, trendSeries, metricDef, formatMetric, pctDelta,
+  insightRows, totalRow, previousBounds, boundsLabel, trendBuckets, trendSeries, metricDef, pctDelta,
   INSIGHT_BY_LABEL, METRICS, type InsightBy, type InsightRow, type MetricKey,
 } from "@/lib/field-insights";
 import { DailyActivity } from "@/components/field/insights/daily-activity";

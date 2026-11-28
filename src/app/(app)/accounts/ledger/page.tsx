@@ -1,15 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import {
-  CalendarDays, ArrowDownLeft, ArrowUpRight, Landmark,
+  CalendarDays, Landmark,
   Wallet, TrendingUp, Lock, Unlock, ChevronRight,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
-import { cn, formatINR } from "@/lib/utils";
+import { formatINR } from "@/lib/utils";
 import { useDailyLedger, type DailySummary } from "@/lib/daily-ledger-service";
 
 export default function LedgerDashboard() {

@@ -6,7 +6,6 @@ import {
 } from "lucide-react";
 import { Reveal } from "@/components/common/reveal";
 import { DetailSection } from "@/components/common/detail-page";
-import { PinnedRail } from "@/components/common/pinned-rail";
 import { useLeads } from "@/lib/leads-context";
 import { useStore } from "@/lib/store";
 import { useField } from "@/lib/field-context";
@@ -18,8 +17,8 @@ import {
 } from "@/lib/lead-intelligence";
 import {
   buildLeadLedger, buildStatusRail, buildNextMoves, buildOutcomeMap,
-  buildFulfilmentMotions, LEDGER_VIEWS, type LeadLedgerRow, type LedgerViewKey,
-  type OutcomeMilestone, type FulfilmentMotionRow, type StatusRailSegment,
+  buildFulfilmentMotions, LEDGER_VIEWS, type LedgerViewKey,
+  type OutcomeMilestone, type FulfilmentMotionRow,
 } from "@/lib/lead-sales-book";
 import type { Lead } from "@/lib/leads-data";
 import type { RevenueRefundLike } from "@/lib/leads-data";

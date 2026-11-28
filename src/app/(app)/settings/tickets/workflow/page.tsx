@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { GitBranch, Flag, Clock, Lock, ArrowRight, Palette } from "lucide-react";
+import { GitBranch, Flag, Clock, Lock, ArrowRight } from "lucide-react";
 import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";

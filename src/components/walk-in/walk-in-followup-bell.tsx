@@ -16,7 +16,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { type WalkIn, followUpDueAt } from "@/lib/mock-data";
 import { useFollowUpClock, dueFollowUps } from "@/lib/walk-in-followup-engine";
 import { cn } from "@/lib/utils";
-import { formatClock, formatHHmm } from "@/lib/time-format";
+import { formatClock } from "@/lib/time-format";
 
 /* ─── Dismissed due-events (Clear all) ──────────────────────────────────────
    "Clear all" empties the bell by DISMISSING each currently-due follow-up from

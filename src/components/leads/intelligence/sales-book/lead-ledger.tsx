@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, Lock, Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import {
-  RoxTableCard, RoxTableHead, RoxHeadRow, RoxTableRow, RoxTableCell, RoxTableFooter, useRoxStickyHeader,
+  RoxTableCard, RoxTableHead, RoxHeadRow, RoxTableRow, RoxTableCell, useRoxStickyHeader,
 } from "@/components/ui/rox-table";
 import { Pagination } from "@/components/ui/pagination";
 import { StoreContextCell } from "@/components/common/store-context-cell";

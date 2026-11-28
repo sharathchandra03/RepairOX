@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Search, Copy, Check, ExternalLink, ImageIcon, LayoutGrid, Building2, Laptop, Wrench } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useCatalog } from "@/lib/catalog-context";
 import { collectMedia, mediaCount, type MediaSourceType, type MediaImage } from "./media-library";
 

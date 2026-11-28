@@ -30,7 +30,6 @@ import { logActivity } from "@/lib/activity-log";
 import { notify } from "@/lib/notifications";
 import {
   type LeadDeal, type LeadDealComment, type LeadDealRevision, type LeadDealRequestDraft,
-  type DealStatus,
   rowToLeadDeal, leadDealToRow, rowToLeadDealComment, rowToLeadDealRevision,
   currentDealForLead, leadHasOpenDeal, canDecideDeal, isOpenDealStatus,
   formatDealDiscount, DEAL_STATUS_LABEL,

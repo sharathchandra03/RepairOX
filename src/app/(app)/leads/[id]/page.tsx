@@ -44,7 +44,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useReducedMotion } from "framer-motion";
 import {
-  ArrowLeft, Phone, Mail, User, Tag, Wrench, UserCheck, BadgePercent, Pencil,
+  Phone, Mail, User, Tag, Wrench, UserCheck, BadgePercent, Pencil,
   Lock, Truck, Store, Route as RouteIcon, Ticket as TicketIcon, Receipt,
   MapPin, ExternalLink, FileText, IndianRupee, Building2, CheckCircle2, GitBranch, MessagesSquare,
   type LucideIcon,

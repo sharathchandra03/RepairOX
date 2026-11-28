@@ -29,7 +29,7 @@ import {
   useNotificationsFor, markRead, markAllRead, clearAllForRecipient,
   isFollowUpNotification,
 } from "@/lib/notifications";
-import { formatClock, formatHHmm } from "@/lib/time-format";
+import { formatClock } from "@/lib/time-format";
 
 type FeedTab = "followups" | "others";
 

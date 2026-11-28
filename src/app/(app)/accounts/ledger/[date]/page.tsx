@@ -1,13 +1,13 @@
 "use client";
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackPill } from "@/components/common/back-pill";
 import { useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import {
   ChevronRight, Wallet, Landmark, ArrowDownLeft, ArrowUpRight,
-  TrendingUp, Clock, Search, Filter, Plus, Lock, Unlock,
+  Clock, Search, Plus, Lock, 
   Ticket, FileText, Receipt, Banknote, WalletCards, Pencil,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -20,7 +20,6 @@ import {
   COLOR_CODE_STYLES,
   type LedgerTransaction,
   type TransactionModule,
-  type TransactionColorCode,
 } from "@/lib/daily-ledger-service";
 import { ManualTransactionModal } from "@/components/ledger/manual-transaction-modal";
 import { CloseDayModal } from "@/components/ledger/close-day-modal";

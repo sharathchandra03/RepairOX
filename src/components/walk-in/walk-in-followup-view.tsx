@@ -27,7 +27,7 @@ import {
   type WalkIn, WALKIN_TYPE_BAR, FOLLOWUP_OUTCOME_LABEL,
   WALKIN_FINAL_STATUS_LABEL, WALKIN_FINAL_STATUS_TONE, walkInFinalStatus,
 } from "@/lib/mock-data";
-import { pendingFollowUps, walkInDisplayId, ordinal, followUpState } from "@/lib/walk-in-data";
+import { pendingFollowUps, walkInDisplayId, ordinal } from "@/lib/walk-in-data";
 import { EmptyStateCharacter } from "@/components/common/empty-state-character";
 import { Pagination } from "@/components/ui/pagination";
 import { WalkInFollowUpCell } from "@/components/walk-in/walk-in-followup-cell";

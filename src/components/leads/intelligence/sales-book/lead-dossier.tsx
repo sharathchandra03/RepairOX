@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight, BadgeIndianRupee, CalendarClock, CheckCircle2, ExternalLink,
-  FileText, History, MapPin, Receipt, Route, UserRound, X,
+  FileText, History, Receipt, Route, UserRound, X,
 } from "lucide-react";
 import { cn, formatINR } from "@/lib/utils";
 import { allow, CAP } from "@/lib/capabilities";

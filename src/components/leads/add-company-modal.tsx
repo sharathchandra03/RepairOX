@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   X, Building2, Phone, MapPin, Briefcase, Link2, StickyNote,
   ClipboardCheck, Plus, Trash2, CheckCircle2, AlertTriangle,
-  Globe, Users, IndianRupee, Hash, Mail, Facebook, Instagram,
+  Globe, IndianRupee, Hash, Mail, Facebook, Instagram,
   Linkedin, Twitter, Youtube,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

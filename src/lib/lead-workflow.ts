@@ -33,7 +33,7 @@ import { isFinalizedInvoice, isLostStatus, isNotContactedStatus, isNoResponseSta
 import type { WalkIn, Ticket, Invoice } from "@/lib/mock-data";
 import type { FieldJob, FieldJobStatus } from "@/lib/field-data";
 import { FIELD_STATUS_LABEL, FIELD_STATUS_TONE } from "@/lib/field-data";
-import type { LeadDeal, DealStatus } from "@/lib/lead-deals";
+import type { LeadDeal } from "@/lib/lead-deals";
 
 /** The minimal quotation shape the derivation needs (status + whether it was
  *  actually sent). Supplied by the Lead Table from the lead's current quotation

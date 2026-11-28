@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  UserCog, Mail, Phone, ShieldCheck, Store, Home, KeyRound, Clock,
+  Mail, Phone, ShieldCheck, Store, Home, KeyRound, Clock,
   CircleUser, CheckCircle2, AlertTriangle, Lock, Ban, Power, Pencil,
   Loader2, Fingerprint, Building2, ArrowRight,
 } from "lucide-react";

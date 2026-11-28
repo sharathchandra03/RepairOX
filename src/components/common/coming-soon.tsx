@@ -11,12 +11,12 @@
    to access — never a generic "coming soon" message.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackPill } from "@/components/common/back-pill";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Rocket, BarChart3, Shield, Settings, Map, Inbox, Layers, Calendar,
-  ArrowLeft, Home, Sparkles, CheckCircle2,
+  Home, Sparkles, CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";

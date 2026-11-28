@@ -27,7 +27,6 @@
 
 import {
   followUpLifecycle,
-  isFinalizedInvoice,
   isLostStatus,
   isQualifiedLead,
   isWonStatus,
@@ -36,9 +35,7 @@ import {
   revenueWonNetForLead,
   type Lead,
   type LeadFollowUp,
-  type RevenueInvoiceLike,
   type RevenueRefundLike,
-  type RevenueTicketLike,
 } from "@/lib/leads-data";
 import { deriveLeadWorkflow, type LeadWorkflowSources } from "@/lib/lead-workflow";
 import type { Invoice, Ticket, WalkIn } from "@/lib/mock-data";

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { MapPinOff, ChevronDown, Building2, Check, MapPinned } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { TableSearch } from "@/components/common/table-utility-bar";

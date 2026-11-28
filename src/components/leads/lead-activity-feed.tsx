@@ -45,7 +45,7 @@ import { useLeads } from "@/lib/leads-context";
 import {
   LEAD_CONVERSION_EVENT_LABEL, type LeadConversionEventType,
 } from "@/lib/leads-data";
-import { formatClock, formatHHmm } from "@/lib/time-format";
+import { formatClock } from "@/lib/time-format";
 
 /* ── One normalized feed entry (built only from real event streams) ── */
 type FeedKind =

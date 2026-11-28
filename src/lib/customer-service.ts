@@ -15,7 +15,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import type { Customer, CustomerGroup, DuplicateMatch } from "@/lib/customer-data";
-import { findDuplicates, createCustomer, searchCustomers, generateCustomerId } from "@/lib/customer-data";
+import { findDuplicates, createCustomer, searchCustomers } from "@/lib/customer-data";
 
 /* ──────────────────────────────────────────────────────────────────────────
    Loyalty Ledger — immutable transaction record

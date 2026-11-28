@@ -18,7 +18,7 @@ import {
   statusRank, whenLabel, arrivalCheck, distanceLabel, ARRIVAL_RADIUS_M,
 } from "@/lib/ninja/model";
 import { motion } from "framer-motion";
-import { Btn, Card, Pill, Row, SectionTitle, Sheet, StatusPill, SwipeConfirm, TONE } from "./ui";
+import { Btn, Card, Pill, Row, SectionTitle, Sheet, SwipeConfirm, TONE } from "./ui";
 import { TYPE_STYLE } from "./trip-card";
 import { AcceptTicket } from "./accept-ticket";
 import { LeadConversation } from "@/components/leads/lead-conversation";

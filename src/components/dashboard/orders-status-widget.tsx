@@ -3,16 +3,16 @@
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  MoreHorizontal, Eye, Truck, MapPin,
+  MoreHorizontal, Truck, MapPin,
   User, Package, FileSpreadsheet, FileText,
 } from "lucide-react";
 import { WalkInIcon } from "@/components/ui/icon-walk-in";
 import { Badge } from "@/components/ui/badge";
 import { Dropdown, MenuItem } from "@/components/ui/dropdown";
-import { Drawer, DetailRow } from "@/components/ui/drawer";
+import { Drawer } from "@/components/ui/drawer";
 import { cn, formatINR } from "@/lib/utils";
 import { useStore } from "@/lib/store";
-import { getTicketDevices, type Ticket, type DeviceRecord } from "@/lib/mock-data";
+import { getTicketDevices, type Ticket } from "@/lib/mock-data";
 import { logActivity } from "@/lib/activity-log";
 import { downloadCSV, downloadXLSX, toCSV } from "@/lib/csv-utils";
 

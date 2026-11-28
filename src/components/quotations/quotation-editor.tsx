@@ -21,13 +21,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn, formatINR } from "@/lib/utils";
 import { useCatalog, brandsForCategory, modelsForBrand, partsForModel } from "@/lib/catalog-context";
-import { DeviceCatalogPicker, deviceLabel, type DeviceSelection } from "@/components/leads/lead-form-fields";
+import { DeviceCatalogPicker, type DeviceSelection } from "@/components/leads/lead-form-fields";
 import { IssueSelector } from "@/components/common/issue-selector";
 import {
   type QuotationLineItem, type QuotationWarranty, type QuotationDraft,
   type Quotation,
   createQuotationLine, catalogPartToQuotationLine, computeQuotationTotals,
-  warrantyLabel, round2, buildQuotationMessage, formatQuotationMoney,
+  round2, buildQuotationMessage, formatQuotationMoney,
   type QuotationPolicy, DEFAULT_QUOTATION_POLICY,
 } from "@/lib/quotation-data";
 import type { PrintStoreInfo } from "@/lib/print-utils";

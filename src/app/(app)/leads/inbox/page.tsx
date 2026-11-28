@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Phone, Mail, MessageSquare, Search, Filter, Clock,
-  PhoneIncoming, PhoneOutgoing, Send, CheckCheck, Inbox,
+  Phone, Mail, MessageSquare, Search, 
+  PhoneIncoming, Send, Inbox,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";

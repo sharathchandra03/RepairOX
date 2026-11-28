@@ -56,10 +56,10 @@ import { DealConversationPopover } from "@/components/deals/deal-conversation-po
 import { useLeadStatusFieldJob } from "@/lib/use-lead-status-field-job";
 import {
   followUpState, followUpTone, hasActiveLeadFilters, fieldValuesOf, openFollowUpRowState, followUpLifecycle, openFollowUp, getLeadDevices, leadDevicesTotalEstimate, leadIsExistingCustomer, statusRequiresFollowUp, followUpNounForStatus, isFollowUpStatus, type LeadFollowUp,
-  isNotContactedStatus, isNotContactedLocked, isNoResponseStatus, isLostStatus, LEAD_DATE_RANGES, EMPTY_LEAD_FILTERS,
+  isNotContactedLocked, isNoResponseStatus, isLostStatus, LEAD_DATE_RANGES, EMPTY_LEAD_FILTERS,
   isFreshAssignment, isNotContactedActive, isNotContactedHistory, notContactedFocusOf, contactStatusClass,
   type Lead, type LeadFieldKey, type LeadFilterField, type LeadDateRange, type LeadFilters, type LeadView,
-  type NotContactedSub, type NotContactedFocus,
+  type NotContactedSub,
 } from "@/lib/leads-data";
 import { AssignedSubTabs, type AssignedSubValue, LeadWorkspaceTabs } from "@/components/leads/lead-workspace-tabs";
 import { NotContactedControls, notContactedHint, useContactTransitions } from "@/components/leads/not-contacted-controls";

@@ -6,9 +6,9 @@ import Link from "next/link";
 import { withOrigin } from "@/lib/settings-origin";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Search, ChevronDown, Building2, Users, CreditCard,
+  Search, ChevronDown, Building2, CreditCard,
   Package, Ticket, FileText, UserCheck, Plug, Bell, Settings2,
-  ShieldCheck, Truck, Printer, Receipt, BarChart3, Palette, Footprints, Tags, Target,
+  ShieldCheck, Truck, Footprints, Tags, Target,
 } from "lucide-react";
 import { usePermissions } from "@/lib/permissions-context";
 import { allow } from "@/lib/capabilities";

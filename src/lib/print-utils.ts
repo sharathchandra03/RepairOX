@@ -1,9 +1,9 @@
-import type { StoreSettings, CustomPrintTemplate } from "@/lib/store-settings";
-import type { Ticket, Invoice, InvoiceLineItem, DeviceRecord, InvoiceDeviceRecord, InvoiceRefund, InvoiceRefundAllocation, RefundStatus } from "@/lib/mock-data";
+import type { StoreSettings } from "@/lib/store-settings";
+import type { Ticket, Invoice, InvoiceRefund, InvoiceRefundAllocation, RefundStatus } from "@/lib/mock-data";
 import { getTicketDevices, getInvoiceDevices, formatDeviceColour, getRecordType } from "@/lib/mock-data";
 import { identifierDisplayLabel } from "@/lib/identifier-detection";
 import { qcItemLabel } from "@/lib/qc-config";
-import { formatClock, formatHHmm } from "@/lib/time-format";
+import { formatClock } from "@/lib/time-format";
 
 /* ─── Print Format Types ─────────────────────────────────────────────── */
 

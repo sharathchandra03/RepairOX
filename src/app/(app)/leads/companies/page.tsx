@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import {
-  Search, Plus, Building2, MapPin, Users, TrendingUp, ExternalLink, MoreHorizontal,
+  Search, Plus, Building2, MapPin, ExternalLink,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Can } from "@/components/common/can";
 import { AddCompanyModal } from "@/components/leads/add-company-modal";
 import { useStore } from "@/lib/store";
-import { cn, formatINR } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 interface Company {
   id: string;

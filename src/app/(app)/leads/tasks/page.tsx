@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import {
-  Plus, CheckCircle2, Circle, Clock, AlertCircle, User, Calendar,
+  Plus, CheckCircle2, Circle, Clock, AlertCircle, 
   MoreVertical, Edit3, Check,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Avatar } from "@/components/ui/avatar";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { Can } from "@/components/common/can";
 import { cn } from "@/lib/utils";

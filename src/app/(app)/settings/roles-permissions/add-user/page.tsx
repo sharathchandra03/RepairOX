@@ -1,10 +1,10 @@
 "use client";
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackPill } from "@/components/common/back-pill";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, Mail, Phone, ShieldCheck, Building2, UserPlus, Check,
+  Mail, Phone, ShieldCheck, Building2, UserPlus, Check,
   Lock, Eye, EyeOff, KeyRound, Wallet, AlertCircle, MapPin,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";

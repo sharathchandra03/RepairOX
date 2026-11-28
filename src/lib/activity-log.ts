@@ -15,7 +15,7 @@ import { useSyncExternalStore } from "react";
 import { supabase, isSupabaseConfigured } from "./supabase";
 import { currentRole } from "./permissions";
 import { humanizeActivity, isUserFacingActivity } from "./activity-humanize";
-import { formatClock, formatHHmm } from "@/lib/time-format";
+import { formatClock } from "@/lib/time-format";
 
 /* ─── Types ──────────────────────────────────────────────────────── */
 

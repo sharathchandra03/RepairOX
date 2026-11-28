@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   Mail, Send, Inbox, Archive, Star, Paperclip, Clock,
-  Plus, Search, MoreHorizontal, Reply, Forward, Check,
+  Plus, Search, Reply, Forward,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";

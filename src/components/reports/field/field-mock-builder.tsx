@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { Panel, DataTable, type Column } from "../report-ui";
 import { ChartByType } from "../report-charts";
 import { ModulePreviewBanner } from "../module-preview-banner";
-import { generateMockRows, type MockDataSourceDef, type SeriesPoint } from "../module-mock-shared";
+import { generateMockRows, type SeriesPoint } from "../module-mock-shared";
 import { fieldBuilderSources } from "./mock-data";
 
 const VISUALIZATIONS = [

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import {
   Inbox, Filter, Zap, Target, Megaphone, Phone, UserPlus, Mail,
-  Wrench, Package, Receipt, Tags, ShoppingCart, Banknote, Users2, BarChart3, Settings,
+  Wrench, Package, Receipt, Tags, ShoppingCart, Banknote, Users2, BarChart3, 
   Boxes, Truck, ClipboardList, ArrowLeftRight, Tag,
   ArrowRight, Sparkles,
 } from "lucide-react";

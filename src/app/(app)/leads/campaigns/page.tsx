@@ -3,13 +3,12 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Plus, Search, Filter, MoreVertical, Calendar, TrendingUp, IndianRupee,
-  Users, Target, X, Save, ChevronDown,
+  Plus, MoreVertical, TrendingUp, IndianRupee,
+  Users, Target, X,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { ModalPortal } from "@/components/ui/modal-portal";
 import { Can } from "@/components/common/can";
 import { cn, formatINR } from "@/lib/utils";

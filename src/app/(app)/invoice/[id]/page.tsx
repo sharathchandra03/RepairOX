@@ -1,17 +1,15 @@
 "use client";
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackLink } from "@/components/common/back-pill";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   ArrowLeft, Pencil, MoreHorizontal, Printer, Trash2, FileDown, Mail,
-  Receipt, User, Phone, CreditCard, Calendar, Tag, Building2,
+  Receipt, User, Phone, CreditCard, Calendar, Tag, 
   CheckCircle2, StickyNote, Ticket as TicketIcon, Check, Copy,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Avatar } from "@/components/ui/avatar";
 import { Dropdown, MenuItem } from "@/components/ui/dropdown";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
@@ -26,7 +24,7 @@ import { identifierDisplayLabel } from "@/lib/identifier-detection";
 import {
   INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE, INVOICE_TYPE_LABEL, invoiceStatusPillStyle,
   REFUND_STATUS_LABEL, REFUND_STATUS_TONE, REFUND_PILL_RED_TONE, isRefundedStatus,
-  type Invoice, type InvoiceStatus, type TicketStatus, getInvoiceDevices,
+  type Invoice, type InvoiceStatus, type TicketStatus, 
   formatDeviceColour, isProforma, PROFORMA_STATUS_LABEL, PROFORMA_STATUS_TONE,
 } from "@/lib/mock-data";
 import { refundStatus as deriveRefundStatus, eligibility as refundEligibility, priorRefunded as priorRefundedAmount } from "@/lib/invoice-refunds";

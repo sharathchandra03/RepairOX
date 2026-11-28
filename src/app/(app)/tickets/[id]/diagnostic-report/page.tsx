@@ -15,11 +15,11 @@
    lives only in the print URL.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackLink } from "@/components/common/back-pill";
 import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, FileText, Stethoscope, ScrollText } from "lucide-react";
+import { FileText, Stethoscope, ScrollText } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";

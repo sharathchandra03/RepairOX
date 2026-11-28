@@ -7,10 +7,10 @@
    Lead Status / Contact Status / Agent / Store / Region / Source / Date range
    / Active-History and server-side pagination (never loads the whole table).
    ────────────────────────────────────────────────────────────────────────── */
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackPill } from "@/components/common/back-pill";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Loader2, AlertTriangle, ShieldAlert, UserPlus, ArrowLeft } from "lucide-react";
+import { Search, Loader2, AlertTriangle, ShieldAlert, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { SegmentedTabs } from "@/components/ui/tabs";
@@ -23,7 +23,7 @@ import { useLeads } from "@/lib/leads-context";
 import { usePermissions } from "@/lib/permissions-context";
 import { allow, CAP } from "@/lib/capabilities";
 import {
-  rpcLeadSearch, customerHref, EMPTY_SEARCH, MIN_QUERY_LENGTH, newLeadForCustomerHref,
+  rpcLeadSearch, customerHref, EMPTY_SEARCH, MIN_QUERY_LENGTH, 
   type LeadSearchEntity, type LeadSearchActive, type LeadSearchResponse,
 } from "@/lib/lead-search";
 import {

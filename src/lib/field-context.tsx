@@ -30,7 +30,7 @@ import { logActivity } from "@/lib/activity-log";
 import { notify } from "@/lib/notifications";
 import {
   genFieldJobId, nextFieldJobNo, nextFieldJobNoFromDb, applyFieldFilters, EMPTY_FIELD_FILTERS,
-  FIELD_STATUS_LABEL, normaliseLeadType, rowToFieldEvent, formatFieldJobNo,
+  FIELD_STATUS_LABEL, normaliseLeadType, rowToFieldEvent, 
   type FieldJob, type FieldJobDraft, type FieldJobStatus, type FieldJobFilters, type FieldProof,
   type FieldJobEvent, type FieldJobEventKind,
 } from "@/lib/field-data";

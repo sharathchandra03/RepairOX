@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Search, Download, ChevronLeft, ChevronRight, Filter,
-  CalendarDays, Tag, CreditCard, User, X, IndianRupee,
+  Tag, CreditCard, User, IndianRupee,
   FileSpreadsheet, FileText, ChevronDown,
 } from "lucide-react";
 import { cn, formatINR } from "@/lib/utils";

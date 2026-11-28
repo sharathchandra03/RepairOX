@@ -4,7 +4,7 @@
    proofs and assignment history. Same rows the Ninja app writes (RLS-scoped).
    Used on View Field Job and View Lead. */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, ExternalLink, Timer, FileText, History, Link2, Radio, Route as RouteIcon, UserCheck } from "lucide-react";
+import { Copy, Timer, FileText, History, Link2, Radio, Route as RouteIcon, UserCheck } from "lucide-react";
 import { DetailSection } from "@/components/common/detail-page";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
@@ -16,7 +16,7 @@ import { LiveTrackMap } from "@/components/field/live-track-map";
 import { AcceptTicket } from "@/components/ninja/accept-ticket";
 import { TripStageStrip, useTripEvents } from "@/components/field/trip-stage-strip";
 import { TripActionBar } from "@/components/field/trip-action-bar";
-import { isRejectBlinking, type JobLive } from "@/lib/field-live";
+import { type JobLive } from "@/lib/field-live";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/time-format";

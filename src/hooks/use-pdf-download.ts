@@ -17,7 +17,6 @@ import {
   buildTicketPrintData,
 } from "@/lib/print-utils";
 import {
-  generatePdfFromData,
   downloadSinglePdf,
   downloadBulkPdfs,
   getInvoicePdfFilename,

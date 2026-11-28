@@ -4,7 +4,7 @@ import { useRef, useState, useEffect, useCallback, Fragment } from "react";
 import { useRouter } from "next/navigation";
 import {
   Search, ChevronDown, Ticket, FileText, Settings, Loader2,
-  Phone, Smartphone, Hash, X, Footprints,
+  Smartphone, X, Footprints,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {

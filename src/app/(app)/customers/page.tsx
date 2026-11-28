@@ -30,14 +30,14 @@
    same working precedent rather than forcing the Tickets-only sticky hook.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
+import { BackPill } from "@/components/common/back-pill";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, Trash2, Search, Edit2, X, GitMerge,
   Users, Repeat, Briefcase, Gem, Wallet, UserPlus, ShieldAlert,
-  ArrowLeft, Upload, Download, MoreHorizontal, FileSpreadsheet, FileText, ChevronDown,
+  Upload, Download, MoreHorizontal, FileSpreadsheet, FileText, ChevronDown,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";

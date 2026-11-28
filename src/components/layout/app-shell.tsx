@@ -22,7 +22,6 @@ import { ReportContextProvider, workspaceToModule, moduleToWorkspace } from "@/l
 import type { ReportModuleId } from "@/lib/reports/types";
 import { ComingSoonPage } from "@/components/common/coming-soon";
 import { getComingSoonContentByHref, FEATURE_BY_HREF } from "@/lib/feature-visibility";
-import { resetDemoData } from "@/lib/demo-mode";
 import { useSessionTracker } from "@/lib/use-session-tracker";
 import { useFieldNotifications } from "@/lib/use-field-notifications";
 import { useLoginAlerts } from "@/lib/use-login-alerts";

@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import {
-  MessageSquare, Search, Plus, Check, CheckCheck, Clock, Image,
+  MessageSquare, Search, Plus, CheckCheck, 
   Send, Smile, Paperclip, MoreVertical,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";

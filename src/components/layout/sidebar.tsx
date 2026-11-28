@@ -7,7 +7,7 @@ import Link from "next/link";
 import {
   Home, Ticket, FileText, Boxes, Users, Recycle, ClipboardList,
   Store, Wallet, Settings, BarChart3, ChevronLeft, ChevronRight,
-  CalendarDays, UserPlus, Map, BookUser, Package, Wrench,
+  Map, BookUser, Package, Wrench,
   ClipboardCheck, Truck, Receipt, Activity, ChevronDown,
   UsersRound, BookOpen, Landmark, FolderTree, Banknote, WalletCards, ShieldCheck,
   IndianRupee, ReceiptIndianRupee, Building2, Trophy, Lightbulb, LayoutGrid, Clock, Briefcase,
@@ -20,7 +20,6 @@ import { SidebarTooltip } from "@/components/layout/sidebar-tooltip";
 import { navItems, navGroups, expandableNavGroups, type NavItem as NavItemDef, type ExpandableNavGroup } from "@/lib/mock-data";
 import { type WorkspaceId } from "@/lib/permissions";
 import { usePermissions } from "@/lib/permissions-context";
-import { type VisibilityMode } from "@/lib/feature-visibility";
 
 export const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Briefcase,

@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Search, Plus, User, Building2, Phone, Mail, MapPin, Trash2, ChevronDown, ChevronUp, Ticket, FileText, IndianRupee, Calendar, Edit2, X } from "lucide-react";
+import { motion } from "framer-motion";
+import { Search, Plus, Building2, Phone, Mail, MapPin, Trash2, ChevronDown, ChevronUp, Ticket, FileText, IndianRupee, Calendar, Edit2, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { RSelect } from "@/components/ui/rselect";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { useStore } from "@/lib/store";

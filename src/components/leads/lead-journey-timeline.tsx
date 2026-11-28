@@ -21,7 +21,7 @@
 import { useMemo } from "react";
 import {
   Sparkles, UserCheck, CalendarClock, Route as RouteIcon, Truck, Store,
-  Ticket as TicketIcon, Receipt, CheckCircle2, XCircle, BadgePercent, RefreshCw, Send, Ban, FileText, MessageSquareText, MapPin,
+  Ticket as TicketIcon, Receipt, CheckCircle2, XCircle, RefreshCw, Send, Ban, FileText, MessageSquareText, MapPin,
 } from "lucide-react";
 import { useLeads } from "@/lib/leads-context";
 import { useDeals } from "@/lib/lead-deals-context";

@@ -60,14 +60,9 @@ import {
   getDemoRoleIds,
   addDemoRole,
   removeDemoRole,
-  setDemoRoleIds,
-  demoGetItem,
-  demoSetItem,
-  isDemoSeeded,
-  markDemoSeeded,
   resetDemoData,
 } from "@/lib/demo-mode";
-import { getDemoAccessPayload, DEMO_TEAM } from "@/lib/demo-seed-data";
+import { DEMO_TEAM } from "@/lib/demo-seed-data";
 import { trackDemoVisit } from "@/lib/demo-tracking";
 
 export type GrantMap = Record<string, PermissionKey[] | "all">;

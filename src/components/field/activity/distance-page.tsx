@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 import { usePermissions } from "@/lib/permissions-context";
 import { allow, CAP } from "@/lib/capabilities";
-import { cn } from "@/lib/utils";
 import { KM_CHECK_LABEL, monthlyKm, type DayCell } from "@/lib/field-attendance";
 import type { RosterNinja } from "@/lib/field-attendance-data";
 

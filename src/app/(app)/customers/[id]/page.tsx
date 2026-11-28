@@ -15,9 +15,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import {
-  Phone, Mail, MapPin, Building2, Gift, Ticket as TicketIcon, MessageCircle, Copy,
+  Phone, Mail, MapPin, Gift, Ticket as TicketIcon, MessageCircle, Copy,
   Receipt, UserCheck, Truck, Target, Activity, ContactRound, Inbox,
 } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
@@ -33,10 +32,9 @@ import { customerSalesAttribution } from "@/lib/leads-data";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { formatCustomerName, formatPhone, type LoyaltyTransaction } from "@/lib/customer-service";
-import { CUSTOMER_SOURCE_LABEL, type CustomerSource } from "@/lib/customer-data";
+import { type CustomerSource } from "@/lib/customer-data";
 import { CustomerBadges, resolveGroups } from "@/components/common/customer-classification";
 import { INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE, STATUS_LABEL, STATUS_TONE } from "@/lib/mock-data";
-import { RoxTableCard, RoxTableHead, RoxHeadRow, RoxTableRow, RoxTableCell } from "@/components/ui/rox-table";
 import { cn, formatINR } from "@/lib/utils";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 

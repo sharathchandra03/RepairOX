@@ -9,8 +9,7 @@
    view-tier user sees it read-only (no Save).
    ────────────────────────────────────────────────────────────────────────── */
 
-import Link from "next/link";
-import { ArrowLeft, Gauge, Lock } from "lucide-react";
+import { Gauge, Lock } from "lucide-react";
 import { RequireCapability } from "@/components/common/require-capability";
 import { ProductivitySettingsSection } from "@/components/leads/settings/productivity-settings-card";
 import { CAP } from "@/lib/capabilities";

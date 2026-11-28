@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, Download, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
-import { Dropdown, MenuItem, MenuLabel } from "@/components/ui/dropdown";
+import { Dropdown, MenuLabel } from "@/components/ui/dropdown";
 import { downloadCSV, downloadXLSX, toCSV } from "@/lib/csv-utils";
 import {
   buildSalesBookExportRows, resolveExportRows, EXPORT_PRESETS,

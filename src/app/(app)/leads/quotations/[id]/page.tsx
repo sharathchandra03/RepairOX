@@ -10,12 +10,12 @@
    CAP.quotation.view / viewAll + store scope.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { BackPill, BackLink } from "@/components/common/back-pill";
-import { useMemo, useState } from "react";
+import { BackPill } from "@/components/common/back-pill";
+import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowLeft, FileText, User, Phone, Smartphone, Wrench, Shield, IndianRupee,
+  FileText, User, Phone, Smartphone, Wrench, Shield, IndianRupee,
   Send, Eye, Printer, Trash2, CheckCircle2, XCircle, Clock, MoreHorizontal,
   Tag, Calendar, Lock,
 } from "lucide-react";

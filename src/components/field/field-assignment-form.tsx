@@ -46,7 +46,7 @@ import { useSession } from "@/lib/use-session";
 import { CAP, allow } from "@/lib/capabilities";
 import { resolveCustomer, staffByRole, activeJobCountFor } from "@/lib/field-linking";
 import { FIELD_LEAD_TYPES, type FieldJob, type FieldLeadType, type FieldJobDraft, type FieldTripDevice } from "@/lib/field-data";
-import { EMPTY_LOCATION, locationFromLead, validateLocation, hasLocationErrors, locationToJobFields, type ServiceLocation } from "@/lib/field-location";
+import { EMPTY_LOCATION, validateLocation, hasLocationErrors, locationToJobFields, type ServiceLocation } from "@/lib/field-location";
 import {
   emptyTripDevice, devicesToJobFields, tripDeviceHasData, validateTripDevices,
 } from "@/lib/field-devices";

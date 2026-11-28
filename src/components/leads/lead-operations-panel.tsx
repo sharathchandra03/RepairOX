@@ -30,7 +30,7 @@ import { logActivity } from "@/lib/activity-log";
 import { resolveCustomer } from "@/lib/field-linking";
 import { normaliseRoute, FIELD_STATUS_LABEL, FIELD_STATUS_TONE } from "@/lib/field-data";
 import { resolveFieldRow, formatInvoiceAmount } from "@/lib/field-resolve";
-import { genWalkInId, nextWalkInNumber, walkInTypeToCustomerSource } from "@/lib/walk-in-data";
+import { genWalkInId, nextWalkInNumber } from "@/lib/walk-in-data";
 import { RouteLeadDialog } from "@/components/leads/route-lead-dialog";
 import { fullLeadLocation, type Lead } from "@/lib/leads-data";
 import type { WalkIn } from "@/lib/mock-data";

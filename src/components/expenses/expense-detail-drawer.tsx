@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Receipt, Pencil, Trash2, ExternalLink, Calendar, Clock, Tag, CreditCard, User, Store, FileText, Paperclip, BookOpen } from "lucide-react";
+import { Receipt, Pencil, Trash2, Calendar, Clock, Tag, CreditCard, User, Store, Paperclip, BookOpen } from "lucide-react";
 import { cn, formatINR } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

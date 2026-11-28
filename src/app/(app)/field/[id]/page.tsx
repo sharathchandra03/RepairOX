@@ -16,9 +16,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
-  Truck, User, Phone, Mail, MapPin, Package, Wrench, CalendarClock, Ticket as TicketIcon, UserCheck, PackageCheck,
-  Send, XCircle, ShieldCheck, FileText, GitBranch, Receipt, History, MessageSquareText, ExternalLink, Lock, Check,
-  Building2, Link2, IndianRupee, Pencil, Smartphone, ShieldAlert, MessagesSquare,
+  Truck, User, Phone, Mail, MapPin, Package, Wrench, Ticket as TicketIcon, UserCheck, PackageCheck,
+  Send, XCircle, ShieldCheck, GitBranch, Receipt, History, MessageSquareText, ExternalLink, Lock, Check,
+  Building2, Link2, Pencil, Smartphone, ShieldAlert, MessagesSquare,
 } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
 import { Can } from "@/components/common/can";
@@ -32,10 +32,8 @@ import { STATUS_META as TRIP_STATUS, TYPE_LABEL as TRIP_TYPE } from "@/lib/ninja
 import { DetailHero, DetailSection, DetailField, SummaryCard, SectionEditButton } from "@/components/common/detail-page";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { DateTimePill } from "@/components/ui/date-time-pill";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { StaffPicker } from "@/components/field/ninja-picker";
 import { ServiceLocationFields } from "@/components/field/service-location-fields";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/lib/permissions-context";

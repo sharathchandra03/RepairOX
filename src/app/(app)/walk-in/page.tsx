@@ -18,7 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Plus, Download, Upload, Search, Eye, Pencil, MoreHorizontal, Trash2,
-  Ticket as TicketIcon, Pin, PinOff, LayoutList, BarChart3, Filter, X, Check,
+  Ticket as TicketIcon, Pin, PinOff, Filter, X, Check,
   Phone, Mail, Clock, ChevronDown, FileSpreadsheet, FileText,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
