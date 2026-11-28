@@ -761,22 +761,6 @@ function omitKeys(row: Record<string, unknown>, keys: string[]): Record<string, 
   return out;
 }
 
-/**
- * True when a Supabase error indicates the request was rejected by Row-Level
- * Security or an expired/absent auth session — i.e. the write ran without a
- * valid logged-in identity. Postgres raises 42501 (insufficient privilege) for
- * RLS `with check` failures; PostgREST surfaces JWT problems with a "JWT"
- * message or HTTP 401. These are RECOVERABLE by re-authenticating, so we tell
- * the user to sign in again rather than showing a generic "try again".
- */
-function isAuthOrRlsError(err: { code?: string; message?: string } | null): boolean {
-  if (!err) return false;
-  return (
-    err.code === "42501" ||
-    err.code === "PGRST301" ||
-    /row-level security|violates row-level security|jwt (expired|invalid)|not authenticated|permission denied/i.test(err.message ?? "")
-  );
-}
 
 /**
  * Compute the next sequential invoice id straight from the DB, counting ALL rows
@@ -3025,7 +3009,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const incomingStatus = updates.status;
       const incomingPaid = updates.paidAmount;
       const currentTotal = updates.total ?? prev.total;
-      const currentPaid = prev.paidAmount;
 
       if (incomingStatus !== undefined && incomingStatus !== prev.status) {
         // Status changed explicitly — sync paidAmount to match

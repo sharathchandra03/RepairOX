@@ -248,7 +248,6 @@ export default function InvoicePage() {
     startBulkInvoiceDownload,
     executeBulkDownload,
     retryFailed,
-    isDownloading,
     bulkDialog,
     bulkProgress,
     canDownload,

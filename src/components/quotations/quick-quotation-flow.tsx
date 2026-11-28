@@ -89,7 +89,6 @@ export function QuickQuotationFlow({
   }, [showPreview]);
 
   const patch = (p: Partial<QuotationDraft>) => setDraft((d) => ({ ...d, ...p }));
-  const totals = computeQuotationTotals(draft);
 
   const applyCustomer = (c: Customer) => setDraft((d) => applyCustomerToDraft(d, c));
   const handleDeviceChange = (sel: DeviceSelection) => setDraft((d) => ({

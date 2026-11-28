@@ -38,7 +38,6 @@ const MODULE_ICON_MAP: Record<TransactionModule, React.ComponentType<{ className
 
 export default function DailyLedgerDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const date = params.date as string;
   const { getDailySummary, getTransactionsForDate, getSession } = useDailyLedger();
 

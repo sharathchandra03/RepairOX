@@ -12,7 +12,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
-type Channel = "all" | "call" | "email" | "whatsapp";
 
 interface Message {
   id: string;

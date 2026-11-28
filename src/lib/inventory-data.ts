@@ -115,38 +115,8 @@ export const CATEGORIES = [
 ];
 export const UOMS = ["Piece", "Set", "Box", "Pack", "Metre", "Unit", "Hour"];
 
-const NAMES: [string, string, ItemType, ItemMode][] = [
-  ["iPhone 15 Pro OLED Assembly", "Display Modules", "Product", "Both"],
-  ["Samsung S24 Ultra AMOLED", "Display Modules", "Product", "Both"],
-  ["iPhone 14 Battery (3279mAh)", "Batteries", "Product", "Both"],
-  ["Pixel 9 Type-C Flex", "Charging Ports", "Product", "Both"],
-  ["iPhone 13 Rear Camera", "Cameras", "Product", "Both"],
-  ["MacBook Air M2 Logic Board", "Logic Boards", "Product", "Buy"],
-  ["Tempered Glass — Universal", "Accessories", "Product", "Sell"],
-  ["Silicone Case — Clear", "Accessories", "Product", "Sell"],
-  ["Precision Screwdriver Kit", "Tools & Consumables", "Product", "Buy"],
-  ["Isopropyl Alcohol 500ml", "Tools & Consumables", "Product", "Buy"],
-  ["iPhone 12 Earpiece Speaker", "Speakers & Mics", "Product", "Both"],
-  ["S23 Loudspeaker Module", "Speakers & Mics", "Product", "Both"],
-  ["iPhone 15 Back Glass", "Back Glass", "Product", "Both"],
-  ["OnePlus 12 Display", "Display Modules", "Product", "Both"],
-  ["iPad Air Digitizer", "Display Modules", "Product", "Both"],
-  ["AirPods Pro Charging Case", "Accessories", "Product", "Sell"],
-  ["iWatch S8 Battery", "Batteries", "Product", "Both"],
-  ["USB-C 65W Adapter", "Accessories", "Product", "Sell"],
-  ["Diagnostics — Level 2", "Services", "Service", "Sell"],
-  ["Water Damage Treatment", "Services", "Service", "Sell"],
-  ["Nano SIM Tray — Mixed", "Tools & Consumables", "Product", "Both"],
-  ["Galaxy A55 Charging Port", "Charging Ports", "Product", "Both"],
-  ["iPhone 11 LCD (Incell)", "Display Modules", "Product", "Both"],
-  ["Heat Gun Nozzle Set", "Tools & Consumables", "Product", "Buy"],
-];
 
 // Deterministic generator (no Math.random at module load — stable SSR/CSR).
-function seeded(i: number) {
-  const x = Math.sin(i * 12.9898) * 43758.5453;
-  return x - Math.floor(x);
-}
 
 // Real data lives in Supabase (store `inventory` collection). No seed items.
 export const inventoryItems: InventoryItem[] = [];

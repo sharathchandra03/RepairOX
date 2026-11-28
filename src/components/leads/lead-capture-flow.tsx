@@ -568,9 +568,9 @@ export function LeadCaptureFlow({
 function FlowInner({ onClose, editLead, onSaved, prefill }: { onClose: () => void; editLead?: Lead | null; onSaved?: (lead: Lead) => void; prefill?: LeadPrefill | null }) {
   const { leads, addLead, updateLead, currentUserIsSalesAgent, isEligibleSalesAgent, salesAgentsReady, salesAgentsFor, canChangeLeadOwner, canReassignAgents, scheduleFollowUp, openFollowUpsByLead, optionsFor, fieldTitle: ft, isFieldHidden } = useLeads();
   const { id: currentUserId, name: currentUserName } = useSession();
-  const { team, can, currentUser } = usePermissions();
+  const { can, currentUser } = usePermissions();
   const { customers, addCustomer } = useStore();
-  const { activeStoreId, stores, getStore } = useStoreContext();
+  const { activeStoreId, getStore } = useStoreContext();
   // Lead Management Store Mode governs how the lead's store is chosen:
   //   • SINGLE — forced to the org's Default Lead Store; the picker is hidden.
   //   • MULTI  — the user selects from their authorized stores.

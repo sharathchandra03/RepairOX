@@ -151,7 +151,7 @@ export default function Dashboard() {
   const { target: monthlyTarget, updateTarget: setMonthlyTarget } = useMonthlyTarget();
   const [showTargetEdit, setShowTargetEdit] = useState(false);
   const [editTargetValue, setEditTargetValue] = useState("");
-  const { can, isDemoMode } = usePermissions();
+  const { can } = usePermissions();
   const canEditTarget = can("edit_dashboard_targets");
   const { isCollapsed: activityCollapsed, toggle: toggleActivityCollapse } = useActivityCollapse();
   const activityCardRef = useRef<HTMLDivElement>(null);
@@ -405,7 +405,6 @@ export default function Dashboard() {
 
   // Compute live KPIs from real data
   const now = useMemo(() => new Date(), []);
-  const todayStart = useMemo(() => { const d = new Date(now); d.setHours(0,0,0,0); return d; }, [now]);
 
   // Date range boundaries for KPI calculations — derived from the active filter
   const { rangeStart, rangeEnd, rangeDays } = useMemo(() => {

@@ -75,7 +75,7 @@ export default function ViewFieldAssignmentPage() {
   const { can, role } = usePermissions();
   const { id: meId, name: meName } = useSession();
   const {
-    jobs, hydrated, jobsForLead, assignNinja, assignDropNinja, transition, confirmPickup, receiveAtStore,
+    jobs, hydrated, jobsForLead, transition, confirmPickup, receiveAtStore,
     markReadyForDrop, confirmDelivery, cancelJob, updateJob, addJobNote, eventsForJob,
   } = useField();
   const { tickets, invoices, customers } = useStore();

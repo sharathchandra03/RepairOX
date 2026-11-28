@@ -29,7 +29,7 @@ const MAX_UPLOAD_BYTES = 1_000_000; // ~1 MB
 
 export default function WalkInSoundSettingsPage() {
   const {
-    prefs, isSaving, setEnabled, setSound, setCustomSound, removeCustomSound, save, preview,
+    prefs, isSaving, setEnabled, setSound, setCustomSound, removeCustomSound, save,
   } = useWalkInSound();
 
   const [saved, setSaved] = useState(false);

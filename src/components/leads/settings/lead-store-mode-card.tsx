@@ -34,7 +34,7 @@ import { useLeadStoreMode } from "@/lib/lead-store-mode";
 import { cn } from "@/lib/utils";
 
 export function LeadStoreModeSection({ canEdit = true }: { canEdit?: boolean }) {
-  const { settings, updateSettings } = useStoreSettings();
+  const { updateSettings } = useStoreSettings();
   const { stores, canViewAllShops } = useStoreContext();
   const { mode, defaultStoreId, defaultStore, singleStoreInactive } = useLeadStoreMode();
 

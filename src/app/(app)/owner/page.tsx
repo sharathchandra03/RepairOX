@@ -159,7 +159,7 @@ export default function OwnerDashboardPage() {
 function OwnerDashboardInner() {
   const router = useRouter();
   const { can, apiFetch, authReady, currentUser } = usePermissions();
-  const { stores, activeStoreId, isAllShops, canViewAllShops, setActiveStore, ready: storeReady } = useStoreContext();
+  const { stores, activeStoreId, isAllShops, setActiveStore } = useStoreContext();
 
   const [preset, setPreset] = useState<PresetId>("thismonth");
   const [customFrom, setCustomFrom] = useState("");

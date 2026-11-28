@@ -230,17 +230,11 @@ function FollowUpCell({
   // dark-on-light-gray treatment).
   const labelMuted = onSummary ? "text-white/70" : "text-muted-foreground";
   const valTone = onSummary ? "text-white" : "text-foreground";
-  const divider = onSummary ? "bg-white/25" : "bg-zinc-200";
   const track = onSummary ? "bg-white/25" : "bg-zinc-200/80";
 
   /* Overdue chip — red urgency when present, calm green "on track" otherwise.
      On the blue summary band the "on track" / "no F/U" states use a readable
      translucent-white chip so they stay legible on blue. */
-  const chipTone = hasOverdue
-    ? "bg-red-50 text-red-700 ring-red-200/70"
-    : hasData
-      ? (onSummary ? "bg-white/15 text-white ring-white/40" : "bg-emerald-50 text-emerald-700 ring-emerald-200/70")
-      : (onSummary ? "bg-white/15 text-white/90 ring-white/40" : "bg-zinc-50 text-zinc-500 ring-zinc-200/70");
 
   // Compact, single-line-first layout — SAME facts (overdue · total · closed ·
   // closed %) but in a fraction of the vertical space: one tight stat row

@@ -49,15 +49,6 @@ export interface AccountingBridge {
 
 /* ─── Payment Mode → Account Mapping ────────────────────────────── */
 
-const PAYMENT_MODE_ACCOUNT: Record<PaymentMode, string> = {
-  cash: "Cash",
-  upi: "UPI",
-  bank_transfer: "Bank",
-  card: "Card",
-  cheque: "Bank",
-  wallet: "Digital Wallet",
-  other: "Miscellaneous",
-};
 
 /* ─── Event Handlers ─────────────────────────────────────────────── */
 

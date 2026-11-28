@@ -33,7 +33,6 @@ const META = DOC_META.transfer;
 const TYPE_ICON: Record<MovementType, React.ComponentType<{ className?: string }>> = {
   Transfer: ArrowLeftRight, Inward: ArrowDownToLine, Outward: ArrowUpToLine, Adjustment: SlidersHorizontal, Return: RotateCcw,
 };
-const TYPE_TONE: Record<MovementType, Tone> = { Transfer: "info", Inward: "success", Outward: "warning", Adjustment: "violet", Return: "neutral" };
 const MOVEMENT_TONE: Record<string, Tone> = { success: "success", info: "info", neutral: "neutral", danger: "danger", warning: "warning", violet: "violet" };
 const ACTION_ICON: Record<string, React.ComponentType<{ className?: string }>> = { in_transit: Truck, received: PackageCheck, cancelled: Ban };
 

@@ -187,7 +187,7 @@ export function LeadFollowUpView({
 /* ── Active / History table ──────────────────────────────────────────────── */
 
 function FollowUpTable({
-  leads, leadById, followUps, sub, onSubChange, leading, theadTop, onOpenLead, highlightLeadId, renderActions, renderDevice,
+  leadById, followUps, sub, onSubChange, leading, onOpenLead, highlightLeadId, renderActions, renderDevice,
 }: {
   /** Table / Calendar switch, rendered beside the Active / History toggle. */
   leading?: import("react").ReactNode;
@@ -599,31 +599,6 @@ function FollowUpCalendar({
 
 /* ── Sub-toggle button (mirrors the Walk-In SubTab) ────────────────────────── */
 
-function SubTab({ label, count, active, onClick, icon: Icon }: { label: string; count: number; active: boolean; onClick: () => void; icon?: any }) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition",
-        active ? "bg-card text-[#F59E0C] shadow-sm" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {Icon && <Icon className="h-3.5 w-3.5" />}
-      {label}
-      {count > 0 && (
-        <span
-          className={cn(
-            "inline-flex h-[18px] items-center justify-center rounded-full px-1.5 text-[10.5px] font-bold leading-none tabular-nums",
-            active ? "bg-[#F59E0C] text-white" : "bg-zinc-200 text-zinc-600",
-          )}
-          style={{ minWidth: 18 }}
-        >
-          {count > 99 ? "99+" : count}
-        </span>
-      )}
-    </button>
-  );
-}
 
 /* ── Lead creation date cell (mirrors the Lead Table DateCell) ─────────────
    Shows WHEN the lead was created — date primary, time secondary — using the

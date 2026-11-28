@@ -1768,7 +1768,7 @@ function LineItemNameInput({
 function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; showErrors?: boolean }) {
   const { optionsFor: jobTypeOptionsFor } = useTicketFieldOptions();
   const { can } = usePermissions();
-  const { inventory, inventoryStockLayers } = useStore();
+  const { inventoryStockLayers } = useStore();
   const activeIdx = form.activeDeviceIndex;
   const activeDevice = form.devices[activeIdx] || form.devices[0];
 
@@ -1845,15 +1845,6 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
     }));
   };
 
-  const addPart = () => {
-    updateForm((f) => ({
-      ...f,
-      devices: f.devices.map((d, i) => i === activeIdx
-        ? { ...d, parts: [...d.parts, { id: genLineId(), name: "", qty: 1, price: 0, discount: 0, total: 0 }] }
-        : d
-      ),
-    }));
-  };
 
   const removePart = (partId: string) => {
     updateForm((f) => ({

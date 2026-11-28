@@ -27,7 +27,6 @@ import {
 
 export type FacetDef = { key: LeadFilterField; label: string; options: { label: string; value: string }[] };
 type SetFilters = (u: LeadFilters | ((p: LeadFilters) => LeadFilters)) => void;
-type Chip = { label: string; value: string; onClear: () => void };
 
 type Icon = React.ComponentType<{ className?: string }>;
 const FRIENDLY: Partial<Record<LeadFilterField, string>> = {

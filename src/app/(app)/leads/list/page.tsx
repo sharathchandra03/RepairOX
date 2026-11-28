@@ -215,31 +215,6 @@ function FollowUpCell({ lead, open }: { lead: Lead; open?: LeadFollowUp }) {
   );
 }
 
-/** Label for a primary-view segment with an optional count badge (matches the
- *  Walk-In follow-up tab: white pill on the active tab, tinted pill otherwise).
- *  `tone` controls the badge accent — "red" for the accountability queues
- *  (Not Contacted / Follow-Ups) so their counts read as urgency, not a neutral
- *  blue tally. */
-function ViewTabLabel({ text, count, active, tone = "blue" }: { text: string; count: number; active: boolean; tone?: "blue" | "red" }) {
-  const idle = tone === "red" ? "bg-[#DC2626] text-white" : "bg-[#4361EE] text-white";
-  const on = tone === "red" ? "bg-white text-[#DC2626]" : "bg-white text-[#4361EE]";
-  return (
-    <span className="inline-flex items-center gap-2">
-      {text}
-      {count > 0 && (
-        <span
-          className={cn(
-            "inline-flex h-[18px] items-center justify-center rounded-full px-1.5 text-[10.5px] font-bold leading-none tabular-nums",
-            active ? on : idle,
-          )}
-          style={{ minWidth: 18 }}
-        >
-          {count > 99 ? "99+" : count}
-        </span>
-      )}
-    </span>
-  );
-}
 
 /** Masked cell for a LOCKED Not-Contacted lead — the flow is hidden (N/A)
  *  until a senior reassigns the lead to a new owner. */
@@ -1588,10 +1563,6 @@ export default function LeadsListPage() {
   };
 
   /* Status tabs are derived from the data (configurable), plus "All". */
-  const statusTabs = useMemo(() => {
-    const set = Array.from(new Set(leads.map((l) => l.status).filter(Boolean)));
-    return [{ label: "All", value: "" }, ...set.map((s) => ({ label: s, value: s }))];
-  }, [leads]);
 
   /* Counts for the primary view segments (Not Contacted / Follow-ups).
      Derived from the scoped `leads` + open follow-ups — never a stored counter. */

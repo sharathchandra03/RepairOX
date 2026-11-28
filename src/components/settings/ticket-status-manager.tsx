@@ -49,8 +49,6 @@ export function TicketStatusManager({ config, colors, onChange, onColorsChange, 
     const cats = [...config.categories]; [cats[i], cats[j]] = [cats[j], cats[i]];
     onChange({ ...config, categories: cats });
   };
-  const countIn = (catId: string) =>
-    SYSTEM_STATUSES.filter((s) => config.builtins[s] === catId).length + config.statuses.filter((x) => x.categoryId === catId).length;
   const addStatus = (catId: string) => onChange({ ...config, statuses: [...config.statuses,
     { id: newStatusId(), name: "New status", color: PRESET_COLORS[(config.statuses.length * 5) % PRESET_COLORS.length], categoryId: catId, base: suggestedBase(config, catId), active: true }] });
   const addCategory = (name: string) => {

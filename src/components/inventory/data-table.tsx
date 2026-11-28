@@ -79,7 +79,6 @@ export function DataTable<T>({
   const [colSearch, setColSearch] = React.useState<Record<string, string>>({});
 
   const visibleColumns = columns.filter((c) => !hidden.has(c.key));
-  const searchableCols = columns.filter((c) => c.accessor && c.searchable !== false);
 
   // apply per-column search
   const filtered = React.useMemo(() => {

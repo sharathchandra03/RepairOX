@@ -126,7 +126,6 @@ const RECORD_TYPE_FILTERS: { label: string; value: RecordType | "all" }[] = [
   { label: "Warranty", value: "warranty" },
 ];
 
-const WAITING_THRESHOLD_MINS = 40;
 
 /** Default rows shown per page in the ticket table (user-selectable 10/20/50/100). */
 const DEFAULT_PAGE_SIZE = 20;
@@ -149,11 +148,6 @@ function isOverdue(ticket: { dueDate?: string; createdAt: string; status: string
   return getElapsedMins(ticket.createdAt) >= 59;
 }
 
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
-}
 
 // Date-range boundary logic lives in the shared `date-filter.ts` module so the
 // Tickets list and the Dashboard "Critical Tasks" card resolve every preset
@@ -194,7 +188,6 @@ export default function TicketsPage() {
     startBulkTicketDownload,
     executeBulkDownload,
     retryFailed,
-    isDownloading,
     bulkDialog,
     bulkProgress,
     canDownload,

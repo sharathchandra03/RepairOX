@@ -57,11 +57,6 @@ function fmtDay(iso?: string | null): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
 }
-function fmtDate(iso?: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString(undefined, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
 
 export default function ViewStorePage() {
   return (
@@ -100,7 +95,6 @@ function ViewStoreInner() {
 
   const canEdit = allow(can, CAP.store.edit);
   const canDeactivate = allow(can, CAP.store.deactivate);
-  const canManageCreds = allow(can, CAP.store.manageCredentials);
   const canAssignUsers = allow(can, CAP.store.assignUsers);
   const canReports = allow(can, CAP.store.reportsView);
 

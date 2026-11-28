@@ -105,7 +105,6 @@ function fmtDueDateTime(iso: string): string {
 export function LeadFollowUpCell({
   lead,
   align = "left",
-  onOpenLead,
 }: {
   lead: Lead;
   align?: "left" | "right";
@@ -138,7 +137,6 @@ export function LeadFollowUpCell({
   const followUps = followUpsFor(lead.id);
   const openFu = openFollowUp(followUps);
   const rowState = openFollowUpRowState(openFu);
-  const historyCount = followUps.length;
   const seqCount = followUps.length;
 
   // Follow-up agents eligible for THIS lead's store (never the whole staff list).

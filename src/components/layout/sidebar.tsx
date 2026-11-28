@@ -324,14 +324,11 @@ export function Sidebar({ collapsed, setCollapsed, activeWorkspace, setActiveWor
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { can, allowedWorkspaces, role, isPreviewing, getVisibilityByHref } = usePermissions();
+  const { can, allowedWorkspaces, getVisibilityByHref } = usePermissions();
   const itemMap = Object.fromEntries(navItems.map((n) => [n.href, n]));
   const groups = navGroups[activeWorkspace];
-  const expandableGroups = expandableNavGroups[activeWorkspace] ?? [];
   const visibleItem = (item: NavItemDef | undefined): item is NavItemDef =>
     !!item && (!item.permission || (Array.isArray(item.permission) ? item.permission.some(can) : can(item.permission)));
-  const visibleExpandableGroup = (group: ExpandableNavGroup): boolean =>
-    !group.permission || (Array.isArray(group.permission) ? group.permission.some(can) : can(group.permission));
 
   /** Check feature visibility — "hidden" items are excluded entirely. */
   const featureVisible = (href: string): boolean => getVisibilityByHref(href) !== "hidden";

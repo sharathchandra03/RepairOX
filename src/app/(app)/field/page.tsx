@@ -203,12 +203,6 @@ export default function FieldPage() {
     for (const w of WORK_VIEWS) map[w.value] = filteredBase.filter((j) => jobMatchesQueue(j, queue, now) && jobMatchesWorkView(j, w.value, live.get(j.id), now)).length;
     return map;
   }, [filteredBase, queue, live]);
-  const stripCount = useMemo(() => {
-    const now = new Date();
-    const map: Record<string, number> = {};
-    for (const s of STRIP) map[s.value] = filteredBase.filter((j) => jobMatchesQueue(j, s.value, now)).length;
-    return map;
-  }, [filteredBase]);
 
   /* Old deep links (/field?job=<id>, e.g. stored notifications) → the full page. */
   useEffect(() => {

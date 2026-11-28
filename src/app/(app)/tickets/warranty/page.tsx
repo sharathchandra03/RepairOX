@@ -60,7 +60,7 @@ type SearchHit = {
 export default function WarrantySearchPage() {
   const router = useRouter();
   const { tickets, invoices, addTicket, updateInvoice } = useStore();
-  const { isAllShops, stores, getStore, activePrefixes } = useStoreContext();
+  const { isAllShops, stores, getStore } = useStoreContext();
   const { can } = usePermissions();
 
   const canCreate = can("create_warranty") || can("full_access") || can("manage_repair_jobs");

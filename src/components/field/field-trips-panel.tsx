@@ -21,7 +21,6 @@ import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/time-format";
 
-const LIVE_STATES: TripStatus[] = ["en_route_customer", "en_route_store", "device_received_by_ninja"];
 const CLOSED: TripStatus[] = ["completed", "cancelled", "rescheduled", "failed_attempt", "customer_unavailable", "return_to_store"];
 
 interface Trip { id: string; trip_no: string | null; trip_type: TripType; status: TripStatus; ninja_id: string | null; scheduled_at: string | null; assigned_at: string | null; accepted_at: string | null; accept_deadline_at: string | null; journey_started_at: string | null; arrived_at: string | null; completed_at: string | null; failure_reason: string | null; created_at: string; dest_lat: number | null; dest_lng: number | null }

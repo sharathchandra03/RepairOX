@@ -67,35 +67,11 @@ export default function NewTicketPage() {
 
 /* ---------------- Step content data ---------------- */
 
-const PROCESSES = [
-  { id: "ticket", label: "New Ticket", emoji: "🧰", desc: "Repair job intake" },
-  { id: "invoice", label: "New Invoice", emoji: "🧾", desc: "Bill on the spot" },
-  { id: "stock", label: "Add Stock", emoji: "📦", desc: "Inbound inventory" },
-  { id: "walkin", label: "Walk-In", emoji: "🏪", desc: "Counter customer" },
-  { id: "estimate", label: "Repair Estimate", emoji: "💵", desc: "Send a quote" },
-  { id: "warranty", label: "Warranty", emoji: "🛡️", desc: "Claim or check" },
-];
 
-const CATEGORIES = [
-  { id: "imac", label: "iMac", emoji: "�️" },
-  { id: "macbook", label: "MacBook", emoji: "💻" },
-  { id: "windows", label: "Windows", emoji: "�" },
-  { id: "iphone", label: "iPhone", emoji: "📱" },
-  { id: "android", label: "Android", emoji: "�" },
-  { id: "ipad", label: "iPad", emoji: "�" },
-  { id: "iwatch", label: "iWatch", emoji: "⌚" },
-  { id: "others", label: "Others", emoji: "🧩" },
-];
 
 // Legacy fallback used only until the org's QC config resolves. Kept in exact
 // sync with DEFAULT_QC_CONFIG (lib/qc-config.ts) — 20 items in authoritative
 // order across balanced logical groups.
-const QC_FIELDS = [
-  "Device Powering On", "Dent", "Scratches", "Display", "Touch",
-  "Proximity Sensor", "Back Glass", "Receiver", "Mic", "Speaker",
-  "Taptic", "Main Camera", "Front Camera", "Face ID", "Touch ID",
-  "Power Key", "Volume Key", "Charging Port", "Network", "WiFi / Bluetooth",
-];
 
 const QC_GROUPS = [
   { id: "exterior", label: "Exterior", items: ["Device Powering On", "Dent", "Scratches"] },
@@ -214,10 +190,6 @@ type WizardData = {
   /* Backward-compat computed accessors — these alias into devices[activeDeviceIndex] */
 };
 
-/** Convenience: get the active device from wizard data */
-function getActiveDevice(data: WizardData): WizardDevice {
-  return data.devices[data.activeDeviceIndex] || data.devices[0];
-}
 
 const DEFAULT: WizardData = {
   devices: [createWizardDevice()],
@@ -2969,7 +2941,6 @@ function JobDetailsForm({ data, setData, onNext, isEdit }: any) {
   );
 }
 
-const FORM_CARD = "rounded-[20px] border border-[#E2E8F8]/80 bg-[#F7FAFF] p-6 sm:p-8 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)]";
 const FORM_CARD_COMPACT = "rounded-[16px] border border-[#E2E8F8]/80 bg-[#F7FAFF] px-5 py-7 sm:px-6 sm:py-8 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)]";
 
 /** Inline device tab switcher — shown above Job Details & Parts steps when multiple devices exist */
@@ -3791,7 +3762,7 @@ function CustomerPanel({
 function devEstimateOf(d: WizardDevice): number {
   return d.job.estimateEnabled ? (Number(d.job.estimate) || 0) : 0;
 }
-function QuoteSummary({ data, onNext, isEdit, setData }: any) {
+function QuoteSummary({ data, onNext, isEdit }: any) {
   const allParts = data.devices.flatMap((d: WizardDevice) => d.parts);
   const partsTotal = allParts.reduce((s: number, p: any) => s + Number(p.total || 0), 0);
   const estimatesTotal = data.devices.reduce((s: number, d: WizardDevice) => s + devEstimateOf(d), 0);

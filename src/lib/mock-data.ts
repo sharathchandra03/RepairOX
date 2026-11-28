@@ -713,10 +713,6 @@ export type Ticket = {
   createdFromReason?: string;
 };
 
-/** Helper: generate a createdAt timestamp N minutes ago from now */
-function minsAgo(mins: number): string {
-  return new Date(Date.now() - mins * 60_000).toISOString();
-}
 
 // Real data lives in Supabase — see store.tsx cloud sync. No demo seeds.
 export const tickets: Ticket[] = [];
@@ -1564,9 +1560,6 @@ export type Invoice = {
   warrantyClaimIds?: string[];
 };
 
-function daysAgo(days: number): string {
-  return new Date(Date.now() - days * 86_400_000).toISOString();
-}
 
 export const invoices: Invoice[] = [];
 

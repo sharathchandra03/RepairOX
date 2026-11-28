@@ -71,7 +71,7 @@ export function WalkInFormDrawer({
   contacts?: Contact[];
   onContactCreated?: (contact: Contact) => void;
 }) {
-  const { customers, customerGroups, addCustomer, team, deviceModels, brands } = useStore();
+  const { customers, customerGroups, team, deviceModels, brands } = useStore();
   // Device Categories + Colours masters (same sources as the Ticket wizard).
   const [categories, setCategories] = useState<DeviceCategoryItem[]>(() => getCachedCategories() ?? []);
   const [colours, setColours] = useState<DeviceColourItem[]>(() => getCachedColours() ?? DEFAULT_COLOURS);

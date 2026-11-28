@@ -185,7 +185,6 @@ function RevenueValue({ amount }: { amount: number }) {
 
 export default function ViewLeadPage() {
   const params = useParams();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const id = String(params?.id ?? "");
 

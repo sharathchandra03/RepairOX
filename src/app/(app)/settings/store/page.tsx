@@ -41,7 +41,7 @@ export default function StoreSettingsPage() {
 
 function StoreSettingsInner() {
   const canEdit = useCanEdit(CAP.settings.storeInfo);
-  const { settings, updateSettings, resetSettings, hydrated } = useStoreSettings();
+  const { settings, updateSettings, hydrated } = useStoreSettings();
   const [draft, setDraft] = useState<StoreSettings>(settings);
   const [saved, setSaved] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);

@@ -239,7 +239,7 @@ export function AddCompanyModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const { can, currentUser, team } = usePermissions();
+  const { currentUser, team } = usePermissions();
   const { addCompany, companies } = useStore();
   const [mounted, setMounted] = useState(false);
 

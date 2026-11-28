@@ -55,7 +55,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export function DealReviewPanel({
-  deal, onResubmit, compact,
+  deal, onResubmit,
 }: {
   deal: LeadDeal;
   /** Called when the agent chooses to revise & resubmit (opens the request modal). */
@@ -65,7 +65,7 @@ export function DealReviewPanel({
   const { can, currentUser } = usePermissions();
   const meId = currentUser?.id || "";
   const isOwner = can("full_access");
-  const { approveDeal, rejectDeal, requestChanges, cancelDeal, revisionsForDeal } = useDeals();
+  const { approveDeal, rejectDeal, requestChanges, revisionsForDeal } = useDeals();
 
   const canApprove = allow(can, CAP.deal.approve);
   const canReject = allow(can, CAP.deal.reject);
@@ -73,7 +73,6 @@ export function DealReviewPanel({
   // A top-authority owner may decide a deal they raised; everyone else can't.
   const isDecider = canDecideDeal(deal, meId, isOwner) && (canApprove || canReject || canRequestChanges);
   const isSelfBlocked = deal.createdBy === meId && !isOwner && isOpenDealStatus(deal.status) && (canApprove || canReject || canRequestChanges);
-  const isMine = deal.createdBy === meId || deal.salesAgentId === meId;
 
   const revisions = revisionsForDeal(deal.id);
 

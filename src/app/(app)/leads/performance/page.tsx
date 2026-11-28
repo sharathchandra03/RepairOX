@@ -72,9 +72,6 @@ const DATE_OPTIONS: { label: string; value: PerfDateRange }[] = [
   { label: "Custom", value: "custom" },
 ];
 
-function pct(v: number): string {
-  return `${Math.round(v * 100)}%`;
-}
 
 function Restricted() {
   return (

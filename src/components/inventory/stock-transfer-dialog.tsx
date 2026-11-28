@@ -106,7 +106,6 @@ export function StockTransferDialog({ open, onClose, editDoc }: { open: boolean;
 
   const storeNames = useMemo(() => [...new Set([...stores.map((s) => s.name), ...stockItems.map((i) => i.store).filter(Boolean)])].sort(), [stores, stockItems]);
   const srcItems = useMemo(() => stockItems.filter((i) => i.store === fromStore && i.active !== false), [stockItems, fromStore]);
-  const destItems = useMemo(() => stockItems.filter((i) => i.store === toStore), [stockItems, toStore]);
   const byId = useMemo(() => new Map(stockItems.map((i) => [i.id, i])), [stockItems]);
   const resolveDest = (src: InventoryItem | undefined, to: string) => (src && to ? matchDestinationItem(src, stockItems.filter((i) => i.store === to))?.id ?? "" : "");
 
