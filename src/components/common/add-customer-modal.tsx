@@ -88,6 +88,7 @@ export function AddCustomerModal({
     // the Customer Master records WHERE this person was captured.
     captureSource: defaultData?.captureSource,
     source: defaultData?.source,
+    originBranchId: defaultData?.originBranchId,
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>();
@@ -111,6 +112,7 @@ export function AddCustomerModal({
         postalCode: defaultData?.postalCode || '',
         captureSource: defaultData?.captureSource,
         source: defaultData?.source,
+        originBranchId: defaultData?.originBranchId,
       });
       setError(undefined);
       setConfirmState(null);

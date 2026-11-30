@@ -177,6 +177,9 @@ export interface FindOrCreateInput {
   source?: string;
   /** WHERE this record was captured (module of origin). Stamped on new records. */
   captureSource?: import("@/lib/customer-data").CaptureSource;
+  /** Store the person is first captured in (Origin Store). Falls back to the
+   *  active store when omitted (stamped in addCustomer). */
+  originBranchId?: string | null;
   company?: string;
   address?: string;
   city?: string;
@@ -255,6 +258,7 @@ export function findOrCreateCustomer(
     type: input.type,
     source: (input.source as any) ?? undefined,
     captureSource: input.captureSource,
+    originBranchId: input.originBranchId ?? null,
     company: input.company,
     address: input.address,
     city: input.city,

@@ -189,6 +189,11 @@ export type Customer = {
   /** WHERE the record was first captured (which module/screen). Immutable
    *  provenance shown as the "Source" column in the Customer Master. */
   captureSource?: CaptureSource;
+  /** ORIGIN STORE — the store (branches.id) where this person first became a
+   *  customer. Immutable provenance, stamped on create from the store the user
+   *  is working in (a lead's store for a lead). Separate from the per-record
+   *  transaction stores and from the DB visibility store (branch_id). */
+  originBranchId?: string | null;
   /** Customer group memberships (ids into the customer_groups catalogue).
    *  Always normalized to an array by the mappers/factory; optional on the type
    *  only so legacy seed literals remain valid. Read with `?? []`. */
@@ -245,6 +250,7 @@ export function createCustomer(
     // Default provenance is a manual add; every non-manual capture flow passes
     // its own captureSource (walk_in / ticket / invoice / lead / field / import).
     captureSource: data.captureSource ?? "manual",
+    originBranchId: data.originBranchId ?? null,
     groupIds: data.groupIds ?? [],
     companyId: data.companyId,
     firstName: data.firstName,

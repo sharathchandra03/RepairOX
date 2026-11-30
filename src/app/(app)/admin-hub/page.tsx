@@ -18,5 +18,5 @@ export default function AdminHubHome() {
       if (first) { router.replace(first.href); return; }
     }
   }, [authReady, can, getVisibilityByHref, router]);
-  return <p className="px-2 py-6 text-sm text-muted-foreground">Opening People & Finance…</p>;
+  return <p className="px-2 py-6 text-sm text-muted-foreground">Opening Accounts & Finance…</p>;
 }

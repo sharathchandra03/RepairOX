@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { X, Phone, Mail, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CustomerStoreChip } from '@/components/common/customer-store-chip';
 import { CustomerLifecycleBadge, CustomerTypeBadge, customerLifecycle } from '@/components/common/customer-classification';
 
 export interface CustomerPickerProps {
@@ -172,30 +173,32 @@ export function CustomerPicker({
                     'transition-colors'
                   )}
                 >
+                  {/* Row 1: name + type. Row 2: Existing/New + origin store.
+                      Row 3: phone (never wraps) + email (truncates). Stays
+                      tidy even in the half-width dropdown of the Lead form. */}
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-medium text-sm text-zinc-900 truncate">
-                          {formatCustomerName(customer)}
-                        </span>
-                        <CustomerLifecycleBadge lifecycle={customerLifecycle(customer)} />
-                      </div>
-                      <div className="flex items-center gap-3 mt-1">
-                        {customer.mobile && (
-                          <div className="flex items-center gap-1 text-xs text-zinc-500">
-                            <Phone className="h-3 w-3" />
-                            {formatPhone(customer.mobile)}
-                          </div>
-                        )}
-                        {customer.email && (
-                          <div className="flex items-center gap-1 text-xs text-zinc-500 truncate">
-                            <Mail className="h-3 w-3" />
-                            {customer.email}
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900">
+                      {formatCustomerName(customer)}
+                    </span>
                     <CustomerTypeBadge type={customer.type} className="shrink-0" />
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <CustomerLifecycleBadge lifecycle={customerLifecycle(customer)} />
+                    <CustomerStoreChip originBranchId={customer.originBranchId} size="sm" />
+                  </div>
+                  <div className="mt-1 flex min-w-0 items-center gap-3 text-xs text-zinc-500">
+                    {customer.mobile && (
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
+                        <Phone className="h-3 w-3" />
+                        {formatPhone(customer.mobile)}
+                      </span>
+                    )}
+                    {customer.email && (
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <Mail className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{customer.email}</span>
+                      </span>
+                    )}
                   </div>
                 </button>
               ))}

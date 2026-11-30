@@ -1030,6 +1030,8 @@ function FlowInner({ onClose, editLead, onSaved, prefill }: { onClose: () => voi
           // Provenance: captured from the Lead Form (Sales origin).
           captureSource: "lead",
           source: "sales",
+          // Origin Store = the lead's store (Lead Store Mode), not the creator's home store.
+          originBranchId: draft.branchId || undefined,
         },
         customers,
       );

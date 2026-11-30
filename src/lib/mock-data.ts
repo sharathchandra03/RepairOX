@@ -772,7 +772,7 @@ export const navItems: NavItem[] = [
   // Admin Hub — ONE sidebar entry that opens the Employees + Accounts area
   // (its own sidebar, like Inventory). The route forwards to the first page the
   // user may open; the sub-pages stay defined in `expandableNavGroups` below.
-  { href: "/admin-hub", label: "People & Finance", icon: "Briefcase", permission: ["manage_users", "assign_technicians", "manage_roles", "manage_payments", "view_financial_reports"] },
+  { href: "/admin-hub", label: "Accounts & Finance", icon: "Briefcase", permission: ["manage_users", "assign_technicians", "manage_roles", "manage_payments", "view_financial_reports"] },
   // Administration — single entry point for all employee access / role management
   { href: "/settings/roles-permissions", label: "Roles & Permissions", icon: "ShieldCheck", permission: ["manage_roles", "manage_users"] },
 

@@ -238,6 +238,7 @@ export function AssignLeadsDialog({ open, onClose }: { open: boolean; onClose: (
       {
         firstName: first, lastName: parts.join(" "), mobile: number, email: email || undefined,
         type: "personal", city: region || undefined, captureSource: "lead", source: "sales",
+        originBranchId: storeId || undefined,
       },
       // The store's live customer list is read inside addCustomer's dedupe too.
       customersRef.current,

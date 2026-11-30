@@ -73,6 +73,9 @@ import { Can } from "@/components/common/can";
 import { CAP, allow } from "@/lib/capabilities";
 import { usePermissions } from "@/lib/permissions-context";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
+import { useStoreContext } from "@/lib/store-context";
+import { StoreMultiSelect, matchesStoreSelection } from "@/components/common/store-multi-select";
+import { StoreContextCell } from "@/components/common/store-context-cell";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 /** Lifetime-value threshold for the "High Value" KPI + filter — matches the
@@ -125,6 +128,13 @@ export default function ManageCustomersPage() {
   const { customers, customerGroups, addCustomer, updateCustomer, deleteCustomer, mergeCustomersAction, loyaltyByCustomer } = useStore();
   const { contacts, leads, hydrated: contactsHydrated, deleteContact } = useLeads();
   const { can } = usePermissions();
+  // Origin-store context. The Customer Master is org-wide (not store-scoped), so
+  // the Origin Store column + filter appear for any multi-store viewer — even
+  // while one store is active — because rows still come from different stores.
+  const { stores, canViewAllShops, getStore } = useStoreContext();
+  const multiStore = canViewAllShops && stores.length > 1;
+  const [storeFilter, setStoreFilter] = useState<string[]>([]);
+  const storeNameOf = (id: string) => getStore(id)?.name ?? "";
   // Live loyalty earning rate for THIS store/org (Settings → Customers →
   // Loyalty). Derived loyalty points in the table recompute from lifetime value
   // using this rate, so changing it there immediately re-syncs the points shown
@@ -192,12 +202,12 @@ export default function ManageCustomersPage() {
      the primary format; CSV is offered as an alternative. */
   const handleExportExcel = () => {
     if (customers.length === 0) { toast.info("No customers to export yet."); return; }
-    void downloadCustomersXLSX(`customers-${new Date().toISOString().slice(0, 10)}`, customers, loyaltyByCustomer);
+    void downloadCustomersXLSX(`customers-${new Date().toISOString().slice(0, 10)}`, customers, loyaltyByCustomer, storeNameOf);
     toast.success(`Exported ${customers.length} customer${customers.length === 1 ? "" : "s"} to Excel.`);
   };
   const handleExportCSV = () => {
     if (customers.length === 0) { toast.info("No customers to export yet."); return; }
-    downloadCSV(`customers-${new Date().toISOString().slice(0, 10)}`, customersToCSV(customers, loyaltyByCustomer));
+    downloadCSV(`customers-${new Date().toISOString().slice(0, 10)}`, customersToCSV(customers, loyaltyByCustomer, storeNameOf));
     toast.success(`Exported ${customers.length} customer${customers.length === 1 ? "" : "s"} to CSV.`);
   };
 
@@ -332,6 +342,7 @@ export default function ManageCustomersPage() {
     if (filterSource !== "all" && customerOrigin(c) !== filterSource) return false;
     if (filterGroup !== "all" && !(c.groupIds ?? []).includes(filterGroup)) return false;
     if (filterHighValue && (c.lifetimeValue ?? 0) < HIGH_VALUE_THRESHOLD) return false;
+    if (multiStore && !matchesStoreSelection(c.originBranchId, storeFilter)) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -341,7 +352,7 @@ export default function ManageCustomersPage() {
       c.company.toLowerCase().includes(q) ||
       c.id.toLowerCase().includes(q)
     );
-  }), [customers, filterType, filterSource, filterGroup, filterHighValue, search]);
+  }), [customers, filterType, filterSource, filterGroup, filterHighValue, search, multiStore, storeFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -359,7 +370,7 @@ export default function ManageCustomersPage() {
     ...(filterGroup !== "all" ? [{ id: "group", label: "Group", value: activeGroupList.find((g) => g.id === filterGroup)?.name ?? filterGroup, onClear: () => { setFilterGroup("all"); resetFiltersAndPage(); } }] : []),
     ...(filterHighValue ? [{ id: "highValue", value: "High Value only", onClear: () => { setFilterHighValue(false); resetFiltersAndPage(); } }] : []),
   ];
-  const clearAllFilters = () => { setFilterType("all"); setFilterSource("all"); setFilterGroup("all"); setFilterHighValue(false); resetFiltersAndPage(); };
+  const clearAllFilters = () => { setStoreFilter([]); setFilterType("all"); setFilterSource("all"); setFilterGroup("all"); setFilterHighValue(false); resetFiltersAndPage(); };
 
   const canEdit = allow(can, CAP.customer.edit);
   const canDelete = allow(can, CAP.customer.delete);
@@ -519,6 +530,9 @@ export default function ManageCustomersPage() {
                 More Filters {activeFilterCount > 0 && <span className="ml-0.5 rounded-full bg-[#4361EE] px-1.5 text-[10px] font-bold text-white">{activeFilterCount}</span>}
               </Button>
             </div>
+            {multiStore && (
+              <StoreMultiSelect value={storeFilter} onChange={(ids) => { setStoreFilter(ids); resetFiltersAndPage(); }} />
+            )}
           </div>
 
           {/* Filter panel — mandatory close (×) + Reset */}
@@ -705,14 +719,15 @@ export default function ManageCustomersPage() {
               <table className="w-full table-fixed text-[14px]">
                 <colgroup>
                   <col className="w-[4%]" />{/* checkbox */}
-                  <col className="w-[16%]" />{/* Customer */}
+                  {multiStore && <col className="w-[10%]" />}{/* Origin Store (multi-store only) */}
+                  <col className={multiStore ? "w-[14%]" : "w-[16%]"} />{/* Customer */}
                   <col className="w-[7%]" />{/* Type */}
-                  <col className="w-[9%]" />{/* Source (captured via) */}
-                  <col className="w-[13%]" />{/* Contact */}
-                  <col className="w-[11%]" />{/* Company / Groups */}
-                  <col className="w-[11%]" />{/* Activity */}
-                  <col className="w-[9%]" />{/* Lifetime Value */}
-                  <col className="w-[8%]" />{/* Loyalty — widened now that Actions is a single kebab */}
+                  <col className={multiStore ? "w-[8%]" : "w-[9%]"} />{/* Source (captured via) */}
+                  <col className={multiStore ? "w-[11%]" : "w-[13%]"} />{/* Contact */}
+                  <col className={multiStore ? "w-[8%]" : "w-[11%]"} />{/* Company / Groups */}
+                  <col className={multiStore ? "w-[9%]" : "w-[11%]"} />{/* Activity */}
+                  <col className={multiStore ? "w-[9%]" : "w-[9%]"} />{/* Lifetime Value */}
+                  <col className={multiStore ? "w-[7%]" : "w-[8%]"} />{/* Loyalty — widened now that Actions is a single kebab */}
                   <col className="w-[7%]" />{/* Last Visit */}
                   <col className="w-[6%] min-w-[56px]" />{/* Actions — single "…" kebab menu */}
                 </colgroup>
@@ -726,6 +741,7 @@ export default function ManageCustomersPage() {
                         aria-label="Select all customers"
                       />
                     </th>
+                    {multiStore && <th className="px-3 py-3 text-left whitespace-nowrap">Store</th>}
                     <th className="px-3 py-3 text-left whitespace-nowrap">Customer</th>
                     <th className="px-3 py-3 text-left whitespace-nowrap">Type</th>
                     <th className="px-3 py-3 text-left whitespace-nowrap">Source</th>
@@ -756,6 +772,13 @@ export default function ManageCustomersPage() {
                         <td className="px-3 py-4 align-middle" onClick={(e) => e.stopPropagation()}>
                           <Checkbox checked={selected.has(c.id)} onChange={() => toggleOne(c.id)} aria-label={`Select ${c.fullName}`} />
                         </td>
+                        {multiStore && (
+                          <td className="px-3 py-4 align-middle">
+                            {c.originBranchId && getStore(c.originBranchId)
+                              ? <StoreContextCell store={getStore(c.originBranchId)} />
+                              : <span className="text-[12px] text-muted-foreground">{c.originBranchId ? "Another store" : "—"}</span>}
+                          </td>
+                        )}
                         <td className="px-3 py-4 align-middle">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Avatar name={c.fullName} size={32} />

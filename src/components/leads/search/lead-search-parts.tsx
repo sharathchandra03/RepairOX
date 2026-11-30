@@ -4,6 +4,8 @@ import {
   UserRound, Briefcase, Contact as ContactIcon, CalendarClock, Eye, Phone, Mail, Smartphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useStore } from "@/lib/store";
+import { CustomerStoreChip } from "@/components/common/customer-store-chip";
 import { statusTone } from "@/components/leads/lead-pills";
 import { formatClock } from "@/lib/time-format";
 import {
@@ -95,6 +97,10 @@ function EntityIcon({ kind }: { kind: "customer" | "lead" | "contact" | "followu
 
 export function CustomerHitBody({ item, query }: { item: CustomerHit; query: string }) {
   const agents = (item.agents ?? []).slice(0, 2);
+  // Origin store comes from the Customer Master (client list is already RLS-scoped);
+  // a row missing from the loaded master simply shows no chip (never guess from branch_id).
+  const { customers } = useStore();
+  const originBranchId = customers.find((c) => c.id === item.id)?.originBranchId ?? null;
   return (
     <div className="flex min-w-0 flex-1 items-start gap-3">
       <EntityIcon kind="customer" />
@@ -103,6 +109,7 @@ export function CustomerHitBody({ item, query }: { item: CustomerHit; query: str
           <span className="truncate text-[13px] font-semibold text-zinc-900"><Highlight text={item.name} query={query} /></span>
           <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500"><Highlight text={item.id} query={query} /></span>
           <Pill className="bg-emerald-50 text-emerald-700 ring-emerald-200">Existing customer</Pill>
+          <CustomerStoreChip originBranchId={originBranchId} size="sm" />
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-zinc-500">
           {item.mobile && <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" /><Highlight text={item.mobile} query={query} /></span>}

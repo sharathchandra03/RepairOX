@@ -34,6 +34,7 @@ import { CAP, allow } from "@/lib/capabilities";
 import { formatCustomerName, formatPhone, type LoyaltyTransaction } from "@/lib/customer-service";
 import { type CustomerSource } from "@/lib/customer-data";
 import { CustomerBadges, resolveGroups } from "@/components/common/customer-classification";
+import { CustomerStoreChip } from "@/components/common/customer-store-chip";
 import { INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE, STATUS_LABEL, STATUS_TONE } from "@/lib/mock-data";
 import { cn, formatINR } from "@/lib/utils";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -179,6 +180,7 @@ export default function CustomerDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-2xl font-bold tracking-tight">{name}</h1>
                 <CustomerBadges type={customer.type} source={customer.source as CustomerSource | undefined} groups={groups} />
+                <CustomerStoreChip originBranchId={customer.originBranchId} />
               </div>
               <p className="mt-0.5 text-[12px] text-muted-foreground">{customer.id} · Customer since {fmtDate(customer.createdAt)}</p>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-zinc-700">

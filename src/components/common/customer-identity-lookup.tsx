@@ -40,6 +40,8 @@ import {
 } from "@/lib/customer-data";
 import { formatPhone } from "@/lib/customer-service";
 import { cn } from "@/lib/utils";
+import { CustomerStoreChip, StandingPill, useStoreStanding } from "@/components/common/customer-store-chip";
+import { useCustomerOriginProbe } from "@/hooks/use-customer-origin-probe";
 
 export interface CustomerIdentityLookupProps {
   /** The phone the user is typing (raw, un-normalized). */
@@ -103,6 +105,10 @@ export function CustomerIdentityLookup({
 
   // The currently-linked customer (confirmation state).
   const linked = linkedCustomerId ? customers.find((c) => c.id === linkedCustomerId) : undefined;
+  // No local match → ask the server whether ANOTHER store already owns this
+  // identity (RLS hides other stores' customers from single-store users).
+  const probe = useCustomerOriginProbe(debounced.phone, debounced.email, hasEnoughToSearch && !match && !linked);
+  const probeStanding = useStoreStanding(probe?.originBranchId ?? null);
 
   // ── COMPACT variant ── a single small inline row (no big card). Used in
   //    dense forms like the Lead capture flow: a tiny coloured chip tells the
@@ -118,6 +124,7 @@ export function CustomerIdentityLookup({
           <span className="min-w-0 truncate font-medium text-emerald-700">
             Existing · {name(linked)} linked
           </span>
+          <CustomerStoreChip originBranchId={linked.originBranchId} size="sm" />
           {onClearLink && (
             <button
               type="button"
@@ -142,6 +149,7 @@ export function CustomerIdentityLookup({
           <span className="min-w-0 truncate font-medium text-[#3347D6]">
             Existing customer · {name(match)}
           </span>
+          <CustomerStoreChip originBranchId={match.originBranchId} size="sm" />
           <button
             type="button"
             onClick={() => onUseExisting(match)}
@@ -153,6 +161,15 @@ export function CustomerIdentityLookup({
       );
     }
 
+    if (probe?.found) {
+      return (
+        <div className={cn("flex items-center gap-1.5 text-[11.5px]", className)}>
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+          <span className="min-w-0 truncate font-medium text-amber-800">Existing customer</span>
+          <StandingPill standing={probeStanding ?? { kind: "other_store_hidden", storeName: null }} size="sm" />
+        </div>
+      );
+    }
     return (
       <div className={cn("flex items-center gap-1.5 text-[11.5px] text-muted-foreground", className)}>
         <UserRound className="h-3.5 w-3.5 shrink-0" />
@@ -173,6 +190,7 @@ export function CustomerIdentityLookup({
               <span className="ml-1.5 rounded-full bg-white px-1.5 py-px text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
                 Existing Customer · Linked
               </span>
+              <CustomerStoreChip originBranchId={linked.originBranchId} size="sm" className="ml-1.5 align-middle" />
             </p>
             <p className="mt-0.5 truncate text-[11px] text-zinc-500">
               {linked.mobile ? formatPhone(linked.mobile) : ""}{linked.email ? ` · ${linked.email}` : ""}
@@ -201,9 +219,12 @@ export function CustomerIdentityLookup({
   if (match) {
     return (
       <div className={cn("rounded-xl border border-[#4361EE]/40 bg-[#EEF1FD] p-3", className)}>
-        <p className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#3347D6]">
-          <CheckCircle2 className="h-3.5 w-3.5" /> Customer Found
-        </p>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#3347D6]">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Customer Found
+          </p>
+          <CustomerStoreChip originBranchId={match.originBranchId} />
+        </div>
         <div className="flex items-center justify-between gap-2 rounded-lg bg-white/70 px-2.5 py-2 ring-1 ring-inset ring-[#B3BFF6]/50">
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold text-zinc-900">
@@ -226,6 +247,17 @@ export function CustomerIdentityLookup({
     );
   }
 
+  // ── Exists in ANOTHER store the user can't read → warn, don't offer a duplicate ──
+  if (probe?.found) {
+    return (
+      <div className={cn("flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2", className)}>
+        <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-amber-900">
+          <CheckCircle2 className="h-3.5 w-3.5 text-amber-600" /> Already a customer
+        </p>
+        <StandingPill standing={probeStanding ?? { kind: "other_store_hidden", storeName: null }} />
+      </div>
+    );
+  }
   // ── No match → optional "Create New Customer" (spec §8) ──
   if (!onCreateNew) return null;
   return (

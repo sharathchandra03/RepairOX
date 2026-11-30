@@ -185,6 +185,7 @@ export function downloadCustomerTemplateXLSX(filename = "customer-import-templat
 const CUSTOMER_EXPORT_COLUMNS: string[] = [
   ...CUSTOMER_CSV_COLUMNS,
   "Captured Via",
+  "Origin Store",
   "Created At",
   "Last Visit",
   "Total Tickets",
@@ -198,6 +199,7 @@ const CUSTOMER_EXPORT_COLUMNS: string[] = [
 function buildCustomerExportRows(
   customers: Customer[],
   loyaltyByCustomer?: Record<string, { points: number; tier: string }>,
+  originStoreName?: (branchId: string) => string,
 ): (string | number | undefined)[][] {
   return customers.map((c) => {
     const loyalty = loyaltyByCustomer?.[c.id];
@@ -219,6 +221,7 @@ function buildCustomerExportRows(
       c.notes,
       // ── export-only provenance + activity columns ────────────────────
       c.captureSource ? (CAPTURE_SOURCE_LABEL[c.captureSource] ?? c.captureSource) : "",
+      c.originBranchId ? (originStoreName?.(c.originBranchId) ?? "") : "",
       c.createdAt ? new Date(c.createdAt).toLocaleDateString("en-IN") : "",
       c.lastVisit ? new Date(c.lastVisit).toLocaleDateString("en-IN") : "",
       c.totalTickets ?? 0,
@@ -238,8 +241,9 @@ function buildCustomerExportRows(
 export function customersToCSV(
   customers: Customer[],
   loyaltyByCustomer?: Record<string, { points: number; tier: string }>,
+  originStoreName?: (branchId: string) => string,
 ): string {
-  return toCSV(CUSTOMER_EXPORT_COLUMNS, buildCustomerExportRows(customers, loyaltyByCustomer));
+  return toCSV(CUSTOMER_EXPORT_COLUMNS, buildCustomerExportRows(customers, loyaltyByCustomer, originStoreName));
 }
 
 /** Export the whole customer list as an Excel (.xlsx) file. */
@@ -247,6 +251,7 @@ export function downloadCustomersXLSX(
   filename: string,
   customers: Customer[],
   loyaltyByCustomer?: Record<string, { points: number; tier: string }>,
+  originStoreName?: (branchId: string) => string,
 ): Promise<void> {
-  return downloadXLSX(filename, CUSTOMER_EXPORT_COLUMNS, buildCustomerExportRows(customers, loyaltyByCustomer), "Customers");
+  return downloadXLSX(filename, CUSTOMER_EXPORT_COLUMNS, buildCustomerExportRows(customers, loyaltyByCustomer, originStoreName), "Customers");
 }

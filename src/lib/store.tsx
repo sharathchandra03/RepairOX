@@ -1273,6 +1273,7 @@ function rowToCustomer(r: any): Customer {
     type: r.type ?? "personal",
     source: r.source ?? undefined,
     captureSource: r.capture_source ?? undefined,
+    originBranchId: r.origin_branch_id ?? null,
     groupIds: Array.isArray(r.group_ids) ? r.group_ids : [],
     companyId: r.company_id ?? undefined,
     firstName: r.first_name ?? "",
@@ -1305,6 +1306,7 @@ function customerToRow(c: Customer): Record<string, unknown> {
     type: c.type || "personal",
     source: c.source || null,
     capture_source: c.captureSource || null,
+    origin_branch_id: c.originBranchId || null,
     group_ids: c.groupIds ?? [],
     company_id: c.companyId || null,
     first_name: c.firstName || null,
@@ -4202,7 +4204,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /* ── Customer actions (DB-first) ── */
-  const addCustomer = useCallback(async (customer: Customer): Promise<Customer | null> => {
+  const addCustomer = useCallback(async (input: Customer): Promise<Customer | null> => {
+    // ORIGIN STORE: stamp from the store the user is working in when the caller
+    // did not pass one (a lead passes its own store). Immutable after create.
+    const customer: Customer = input.originBranchId
+      ? input
+      : { ...input, originBranchId: activeStoreIdRef.current ?? null };
     if (shouldUseDb()) {
       let row = customerToRow(customer);
       let res = await db.from("customers").insert(row).select("*").single();
