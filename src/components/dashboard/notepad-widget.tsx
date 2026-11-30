@@ -170,7 +170,7 @@ function NoteCard({
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => title !== note.title && onChange({ title })}
           placeholder="Title"
-          className="w-full bg-transparent text-[13px] font-bold text-foreground placeholder:font-medium placeholder:text-muted-foreground/60 focus:outline-none"
+          className="w-full bg-transparent text-[13px] font-bold text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
         />
         <div className="flex shrink-0 items-center gap-0.5">
           {note.pinnedAt && (

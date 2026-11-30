@@ -502,7 +502,7 @@ function DeviceCard({
                     invalidEstimate ? "border-rose-400 focus-within:ring-rose-200" : "border-emerald-300 focus-within:border-emerald-500 focus-within:ring-emerald-200/70",
                   )}>
                     <span className="grid w-12 shrink-0 place-items-center bg-gradient-to-br from-emerald-500 to-emerald-600 text-[17px] font-extrabold leading-none text-white">₹</span>
-                    <input className="min-w-0 flex-1 bg-transparent px-3.5 text-[15px] font-bold tabular-nums text-emerald-900 outline-none placeholder:font-medium placeholder:text-emerald-700/40" value={device.estimate ?? ""} onChange={(e) => onChange({ estimate: e.target.value === "" ? null : Number(e.target.value.replace(/[^0-9.]/g, "")) })} placeholder="0" inputMode="decimal" />
+                    <input className="min-w-0 flex-1 bg-transparent px-3.5 text-[15px] font-bold tabular-nums text-emerald-900 outline-none placeholder:text-emerald-700/40" value={device.estimate ?? ""} onChange={(e) => onChange({ estimate: e.target.value === "" ? null : Number(e.target.value.replace(/[^0-9.]/g, "")) })} placeholder="0" inputMode="decimal" />
                   </div>
                 </Field>
                 <Field label="Discount" error={invalidDiscount ? "Enter a valid amount." : undefined}>
@@ -516,7 +516,7 @@ function DeviceCard({
                       title="Click to switch between ₹ amount and % discount">
                       {device.discountType === "percent" ? "%" : "₹"}
                     </button>
-                    <input className="min-w-0 flex-1 bg-transparent px-3.5 text-[15px] font-bold tabular-nums text-amber-900 outline-none placeholder:font-medium placeholder:text-amber-700/40" value={device.discount ?? ""} onChange={(e) => onChange({ discount: e.target.value === "" ? null : Number(e.target.value.replace(/[^0-9.]/g, "")) })} placeholder="0" inputMode="decimal" />
+                    <input className="min-w-0 flex-1 bg-transparent px-3.5 text-[15px] font-bold tabular-nums text-amber-900 outline-none placeholder:text-amber-700/40" value={device.discount ?? ""} onChange={(e) => onChange({ discount: e.target.value === "" ? null : Number(e.target.value.replace(/[^0-9.]/g, "")) })} placeholder="0" inputMode="decimal" />
                   </div>
                 </Field>
               </div>
