@@ -161,7 +161,7 @@ export function AgentPicker({
         className={cn(triggerCls(open, invalid), (disabled || locked) && "cursor-not-allowed bg-muted/40")}
         aria-haspopup="listbox" aria-expanded={open}
       >
-        <span className={cn("flex min-w-0 items-center gap-1.5 truncate text-left", !selectedName && "text-muted-foreground")}>
+        <span className={cn("flex min-w-0 items-center gap-1.5 truncate text-left", selectedName ? "rox-filled-text" : "rox-placeholder-text")}>
           {selectedName ? (
             <>
               <Avatar name={selectedName} src={selectedAgent?.avatarUrl} size={18} />
@@ -280,7 +280,7 @@ function MiniSelect({
   return (
     <>
       <button ref={triggerRef} type="button" onClick={toggle} disabled={disabled} className={cn(triggerCls(open), disabled && "cursor-not-allowed opacity-50")}>
-        <span className={cn("truncate text-left", !selected && "text-muted-foreground")}>{selected?.name || placeholder}</span>
+        <span className={cn("truncate text-left", selected ? "rox-filled-text" : "rox-placeholder-text")}>{selected?.name || placeholder}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {mounted && open && createPortal(

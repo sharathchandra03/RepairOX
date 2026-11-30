@@ -112,7 +112,7 @@ function EditSelect({ field, value, onChange, extra = [] }: { field: LeadFieldKe
   return (
     <div className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} className={cn("flex h-9 w-full items-center justify-between gap-2 rounded-lg border bg-card px-2.5 text-[13px] transition", open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : "border-border")}>
-        <span className={cn("truncate text-left", !value && "text-muted-foreground")}>{value || "Select…"}</span>
+        <span className={cn("truncate text-left", value ? "rox-filled-text" : "rox-placeholder-text")}>{value || "Select…"}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
       </button>
       {open && (

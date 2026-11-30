@@ -326,7 +326,7 @@ export function DateTimeField({
           className,
         )}
       >
-        <span className={cn("truncate text-left", !value && "text-muted-foreground")}>{label || placeholder}</span>
+        <span className={cn("truncate text-left", value ? "rox-filled-text" : "rox-placeholder-text")}>{label || placeholder}</span>
         <CalendarClock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </button>
 

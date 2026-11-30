@@ -157,7 +157,7 @@ export function WindowPickerField({ value, onChange, defaultDate, defaultTime, p
       <button type="button" disabled={disabled} onClick={(e) => { e.stopPropagation(); if (!disabled) setOpen(true); }}
         className={cn("flex h-[38px] w-full items-center justify-between gap-2 rounded-xl border bg-card px-3 text-[13px] transition-all",
           open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : "border-input hover:border-[#4361EE]/40", disabled && "cursor-not-allowed opacity-50", className)}>
-        <span className={cn("truncate text-left", !value && "text-muted-foreground")}>{value || placeholder}</span>
+        <span className={cn("truncate text-left", value ? "rox-filled-text" : "rox-placeholder-text")}>{value || placeholder}</span>
         <span className="flex shrink-0 items-center gap-1">
           {value && !disabled ? <span role="button" tabIndex={0} aria-label="Clear window" onClick={(e) => { e.stopPropagation(); onChange(""); }}
             className="grid h-5 w-5 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-3 w-3" /></span> : null}

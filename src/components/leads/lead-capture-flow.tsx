@@ -199,7 +199,7 @@ function ConfigurableSelect({
             open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : invalid ? "border-rose-300" : "border-input hover:border-[#4361EE]/40",
           )}
         >
-          <span className={cn("flex min-w-0 items-center gap-1.5 text-left", !value && "text-muted-foreground")}>
+          <span className={cn("flex min-w-0 items-center gap-1.5 text-left", value ? "rox-filled-text" : "rox-placeholder-text")}>
             {value && glyphFor && <span className="shrink-0 leading-none">{glyphFor(value)}</span>}
             <span className="truncate">{value ? label(value) : (placeholder || "Select…")}</span>
           </span>

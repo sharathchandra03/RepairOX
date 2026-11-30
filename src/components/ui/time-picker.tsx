@@ -236,7 +236,7 @@ export function TimePicker({
         )}
         aria-label="Select time"
       >
-        <span className={cn(shown ? "text-foreground" : "text-muted-foreground")}>{shown || placeholder}</span>
+        <span className={cn(shown ? "rox-filled-text" : "rox-placeholder-text")}>{shown || placeholder}</span>
         <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
       </button>
 

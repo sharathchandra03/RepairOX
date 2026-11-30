@@ -52,7 +52,7 @@ function ItemCombo({ value, items, show, onPick, disabled, taken }: {
         <button type="button" disabled={disabled} onClick={toggle} title={cur ? `${cur.id} · ${cur.name}` : undefined}
           className={cn("flex h-[40px] w-full items-center justify-between gap-2 rounded-lg border bg-card px-2.5 text-left text-[13px] transition disabled:cursor-not-allowed disabled:bg-muted/50",
             open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : "border-input hover:border-[#4361EE]/40")}>
-          <span className={cn("truncate", !cur && "text-muted-foreground")}>{cur ? (show === "id" ? cur.id : cur.name) : "Select"}</span>
+          <span className={cn("truncate", cur ? "rox-filled-text" : "rox-placeholder-text")}>{cur ? (show === "id" ? cur.id : cur.name) : "Select"}</span>
           <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
         </button>
       )}

@@ -144,7 +144,7 @@ export function LeadStoreModeSection({ canEdit = true }: { canEdit?: boolean }) 
                   )}
                 >
                   <Store className="h-3.5 w-3.5 text-[#4361EE]" />
-                  <span className="max-w-[180px] truncate">{defaultStore?.name || "Select a store…"}</span>
+                  <span className={cn("max-w-[180px] truncate", defaultStore?.name ? "rox-filled-text" : "rox-placeholder-text")}>{defaultStore?.name || "Select a store…"}</span>
                   {canEdit && <ChevronDown className="h-3.5 w-3.5" />}
                 </button>
               )}

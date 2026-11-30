@@ -44,7 +44,7 @@ export function InlineCombo({
             invalid && !open && "border-rose-400 hover:border-rose-400"
           )}
         >
-          <span className={cn("truncate", !value && "text-muted-foreground")}>{value || placeholder}</span>
+          <span className={cn("truncate", value ? "rox-filled-text" : "rox-placeholder-text")}>{value || placeholder}</span>
           <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
         </button>
       )}
