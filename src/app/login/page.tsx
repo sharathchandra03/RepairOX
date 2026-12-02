@@ -55,6 +55,10 @@ export default function LoginPage() {
   // account was used on another device (single-device login). Read from the URL
   // on mount — no Suspense boundary needed — then clean the query string.
   useEffect(() => {
+    // Warm the welcome route so it opens instantly after sign-in.
+    router.prefetch("/workspaces");
+  }, [router]);
+  useEffect(() => {
     if (typeof window === "undefined") return;
     const reason = new URLSearchParams(window.location.search).get("reason");
     if (reason === "signed-in-elsewhere") {
@@ -76,7 +80,7 @@ export default function LoginPage() {
       setError(LOGIN_ERRORS[result.reason] ?? "Unable to sign in.");
       return;
     }
-    router.push(result.landingHref);
+    router.replace(result.landingHref);
   }
 
   return (

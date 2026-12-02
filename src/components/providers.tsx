@@ -1,7 +1,7 @@
 "use client";
 
-import { type ReactNode } from "react";
-import { PermissionsProvider } from "@/lib/permissions-context";
+import { Fragment, type ReactNode } from "react";
+import { PermissionsProvider, usePermissions } from "@/lib/permissions-context";
 import { ThemeProvider } from "@/lib/theme-context";
 import { StoreProvider } from "@/lib/store";
 import { StoreProvider as ActiveStoreProvider } from "@/lib/store-context";
@@ -17,6 +17,18 @@ import { InventoryOpsProvider } from "@/lib/inventory-ops-context";
 import { AccountingProvider } from "@/lib/accounting-service";
 import { Toaster } from "@/components/ui/toaster";
 
+/**
+ * Every data provider loads its data in an effect gated on `authReady`, which
+ * flips true once at page load (usually BEFORE anyone signs in) and never
+ * changes again. Keying the data tree by the signed-in user id remounts it on
+ * login / logout / user switch, so each provider performs a fresh load with a
+ * valid session (no reload needed) and never shows the previous user's data.
+ */
+function SessionScope({ children }: { children: ReactNode }) {
+  const { currentUser } = usePermissions();
+  return <Fragment key={currentUser?.id ?? "anon"}>{children}</Fragment>;
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <PermissionsProvider>
@@ -28,6 +40,7 @@ export function Providers({ children }: { children: ReactNode }) {
             store so reads can be filtered and writes stamped to the currently
             selected store, and above everything that renders the header
             selector / owner dashboard. */}
+        <SessionScope>
         <ActiveStoreProvider>
         <StoreProvider>
         <TicketFieldOptionsProvider>
@@ -52,6 +65,7 @@ export function Providers({ children }: { children: ReactNode }) {
         </TicketFieldOptionsProvider>
         </StoreProvider>
         </ActiveStoreProvider>
+        </SessionScope>
         {/* App-wide toast channel — surfaces background failures (e.g. failed
             Supabase saves) that would otherwise fail silently. */}
         <Toaster />

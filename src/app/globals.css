@@ -1888,5 +1888,5 @@ td[data-empty-pill] > * { margin-left: auto !important; margin-right: auto !impo
   80% { transform: rotate(6deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .animate-\[wave_1\.8s_ease-in-out_1_2\.3s\] { animation: none !important; }
+  .animate-\[wave_1\.2s_ease-in-out_1_1\.1s\] { animation: none !important; }
 }

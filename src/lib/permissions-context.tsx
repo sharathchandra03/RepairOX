@@ -962,7 +962,11 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       if (!account) { await supabase.auth.signOut(); return { ok: false, reason: "not_found" }; }
       if (!account.loginEnabled) { await supabase.auth.signOut(); return { ok: false, reason: "login_disabled" }; }
       if (account.status === "suspended") { await supabase.auth.signOut(); return { ok: false, reason: "suspended" }; }
-      await refreshTeamFromDb();
+      // Don't block the redirect on the full team fetch: seed the signed-in
+      // account right away (so currentUser resolves instantly) and refresh the
+      // whole directory in the background.
+      setTeam((prev) => (prev.some((m) => m.id === account.id) ? prev : [...prev, account]));
+      void refreshTeamFromDb();
       setCurrentUserEmail(account.email);
       setPreviewRoleId(null);
       // Auto-reset demo data on every login for demo users

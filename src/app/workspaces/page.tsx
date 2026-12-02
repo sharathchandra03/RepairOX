@@ -12,9 +12,9 @@ import type { WorkspaceId } from "@/lib/permissions";
 /* Welcome screen — plays right after login, then opens Shop Management for
    users who can reach it, otherwise their first permitted module. */
 
-const SHOW_MS = 3600;          // time on screen before the exit transition
-const LEAVE_MS = 500;          // exit zoom/fade
-const SHOW_MS_REDUCED = 900;
+const SHOW_MS = 1750;          // time on screen before the exit transition
+const LEAVE_MS = 450;          // exit zoom/fade
+const SHOW_MS_REDUCED = 700;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const MODULE_ICON: Record<WorkspaceId, { icon: LucideIcon; tone: string }> = {
@@ -81,7 +81,7 @@ export default function WelcomePage() {
         aria-hidden
         initial={reduce ? false : { opacity: 0, scale: 0.6 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 1.4, ease: EASE }}
+        transition={{ duration: 0.9, ease: EASE }}
         className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#4361EE]/20 blur-[90px]"
       />
 
@@ -107,7 +107,7 @@ export default function WelcomePage() {
               className="absolute h-28 w-28 rounded-full border-2 border-[#4361EE]/40"
               initial={{ scale: 0.6, opacity: 0 }}
               animate={{ scale: 2.2, opacity: [0, 0.6, 0] }}
-              transition={{ delay: 0.5 + i * 0.6, duration: 2, ease: "easeOut", repeat: Infinity, repeatDelay: 0.2 }}
+              transition={{ delay: 0.2 + i * 0.35, duration: 1.4, ease: "easeOut", repeat: Infinity, repeatDelay: 0.2 }}
             />
           ))}
           {/* orbit ring */}
@@ -115,7 +115,7 @@ export default function WelcomePage() {
             aria-hidden
             initial={reduce ? false : { opacity: 0, scale: 0.7 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.5, duration: 0.8, ease: EASE }}
+            transition={{ delay: 0.2, duration: 0.5, ease: EASE }}
             className="absolute inset-0 rounded-full border border-dashed border-[#4361EE]/30"
           />
           <motion.div
@@ -135,7 +135,7 @@ export default function WelcomePage() {
                   <motion.span
                     initial={reduce ? false : { scale: 0, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 220, damping: 14, delay: 0.9 + i * 0.2 }}
+                    transition={{ type: "spring", stiffness: 220, damping: 14, delay: 0.4 + i * 0.1 }}
                     className="-ml-4 -mt-4 block"
                   >
                     <motion.span
@@ -163,7 +163,7 @@ export default function WelcomePage() {
         <motion.p
           initial={reduce ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5, duration: 0.6, ease: EASE }}
+          transition={{ delay: 0.2, duration: 0.4, ease: EASE }}
           className="mt-4 text-[13px] font-semibold uppercase tracking-[0.28em] text-brand-700"
         >
           Welcome to
@@ -180,7 +180,7 @@ export default function WelcomePage() {
               aria-hidden
               initial={reduce ? false : { opacity: 0, y: 32, filter: "blur(8px)" }}
               animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              transition={{ delay: 0.7 + i * 0.07, duration: 0.6, ease: EASE }}
+              transition={{ delay: 0.3 + i * 0.045, duration: 0.45, ease: EASE }}
               className={i >= 6 ? "brand-gradient-text" : "text-zinc-900"}
             >
               {ch}
@@ -192,19 +192,19 @@ export default function WelcomePage() {
               className="pointer-events-none absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/80 to-transparent"
               initial={{ left: "-40%" }}
               animate={{ left: "130%" }}
-              transition={{ delay: 1.5, duration: 0.9, ease: "easeInOut" }}
+              transition={{ delay: 0.75, duration: 0.6, ease: "easeInOut" }}
             />
           )}
         </h1>
 
         {/* Tagline */}
-        <div className="mt-3 flex items-center gap-2 text-[13px] font-medium text-zinc-500">
+        <div className="mt-2 flex items-center gap-2 text-[13px] font-medium text-zinc-500">
           {TAGLINE.map((w, i) => (
             <motion.span
               key={w}
               initial={reduce ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 1.5 + i * 0.12, duration: 0.45, ease: EASE }}
+              transition={{ delay: 0.7 + i * 0.07, duration: 0.35, ease: EASE }}
               className="flex items-center gap-2"
             >
               {i > 0 && <span className="h-1 w-1 rounded-full bg-[#4361EE]/50" />}
@@ -217,16 +217,16 @@ export default function WelcomePage() {
         <motion.p
           initial={reduce ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 2, duration: 0.6, ease: EASE }}
-          className="font-display mt-7 text-[26px] font-bold tracking-tight text-zinc-800 md:text-[30px]"
+          transition={{ delay: 0.9, duration: 0.45, ease: EASE }}
+          className="font-display mt-3 text-[26px] font-bold tracking-tight text-zinc-800 md:text-[30px]"
         >
-          <span className="mr-2 inline-block origin-[70%_70%] animate-[wave_1.8s_ease-in-out_1_2.3s]">{greetingEmoji()}</span>
+          <span className="mr-2 inline-block origin-[70%_70%] animate-[wave_1.2s_ease-in-out_1_1.1s]">{greetingEmoji()}</span>
           {greeting()}, <span className="brand-gradient-text font-extrabold">{first}</span>
         </motion.p>
         <motion.span
           initial={reduce ? false : { opacity: 0, scale: 0.85 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 2.2, type: "spring", stiffness: 240, damping: 18 }}
+          transition={{ delay: 1.05, type: "spring", stiffness: 240, damping: 18 }}
           className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#4361EE] px-3.5 py-1 text-[11.5px] font-bold uppercase tracking-[0.14em] text-white shadow-[0_10px_24px_-10px_rgba(67,97,238,0.8)]"
         >
           <Sparkles className="h-3 w-3" />
@@ -234,13 +234,13 @@ export default function WelcomePage() {
         </motion.span>
 
         {/* Your modules, ticked off one by one */}
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           {allowed.map((w, i) => (
             <motion.span
               key={w.id}
               initial={reduce ? false : { opacity: 0, scale: 0.8, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ delay: 2.3 + i * 0.25, type: "spring", stiffness: 260, damping: 18 }}
+              transition={{ delay: 1.15 + i * 0.1, type: "spring", stiffness: 260, damping: 18 }}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#4361EE]/20 bg-white/80 px-3 py-1 text-[12px] font-semibold text-zinc-700 shadow-sm backdrop-blur"
             >
               <span className="grid h-4 w-4 place-items-center rounded-full bg-emerald-500 text-white">
@@ -252,12 +252,12 @@ export default function WelcomePage() {
         </div>
 
         {/* Progress sweep */}
-        <div className="mt-7 h-1 w-60 overflow-hidden rounded-full bg-[#4361EE]/15">
+        <div className="mt-5 h-1 w-60 overflow-hidden rounded-full bg-[#4361EE]/15">
           <motion.div
             className="h-full rounded-full brand-gradient"
             initial={{ width: reduce ? "100%" : "0%" }}
             animate={{ width: "100%" }}
-            transition={{ duration: reduce ? 0.3 : (SHOW_MS - 300) / 1000, ease: "easeInOut" }}
+            transition={{ duration: reduce ? 0.3 : (SHOW_MS - 150) / 1000, ease: "easeInOut" }}
           />
         </div>
       </div>
