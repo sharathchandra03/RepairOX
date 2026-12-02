@@ -1890,3 +1890,12 @@ td[data-empty-pill] > * { margin-left: auto !important; margin-right: auto !impo
 @media (prefers-reduced-motion: reduce) {
   .animate-\[wave_1\.2s_ease-in-out_1_1\.1s\] { animation: none !important; }
 }
+
+/* Breathing "Add +" button: slow scale + soft brand halo that swells and fades. */
+@keyframes rox-breathe {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(67, 97, 238, 0.45); }
+  50% { transform: scale(1.045); box-shadow: 0 0 0 8px rgba(67, 97, 238, 0); }
+}
+.rox-breathe { animation: rox-breathe 2.8s ease-in-out infinite; }
+.rox-breathe:hover, .rox-breathe[aria-expanded="true"] { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .rox-breathe { animation: none; } }

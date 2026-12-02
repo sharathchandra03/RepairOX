@@ -13,9 +13,11 @@ import {
 } from "recharts";
 import {
   AlertOctagon, AlertTriangle, ArrowRight, Boxes, CheckCircle2, Clock, HeartPulse, IndianRupee, Info, LayoutDashboard,
-  PackageCheck, PlusCircle, Sparkles, Truck, Upload, Wallet, Zap,
+  PackageCheck, Plus, Sparkles, Truck, Upload, Wallet, Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dropdown, MenuItem } from "@/components/ui/dropdown";
+import { INVENTORY_ADD_MENU } from "@/lib/inventory-nav";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { Can } from "@/components/common/can";
 import { CAP, allow } from "@/lib/capabilities";
@@ -42,6 +44,7 @@ export default function StockSummaryPage() {
   const { invoices, stockMovements } = useStore();
   const { can } = usePermissions();
   const canLoss = allow(can, CAP.lossDamage.view);
+  const addItems = INVENTORY_ADD_MENU.filter((a) => !a.permission || a.permission.some((k) => can(k as never)));
   const { docs, serials, vendors } = useInventoryOps();
   const { stockItems, canViewCost } = useInventoryScope();
   const [movers, setMovers] = useState("fast");
@@ -68,8 +71,24 @@ export default function StockSummaryPage() {
         subtitle={`Inventory command centre${d.useCost ? "" : " · values at selling price"}`}
         actions={
           <>
+            {addItems.length > 0 && (
+              <Dropdown
+                align="right"
+                width="w-64"
+                trigger={({ toggle, open }) => (
+                  <Button onClick={toggle} aria-haspopup="menu" aria-expanded={open} className="rox-breathe gap-2"><Plus className="h-4 w-4" />Add</Button>
+                )}
+              >
+                {(close) => (
+                  <>
+                    {addItems.map((a) => (
+                      <MenuItem key={a.label} icon={a.icon} onClick={() => { close(); router.push(a.href); }}>{a.label}</MenuItem>
+                    ))}
+                  </>
+                )}
+              </Dropdown>
+            )}
             <Can permission={CAP.inventory.create}>
-              <Link href="/inventory/add-item"><Button className="gap-2"><PlusCircle className="h-4 w-4" />Add Item</Button></Link>
               <Link href="/inventory/import-export"><Button variant="outline" className="gap-2"><Upload className="h-4 w-4" />Import</Button></Link>
             </Can>
             <ExportMenu onExport={(f) => exportStock(stockItems, canViewCost, f)} />

@@ -115,17 +115,16 @@ export const INVENTORY_NAV: InvNavSection[] = [
   },
 ];
 export type InvAddItem = { label: string; href: string; icon: LucideIcon; permission?: readonly string[]; hint?: string };
-/** The global "+ Add" menu at the top of the Inventory sidebar. Each entry opens the canonical create flow. */
+/** The "+ Add" menu on Stock Summary. Only the create flows people use daily. */
 export const INVENTORY_ADD_MENU: InvAddItem[] = [
   { label: "Add Item", href: "/inventory/add-item", icon: PlusCircle, permission: CAP.inventory.create, hint: "New inventory master record" },
-  { label: "Add Supplier", href: "/inventory/vendors?new=1", icon: Truck, permission: CAP.inventory.vendors },
-  { label: "Add Customer", href: "/customers?new=1", icon: UserPlus, permission: CAP.customer.create },
+  { label: "Add Purchase", href: "/inventory/direct-purchase", icon: ShoppingCart, permission: CAP.inventory.purchase, hint: "Record stock bought from a supplier" },
   { label: "Create Purchase Order", href: "/inventory/purchase-orders/new", icon: ClipboardList, permission: CAP.inventory.purchase },
   { label: "Receive Stock (GRN)", href: "/inventory/receive-stock?new=1", icon: Recycle, permission: CAP.inventory.purchase },
+  { label: "Add Supplier", href: "/inventory/vendors?new=1", icon: Truck, permission: CAP.inventory.vendors },
   { label: "New Stock Transfer", href: "/inventory/transfers?new=1", icon: ArrowLeftRight, permission: CAP.inventory.transfer },
   { label: "Report Loss / Damage", href: "/inventory/loss-damage?new=1", icon: ShieldAlert, permission: CAP.lossDamage.report },
   { label: "Start Stock Audit", href: "/inventory/stock-count?new=1", icon: ClipboardCheck, permission: CAP.stockAudit.create },
-  { label: "Bulk Import / Export", href: "/inventory/import-export", icon: FileSpreadsheet },
 ];
 export function isInventoryPath(pathname: string): boolean {
   return pathname === "/inventory" || pathname.startsWith("/inventory/");
