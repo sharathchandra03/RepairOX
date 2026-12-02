@@ -67,6 +67,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowRight, User } from "lucide-react";
 import { cn, formatINR } from "@/lib/utils";
@@ -560,6 +561,7 @@ export function PerformanceTable({
    *  card grows down to the bottom gap and the Total footer sits at the very
    *  bottom (collapsed "work mode"). When false the table is content-driven. */
   fillViewport = false,
+  toolsHost = null,
 }: {
   rows: PerfRow[];
   rowKind: "agent" | "period";
@@ -570,6 +572,8 @@ export function PerformanceTable({
   firstColLabel: string;
   emptyText?: string;
   fillViewport?: boolean;
+  /** When set, Customize/Freeze render here (portal) instead of above the table. */
+  toolsHost?: HTMLElement | null;
 }) {
   const isAgent = rowKind === "agent";
   const totals = sumPerfRows(rows);
@@ -725,10 +729,15 @@ export function PerformanceTable({
   return (
     <div>
       {/* Personal table tools — SAME controls as the Lead Table. */}
-      <div className="mb-2 hidden items-center justify-end gap-2 md:flex">
-        <CustomizeColumnsMenu columns={orderedColumns} state={columnOrder} />
-        <FreezeColumnsMenu columns={orderedColumns} state={frozen} independent />
-      </div>
+      {(() => {
+        const tools = (
+          <div className={cn("items-center gap-2 md:flex", toolsHost ? "flex" : "mb-2 hidden justify-end")}>
+            <CustomizeColumnsMenu columns={orderedColumns} state={columnOrder} />
+            <FreezeColumnsMenu columns={orderedColumns} state={frozen} independent />
+          </div>
+        );
+        return toolsHost ? createPortal(tools, toolsHost) : tools;
+      })()}
 
       <div
         ref={cardRef}

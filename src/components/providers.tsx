@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { PermissionsProvider, usePermissions } from "@/lib/permissions-context";
 import { ThemeProvider } from "@/lib/theme-context";
 import { StoreProvider } from "@/lib/store";
@@ -26,7 +27,13 @@ import { Toaster } from "@/components/ui/toaster";
  */
 function SessionScope({ children }: { children: ReactNode }) {
   const { currentUser } = usePermissions();
-  return <Fragment key={currentUser?.id ?? "anon"}>{children}</Fragment>;
+  const pathname = usePathname();
+  // On the login screen the key is FIXED, so the session changing mid-sign-in
+  // (or a restored session) never remounts the form — no blank flash, no wiped
+  // password. Leaving /login switches to the user id, so the data tree mounts
+  // fresh with a valid session on the page we land on (no reload needed).
+  const key = pathname === "/login" ? "login" : currentUser?.id ?? "anon";
+  return <Fragment key={key}>{children}</Fragment>;
 }
 
 export function Providers({ children }: { children: ReactNode }) {

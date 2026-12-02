@@ -172,12 +172,16 @@ export default function AgentPerformancePage() {
   // from the Leads "view" tier). Mirrors the topbar AgentScopeSelector guard.
   // They still see the shared read-only leaderboard; they just can't switch
   // agents or scope to the All-Agents comparison.
-  const canCrossAgent = canAll && !currentUserIsSalesAgent(activeStoreId);
+  // An owner who is ALSO an eligible Sales Agent (owns leads) must still get
+  // the All-Agents view: full access (owner roles) overrides the Sales-Agent guard. A plain Sales Agent holding
+  // only a coarse reporting key stays own-scope.
+  const canCrossAgent = canAll && (!currentUserIsSalesAgent(activeStoreId) || can("full_access"));
   // Everyone past the Restricted guard can see the SHARED leaderboard + toggle
   // to the All-Agents ranked table (including an individual Sales Agent, so
   // they can see where they rank). This is distinct from canCrossAgent, which
   // only gates picking/drilling into ANOTHER agent's individual data.
-  const canViewLeaderboard = canAll || canOwn;
+  // Sales Agents (own-scope) do NOT see other agents' leaderboard.
+  const canViewLeaderboard = canCrossAgent;
 
   // A deep link (?agent=<id>&view=individual) opens the Individual view for a
   // specific agent — used by the drill-down route and external links. Only an
@@ -206,6 +210,8 @@ export default function AgentPerformancePage() {
   const [perf, setPerf] = useState<PerfFilters>(EMPTY_PERF_FILTERS);
   const [agentFilter, setAgentFilter] = useState<string>("");   // All-Agents row filter
   const [showFilters, setShowFilters] = useState(false);
+  // Host element (next to Filters) where the table's Customize/Freeze tools render.
+  const [toolsHost, setToolsHost] = useState<HTMLElement | null>(null);
   // Per-user Collapse/Expand of the control area ABOVE the filter strip (page
   // header + the four KPI cards) so the agent table can fill the viewport.
   // Presentation only — never touches period/store/filter state.
@@ -246,7 +252,7 @@ export default function AgentPerformancePage() {
     // Only the OWNER lens drives the tab here. An individual Sales Agent has no
     // lens (canViewAsAgent is false in the context), so leave their own toggle
     // choice alone — they may sit on All Agents or Individual as they please.
-    if (!canCrossAgent) return;
+    if (!canCrossAgent) { setTab("individual"); return; }
     if (viewAsAgentId) { setScopeAgentId(viewAsAgentId); setTab("individual"); }
     else { setTab("all"); }
   }, [viewAsAgentId, canCrossAgent]);
@@ -262,8 +268,13 @@ export default function AgentPerformancePage() {
      their home store = Indiranagar when Indiranagar is selected — is included.
      In All Shops (activeStoreId null) the scope is org-wide. */
   const eligibleAgents = useMemo(
-    () => agentsForStore(salesAgents, isAllShops ? undefined : (activeStoreId ?? undefined)),
-    [salesAgents, isAllShops, activeStoreId],
+    // Performance rows are for people on the Sales Agent ROLE only — owners /
+    // managers who happen to hold the lead-owner permission are never listed.
+    // Centralized (Single-Store lead mode): the sales team is org-wide, so the
+    // header's operational store must NOT narrow the agent list.
+    () => agentsForStore(salesAgents, isAllShops || leadMode.isSingle ? undefined : (activeStoreId ?? undefined))
+      .filter((a) => a.roleId === "sales_agent" || /^\s*sales[\s_-]*agents?\s*$/i.test(a.roleLabel ?? "")),
+    [salesAgents, isAllShops, activeStoreId, leadMode.isSingle],
   );
 
   /* The signed-in agent's own identity row. */
@@ -399,6 +410,7 @@ export default function AgentPerformancePage() {
   /* The shared Store + Filters control row (used by both tabs). */
   const filterControls = (
     <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+      <div ref={setToolsHost} className="contents" />
       {leadMode.isMulti && <StoreMultiSelect value={storeFilter} onChange={setStoreFilter} />}
       <button
         onClick={() => setShowFilters((s) => !s)}
@@ -502,7 +514,11 @@ export default function AgentPerformancePage() {
 
         {/* Secondary date strip + Store/Filters + the ONE Collapse control */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {dateControl}
+          <div className="flex flex-wrap items-center gap-3">
+            {dateControl}
+            {workspace.collapsed && canCrossAgent && <AgentScopePicker agents={eligibleAgents} selectedId={scopedAgent.id} onSelect={(id) => { setScopeAgentId(id); setViewAsAgent(id); }} />}
+            {workspace.collapsed && tabToggle}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {filterControls}
             <WorkspaceCollapseBar
@@ -520,6 +536,7 @@ export default function AgentPerformancePage() {
 
         {/* Monthly performance table */}
         <PerformanceTable
+          toolsHost={toolsHost}
           rows={agentMonths}
           rowKind="period"
           firstColLabel="Month"
@@ -590,7 +607,10 @@ export default function AgentPerformancePage() {
       {canAll ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {dateControl}
+            <div className="flex flex-wrap items-center gap-3">
+              {dateControl}
+              {workspace.collapsed && tabToggle}
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               {filterControls}
               <WorkspaceCollapseBar
@@ -620,6 +640,7 @@ export default function AgentPerformancePage() {
       )}
 
       <PerformanceTable
+          toolsHost={toolsHost}
         rows={rankedRows}
         rowKind="agent"
         firstColLabel="Agent Name"

@@ -322,6 +322,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     initialisedFor.current = identity;
 
     let active = true;
+    let done = false;
     (async () => {
       const [next, prefixes] = await Promise.all([loadStores(), loadPrefixes()]);
       if (!active) return;
@@ -359,8 +360,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // shows the current store (and the link is shareable/bookmarkable).
       writeStoreParam(paramForStoreId(initial, next));
       setReady(true);
+      done = true;
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      // Cancelled before it finished (a dependency changed mid-load, e.g. the
+      // role grants / team list arriving right after sign-in): forget the mark
+      // so the re-run actually loads instead of skipping and leaving no stores.
+      if (!done && initialisedFor.current === identity) initialisedFor.current = null;
+    };
   }, [authReady, currentUser?.id, loadStores, loadPrefixes, storageKey, canCrossBranch, resolveHomeStoreId]);
 
   /* ── Persist the selection so it survives refresh + navigation ──

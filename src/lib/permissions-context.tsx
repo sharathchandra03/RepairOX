@@ -957,7 +957,12 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
         return { ok: false, reason: "bad_password" };
       }
       // Load the linked profile to drive permissions + landing.
-      const { data: rows } = await supabase.from("staff").select("*").ilike("email", norm).limit(1);
+      // Load the profile AND the role grants together, so the app opens with
+      // the signed-in user's real permissions (no reload needed to see data).
+      const [{ data: rows }] = await Promise.all([
+        supabase.from("staff").select("*").ilike("email", norm).limit(1),
+        loadAccessFromDb(),
+      ]);
       const account = rows && rows[0] ? rowToStaff(rows[0] as StaffRow) : null;
       if (!account) { await supabase.auth.signOut(); return { ok: false, reason: "not_found" }; }
       if (!account.loginEnabled) { await supabase.auth.signOut(); return { ok: false, reason: "login_disabled" }; }
@@ -997,7 +1002,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       trackDemoVisit();
     }
     return { ok: true, account: { ...acc, lastLogin: now }, landingHref: acc.roleId === "ninja" ? "/ninja" : computeLandingHref(allowedWorkspacesForRole(acc.roleId)) };
-  }, [team, allowedWorkspacesForRole, refreshTeamFromDb]);
+  }, [team, allowedWorkspacesForRole, refreshTeamFromDb, loadAccessFromDb]);
 
   const logout = useCallback(() => {
     if (isSupabaseConfigured && supabase) supabase.auth.signOut();

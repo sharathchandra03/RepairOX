@@ -34,6 +34,7 @@ import { PERMISSION_GROUPS, WORKSPACES, type PermissionKey, type RoleDef, type W
 import { usePermissions, resolveGrantedKeys } from "@/lib/permissions-context";
 import { PERMISSION_MODULES, allModuleKeys, type ModuleDef } from "@/lib/permission-levels";
 import { cn } from "@/lib/utils";
+import { InfoHint } from "@/components/ui/info-hint";
 
 const KEY_LABEL: Record<string, string> = Object.fromEntries(
   PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => [p.key, p.label]))
@@ -305,6 +306,41 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
 }
 
 /* ═══════════════════════════ PERMISSIONS TAB ═════════════════════════════ */
+/* Plain-language help for each level, shown in the column tooltips and as the
+   group headings inside an expanded module. */
+const TIER_HELP: Record<Tier | "special", { title: string; text: string }> = {
+  view: { title: "View", text: "See only. They can open and read these screens but can't change anything." },
+  update: { title: "Update", text: "Day-to-day work: create and edit records. Also includes everything in View." },
+  manage: { title: "Manage", text: "Control: delete, approve, assign and configure. Also includes View and Update." },
+  special: { title: "Special", text: "High-risk, owner-level actions. Not part of any column — tick them one by one." },
+};
+/* Keys that expose money/cost data or can't easily be undone get a flag so the
+   admin notices them before granting. Label-based on purpose (labels are the
+   human meaning of each key). */
+const SENSITIVE_RE = /delete|void|reset|destructive|impersonate|backdate|cost|salary|payroll|profit|margin|revenue|merge|reverse|override|above limit|deactivate|settle|reconcile|bank transfer|reopen/i;
+/* key → every module that lists it, so we can say "also in Deals". */
+const KEY_MODULES: Record<string, string[]> = (() => {
+  const map: Record<string, string[]> = {};
+  for (const m of PERMISSION_MODULES) for (const k of allModuleKeys(m)) (map[k] ??= []).push(m.label);
+  return map;
+})();
+const ALL_MODULE_KEYS: PermissionKey[] = Array.from(new Set(PERMISSION_MODULES.flatMap((m) => allModuleKeys(m))));
+/** Short plain summary of what a role gets in one module. */
+function moduleSummary(m: ModuleDef, g: Set<PermissionKey>): { label: string; tone: string } {
+  const keys = allModuleKeys(m);
+  const on = keys.filter((k) => g.has(k)).length;
+  if (on === 0) return { label: "No access", tone: "bg-zinc-100 text-zinc-500 ring-zinc-200" };
+  if (on === keys.length) return { label: "Full control", tone: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
+  const full = (t: Tier) => { const st = tierState(m, t, g); return st === "on" || st === "none"; };
+  const extra = specialKeys(m).filter((k) => g.has(k)).length;
+  const lower = keys.filter((k) => !specialKeys(m).includes(k));
+  const lowerOn = lower.filter((k) => g.has(k)).length;
+  if (lowerOn === lower.length) return { label: extra ? `Manage + ${extra} special` : "Manage", tone: "bg-[#EEF1FD] text-[#3A4DBB] ring-[#4361EE]/25" };
+  const only = (ts: Tier[]) => lower.every((k) => ts.some((t) => tierKeys(m, t).includes(k)) ? g.has(k) : !g.has(k));
+  if (extra === 0 && full("view") && only(["view", "update"])) return { label: "View + Update", tone: "bg-sky-50 text-sky-700 ring-sky-200" };
+  if (extra === 0 && full("view") && only(["view"])) return { label: "View only", tone: "bg-sky-50 text-sky-700 ring-sky-200" };
+  return { label: `Custom · ${on} of ${keys.length}`, tone: "bg-amber-50 text-amber-700 ring-amber-200" };
+}
 export function PermissionsTab({
   roleId, onRoleChange,
 }: {
@@ -314,7 +350,7 @@ export function PermissionsTab({
   const { allRoles, grants: saved, saveGrants, updateRoleWorkspaces } = usePermissions();
   const role = allRoles.find((r) => r.id === roleId) ?? allRoles[0];
   const locked = role.id === "platform_owner";
-
+  const ownerRole = isOwnerRoleId(role.id);
   const [draft, setDraft] = useState<Set<PermissionKey>>(() => resolveGrantedKeys(saved, role.id));
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -323,7 +359,10 @@ export function PermissionsTab({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [pendingRole, setPendingRole] = useState<string | null>(null);
-
+  // Non-owner roles have no full_access key: "Superuser" there means "every
+  // permission ticked". Turning it off keeps the ticks but unlocks the list so
+  // the admin can untick what they don't want (instead of wiping everything).
+  const [superOff, setSuperOff] = useState(false);
   // Re-seed whenever the role changes, or saved grants change while clean.
   useEffect(() => {
     if (!dirty) setDraft(resolveGrantedKeys(saved, role.id));
@@ -332,10 +371,17 @@ export function PermissionsTab({
     setDraft(resolveGrantedKeys(saved, role.id));
     setDirty(false);
     setError(null);
+    setSuperOff(false);
   }, [role.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  const hasAllKeys = ALL_MODULE_KEYS.every((k) => draft.has(k));
+  // Owner roles: Superuser = the full_access key. Others: every key ticked.
+  const superuser = locked || (ownerRole ? draft.has("full_access") : hasAllKeys && !superOff);
+  // While Superuser is on, every module shows fully ticked and can't be edited
+  // one by one — so the screen can never show "Superuser" next to empty rows.
+  const view = useMemo(() => (superuser ? new Set<PermissionKey>([...draft, ...ALL_MODULE_KEYS]) : draft), [superuser, draft]);
+  const editLocked = locked || superuser;
   function mutate(fn: (s: Set<PermissionKey>) => void) {
-    if (locked) return;
+    if (editLocked) return;
     setDraft((prev) => { const n = new Set(prev); fn(n); return n; });
     setDirty(true);
     setJustSaved(false);
@@ -354,29 +400,48 @@ export function PermissionsTab({
   function setTierAll(t: Tier, on: boolean) {
     for (const m of PERMISSION_MODULES) setTier(m, t, on);
   }
+  function setKeys(keys: PermissionKey[], on: boolean) {
+    mutate((s) => keys.forEach((k) => (on ? s.add(k) : s.delete(k))));
+  }
   function toggleKey(k: PermissionKey) {
     mutate((s) => { if (s.has(k)) s.delete(k); else s.add(k); });
   }
   function setSuperuser(on: boolean) {
-    mutate((s) => {
-      s.clear();
-      if (!on) return;
-      if (isOwnerRoleId(role.id)) s.add("full_access");
-      for (const m of PERMISSION_MODULES) allModuleKeys(m).forEach((k) => s.add(k));
+    if (locked) return;
+    setDraft((prev) => {
+      const n = new Set(prev);
+      if (on) {
+        ALL_MODULE_KEYS.forEach((k) => n.add(k));
+        if (ownerRole) n.add("full_access");
+      } else {
+        // Keep every tick; only drop the all-access switch.
+        n.delete("full_access");
+        ALL_MODULE_KEYS.forEach((k) => n.add(k));
+      }
+      return n;
     });
+    setSuperOff(!on);
+    setDirty(true);
+    setJustSaved(false);
   }
   function reset() {
     setDraft(resolveGrantedKeys(saved, role.id));
     setDirty(false);
     setError(null);
+    setSuperOff(false);
   }
   async function save() {
     setSaving(true);
     setError(null);
-    const res = await saveGrants(role.id, Array.from(draft));
+    // Superuser on → save it as exactly that: every key (+ full_access for owners).
+    const keys = new Set(draft);
+    if (superuser) { ALL_MODULE_KEYS.forEach((k) => keys.add(k)); if (ownerRole) keys.add("full_access"); }
+    const res = await saveGrants(role.id, Array.from(keys));
     setSaving(false);
     if (!res.ok) { setError(res.error ?? "Could not save. Please try again."); return; }
+    setDraft(keys);
     setDirty(false);
+    setSuperOff(false);
     setJustSaved(true);
     setTimeout(() => setJustSaved(false), 2200);
   }
@@ -385,27 +450,24 @@ export function PermissionsTab({
     if (dirty) setPendingRole(id);
     else onRoleChange(id);
   }
-
   const q = query.trim().toLowerCase();
   const rows = useMemo(() => {
     return PERMISSION_MODULES.map((m) => {
       const keys = allModuleKeys(m);
       if (!q) return { m, keys, matched: null as PermissionKey[] | null };
-      if (m.label.toLowerCase().includes(q)) return { m, keys, matched: null };
+      if (m.label.toLowerCase().includes(q) || m.blurb.toLowerCase().includes(q)) return { m, keys, matched: null };
       const matched = keys.filter((k) => (KEY_LABEL[k] ?? k).toLowerCase().includes(q));
       return matched.length ? { m, keys, matched } : null;
     }).filter(Boolean) as { m: ModuleDef; keys: PermissionKey[]; matched: PermissionKey[] | null }[];
   }, [q]);
-
   const headerState = (t: Tier) => {
-    const states = PERMISSION_MODULES.map((m) => tierState(m, t, draft)).filter((s) => s !== "none");
+    const states = PERMISSION_MODULES.map((m) => tierState(m, t, view)).filter((s) => s !== "none");
     if (states.length === 0) return { checked: false, indeterminate: false };
     const all = states.every((s) => s === "on");
     const any = states.some((s) => s !== "off");
     return { checked: all, indeterminate: any && !all };
   };
-  const superuser = isSuperuser(draft);
-
+  const GRID = "grid grid-cols-[1fr_repeat(3,96px)_32px] items-center gap-x-2";
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -430,7 +492,6 @@ export function PermissionsTab({
           </Can>
         </div>
       </div>
-
       {justSaved && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[12.5px] font-medium text-emerald-700">
           <CheckCircle2 className="h-4 w-4" /> Saved. Changes apply to everyone with the {role.label} role.
@@ -446,10 +507,12 @@ export function PermissionsTab({
           <Lock className="h-4 w-4" /> Platform Owner always has full access and can&apos;t be edited.
         </div>
       )}
-
       {/* Where this role can go */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
-        <span className="text-[12.5px] font-semibold text-zinc-700">Can open</span>
+        <span className="flex items-center gap-1 text-[12.5px] font-semibold text-zinc-700">
+          Can open
+          <InfoHint label="What is Can open?">Which parts of RepairOX this role sees in the menu. Permissions below decide what they can do inside.</InfoHint>
+        </span>
         {WORKSPACES.map((w) => {
           const checked = role.workspaces.includes(w.id);
           return (
@@ -468,15 +531,30 @@ export function PermissionsTab({
             </label>
           );
         })}
-        <span className="ml-auto flex items-center gap-2 text-[13px]">
+        <label className={cn("ml-auto flex items-center gap-2 text-[13px]", !locked && "cursor-pointer")}>
           <Checkbox checked={superuser} disabled={locked} aria-label="Superuser" onChange={setSuperuser} />
-          <span className="font-medium">Superuser</span>
-          <span className="hidden text-[12px] text-muted-foreground md:inline">every permission on</span>
-        </span>
+          <span className="flex items-center gap-1 font-semibold"><Crown className="h-3.5 w-3.5 text-amber-500" /> Superuser</span>
+          <InfoHint label="What is Superuser?">
+            {ownerRole
+              ? "Gives this role access to everything, including any permission added in future. Turn it off to choose permissions one by one."
+              : "Ticks every permission below. Turn it off to untick the ones this role shouldn't have."}
+          </InfoHint>
+        </label>
       </div>
-
+      {superuser && !locked && (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12.5px] font-medium text-amber-800">
+          <Crown className="h-4 w-4" /> Superuser is on — {role.label} can do everything. Turn Superuser off to choose permissions one by one.
+        </div>
+      )}
+      {/* How the columns work */}
+      <div className="grid gap-2 rounded-xl border border-[#4361EE]/15 bg-[#F5F7FF] px-4 py-3 text-[12px] text-zinc-600 sm:grid-cols-3">
+        {(["view", "update", "manage"] as Tier[]).map((t) => (
+          <p key={t}><span className="font-semibold text-[#3A4DBB]">{TIER_HELP[t].title}</span> — {TIER_HELP[t].text}</p>
+        ))}
+        <p className="sm:col-span-3 text-[11.5px] text-muted-foreground">Click any row to see exactly what each level allows, and tick or untick single permissions.</p>
+      </div>
       {/* Search + master checkboxes */}
-      <div className="grid grid-cols-[1fr_repeat(3,84px)_32px] items-center gap-x-2 px-4">
+      <div className={cn(GRID, "px-4")}>
         <Input
           iconLeft={<Search className="h-4 w-4" />}
           placeholder="Search permissions (e.g. inventory, discount, refund)"
@@ -485,39 +563,48 @@ export function PermissionsTab({
           className="h-10 max-w-md"
         />
         {TIERS.map((t) => {
-          const s = headerState(t.id);
+          const st = headerState(t.id);
           return (
-            <label key={t.id} title={`${t.hint} (all modules)`} className="flex cursor-pointer items-center justify-center gap-1.5 text-[13px] font-semibold">
-              <Checkbox checked={s.checked} indeterminate={s.indeterminate} disabled={locked} aria-label={`${t.label} all modules`} onChange={(v) => setTierAll(t.id, v)} />
+            <label key={t.id} className="flex cursor-pointer items-center justify-center gap-1.5 text-[13px] font-semibold">
+              <Checkbox checked={st.checked} indeterminate={st.indeterminate} disabled={editLocked} aria-label={`${t.label} all modules`} onChange={(v) => setTierAll(t.id, v)} />
               {t.label}
             </label>
           );
         })}
         <span />
       </div>
-
       <div className="space-y-2">
         {rows.map(({ m, keys, matched }) => {
           const expanded = open.has(m.id) || !!matched;
-          const shown = matched ?? keys;
+          const shown = new Set(matched ?? keys);
+          const summary = moduleSummary(m, view);
+          const groups: { id: Tier | "special"; keys: PermissionKey[] }[] = [
+            ...TIERS.map((t) => ({ id: t.id as Tier | "special", keys: tierKeys(m, t.id) })),
+            { id: "special" as const, keys: specialKeys(m) },
+          ].map((gr) => ({ ...gr, keys: gr.keys.filter((k) => shown.has(k)) })).filter((gr) => gr.keys.length > 0);
           return (
             <div key={m.id} className="rounded-xl border border-border bg-card shadow-sm">
               <div
-                className="grid cursor-pointer grid-cols-[1fr_repeat(3,84px)_32px] items-center gap-x-2 px-4 py-3"
+                className={cn(GRID, "cursor-pointer px-4 py-3")}
                 onClick={() => setOpen((p) => { const n = new Set(p); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })}
               >
                 <div className="min-w-0">
-                  <p className="truncate text-[14px] font-medium">{m.label}</p>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <p className="truncate text-[14px] font-medium">{m.label}</p>
+                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset", summary.tone)}>{summary.label}</span>
+                  </div>
+                  <p className="truncate text-[12px] text-muted-foreground" title={m.blurb}>{m.blurb}</p>
                 </div>
                 {TIERS.map((t) => {
-                  const s = tierState(m, t.id, draft);
+                  const st = tierState(m, t.id, view);
+                  const inc = tierKeys(m, t.id).map((k) => KEY_LABEL[k] ?? k);
                   return (
-                    <div key={t.id} className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-                      {s !== "none" && (
+                    <div key={t.id} className="flex justify-center" onClick={(e) => e.stopPropagation()} title={inc.length ? `${t.label} gives: ${inc.join(", ")}` : undefined}>
+                      {st !== "none" && (
                         <Checkbox
-                          checked={s === "on"}
-                          indeterminate={s === "some"}
-                          disabled={locked}
+                          checked={st === "on"}
+                          indeterminate={st === "some"}
+                          disabled={editLocked}
                           aria-label={`${m.label} ${t.label}`}
                           onChange={(v) => setTier(m, t.id, v)}
                         />
@@ -528,19 +615,51 @@ export function PermissionsTab({
                 <ChevronDown className={cn("h-4 w-4 justify-self-center text-zinc-400 transition-transform", expanded && "rotate-180")} />
               </div>
               {expanded && (
-                <div className="border-t border-border">
-                  <p className="px-4 pt-2.5 text-[12px] text-muted-foreground">{m.blurb}</p>
-                  <ul className="py-1">
-                    {shown.map((k) => (
-                      <li key={k} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted/40">
-                        <label className={cn("flex min-w-0 flex-1 items-center gap-3 text-[13.5px]", !locked && "cursor-pointer")}>
-                          <Checkbox checked={draft.has(k)} disabled={locked} aria-label={KEY_LABEL[k] ?? k} onChange={() => toggleKey(k)} />
-                          <span className="truncate">{KEY_LABEL[k] ?? k}</span>
-                        </label>
-                        <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{tierOfKey(m, k)}</span>
-                      </li>
-                    ))}
-                  </ul>
+                <div className="space-y-3 border-t border-border px-4 py-3">
+                  {groups.map((gr) => {
+                    const onCount = gr.keys.filter((k) => view.has(k)).length;
+                    const allOn = onCount === gr.keys.length;
+                    return (
+                      <div key={gr.id} className="rounded-lg border border-border/80">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/30 px-3 py-2">
+                          <p className="text-[12.5px]">
+                            <span className={cn("font-semibold", gr.id === "special" ? "text-amber-700" : "text-[#3A4DBB]")}>{TIER_HELP[gr.id].title}</span>
+                            <span className="text-muted-foreground"> — {TIER_HELP[gr.id].text}</span>
+                          </p>
+                          <span className="flex items-center gap-3 text-[11.5px] text-muted-foreground">
+                            {onCount} of {gr.keys.length} on
+                            {!editLocked && (
+                              <button type="button" className="font-medium text-[#4361EE] hover:underline" onClick={() => setKeys(gr.keys, !allOn)}>
+                                {allOn ? "Turn all off" : "Turn all on"}
+                              </button>
+                            )}
+                          </span>
+                        </div>
+                        <ul className="grid gap-x-4 py-1 sm:grid-cols-2">
+                          {gr.keys.map((k) => {
+                            const label = KEY_LABEL[k] ?? k;
+                            const others = (KEY_MODULES[k] ?? []).filter((x) => x !== m.label);
+                            return (
+                              <li key={k} className="flex items-center gap-2 px-3 py-2 hover:bg-muted/40">
+                                <label className={cn("flex min-w-0 flex-1 items-center gap-3 text-[13px]", !editLocked && "cursor-pointer")}>
+                                  <Checkbox checked={view.has(k)} disabled={editLocked} aria-label={label} onChange={() => toggleKey(k)} />
+                                  <span className="truncate" title={label}>{label}</span>
+                                </label>
+                                {SENSITIVE_RE.test(label) && (
+                                  <span className="shrink-0 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200" title="Money, cost or hard-to-undo action — grant carefully">Sensitive</span>
+                                )}
+                                {others.length > 0 && (
+                                  <span className="shrink-0 text-[10.5px] text-muted-foreground" title={`The same permission also appears under ${others.join(", ")} — changing it here changes it there too.`}>
+                                    also in {others[0]}{others.length > 1 ? ` +${others.length - 1}` : ""}
+                                  </span>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -552,7 +671,6 @@ export function PermissionsTab({
           </div>
         )}
       </div>
-
       <ConfirmDialog
         open={!!pendingRole}
         onClose={() => setPendingRole(null)}
