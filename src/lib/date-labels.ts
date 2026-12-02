@@ -13,10 +13,24 @@ export const shiftYm = (ym: string, d: number) => {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`;
 };
 
+/** Time-of-day bucket (device-local clock):
+ *  12:00 am – 12:00 pm → morning · 12:01 pm – 5:00 pm → afternoon · after 5:00 pm → evening. */
+function dayPart(d = new Date()): "morning" | "afternoon" | "evening" {
+  const m = d.getHours() * 60 + d.getMinutes();
+  if (m <= 12 * 60) return "morning";
+  if (m <= 17 * 60) return "afternoon";
+  return "evening";
+}
+
 /** Time-of-day greeting. */
 export function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const p = dayPart();
+  return p === "morning" ? "Good morning" : p === "afternoon" ? "Good afternoon" : "Good evening";
+}
+
+export function greetingEmoji() {
+  const p = dayPart();
+  return p === "morning" ? "☀️" : p === "afternoon" ? "🌤️" : "🌙";
 }
 
 /** "5 Mar 2026, 3:30 pm" (returns the input unchanged if unparsable). */

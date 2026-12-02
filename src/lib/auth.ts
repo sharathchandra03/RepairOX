@@ -99,15 +99,13 @@ export function normalizeEmail(email: string): string {
 export const DEFAULT_SEED_PASSWORD = "repairox123";
 
 /* ── Permission-driven landing ─────────────────────────────────────────────
-   The single rule that decides where a user lands after login:
-     • access to all modules      → module selection screen
-     • access to exactly one       → straight into that module
-     • access to some (2 of 3)      → highest-priority module (WORKSPACES order)
-   `allowed` is expected to already be in WORKSPACES priority order. */
+   Every user with at least one module lands on the Welcome screen (/workspaces),
+   which plays a short animation and then opens Shop Management (if permitted)
+   or the user's first permitted module (WORKSPACES priority order). */
 export function computeLandingHref(allowed: WorkspaceDef[]): string {
   if (!allowed || allowed.length === 0) return "/login";
-  if (allowed.length >= WORKSPACES.length) return "/workspaces";
-  if (allowed.length === 1) return allowed[0].homeHref;
-  return allowed[0].homeHref;
+  // Everyone with a module sees the Welcome animation first; /workspaces then
+  // forwards to Shop (when permitted) or their first permitted module.
+  return "/workspaces";
 }
 

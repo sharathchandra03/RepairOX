@@ -144,10 +144,6 @@ export function Topbar({
                       </span>
                     </MenuItem>
                   ))}
-                  <div className="my-1 h-px bg-border" />
-                  <MenuItem icon={LayoutGrid} onClick={() => { router.push("/workspaces"); close(); }}>
-                    All modules
-                  </MenuItem>
                 </>
               )}
             </Dropdown>
@@ -279,11 +275,6 @@ export function Topbar({
               <MenuItem icon={UserCog} onClick={() => { router.push("/account"); close(); }}>
                 My Account
               </MenuItem>
-              {allowed.length > 1 && (
-                <MenuItem icon={LayoutGrid} onClick={() => { router.push("/workspaces"); close(); }}>
-                  All modules
-                </MenuItem>
-              )}
 
               {/* Work Status + context actions. Separate from Online presence
                   (the green roster dot) — this is the user's WORK status,

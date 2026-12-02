@@ -1878,3 +1878,15 @@ html :where(input, textarea):where(:placeholder-shown) {
 /* Empty-value cells ("—", "-", "N/A") are centred in their column (see EmptyCellAligner). */
 td[data-empty-cell] { text-align: center; }
 td[data-empty-pill] > * { margin-left: auto !important; margin-right: auto !important; width: fit-content; max-width: 100%; }
+
+/* Welcome screen — greeting emoji wave (plays once) */
+@keyframes wave {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-14deg); }
+  40% { transform: rotate(12deg); }
+  60% { transform: rotate(-8deg); }
+  80% { transform: rotate(6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[wave_1\.8s_ease-in-out_1_2\.3s\] { animation: none !important; }
+}

@@ -114,7 +114,7 @@ function AddStaffInner() {
   const role = allRoles.find((r) => r.id === roleId) ?? allRoles[0];
   const landingLabel = useMemo(() => {
     const dest = landingForRole(roleId);
-    if (dest === "/workspaces") return "Module selection screen (has all modules)";
+    if (dest === "/workspaces") return "Welcome screen, then their first permitted module";
     const w = Object.values(WORKSPACE_MAP).find((x) => x.homeHref === dest);
     return w ? `Straight to ${w.label}` : "Their permitted dashboard";
   }, [roleId, landingForRole]);
