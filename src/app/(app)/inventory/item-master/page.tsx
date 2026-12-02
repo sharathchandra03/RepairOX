@@ -8,7 +8,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Boxes, Copy, MoreHorizontal, Pencil, Plus, Tag, Trash2, Upload, Wrench, X } from "lucide-react";
+import { Boxes, Copy, Hash, MoreHorizontal, Pencil, Plus, Tag, Trash2, Upload, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/common/can";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -20,10 +20,12 @@ import { ExportMenu } from "@/components/inventory/export-menu";
 import { InvPageHeader, StatusTabs, StockStatusPill, useInventoryScope } from "@/components/inventory/inv-ui";
 import { toast } from "@/components/ui/toaster";
 import { useStore } from "@/lib/store";
+import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { effectiveSellingPrice, stockStatus } from "@/lib/inventory-analytics";
 import { exportStock } from "@/lib/inventory-export";
+import { promoActive } from "@/lib/inventory-pricing";
 import { cn, formatINR } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/inventory-data";
 
@@ -43,6 +45,12 @@ function ItemMasterInner() {
   const { can } = usePermissions();
   const { deleteInventoryItem, reconcileMigrationFlag } = useStore();
   const { inventory, canViewCost, canEdit } = useInventoryScope();
+  const { serials } = useInventoryOps();
+  const unitsInStock = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const u of serials) if (u.status === "in_stock") m.set(u.itemId, (m.get(u.itemId) ?? 0) + 1);
+    return m;
+  }, [serials]);
   const canDelete = allow(can, CAP.inventory.delete);
 
   const [tab, setTab] = useState<Tab>("all");
@@ -82,7 +90,7 @@ function ItemMasterInner() {
       if (tab === "needs_review" && !i.migrationFlag) return false;
       if (category !== "all" && i.category !== category) return false;
       if (location !== "all" && i.store !== location) return false;
-      if (q && !`${i.name} ${i.id} ${i.itemCode ?? ""} ${i.serviceCode ?? ""} ${i.barcode ?? ""} ${i.brandModel ?? ""} ${i.category} ${i.hsnCode} ${i.vendor ?? ""}`.toLowerCase().includes(q)) return false;
+      if (q && !`${i.name} ${i.id} ${i.itemCode ?? ""} ${i.serviceCode ?? ""} ${i.barcode ?? ""} ${i.brandModel ?? ""} ${i.category} ${i.hsnCode} ${i.vendor ?? ""} ${i.physicalLocation ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [inventory, tab, category, location, query]);
@@ -108,12 +116,17 @@ function ItemMasterInner() {
       key: "item", header: "Item", grow: true, min: 260,
       render: (r) => (
         <div className="flex min-w-0 items-center gap-3">
-          <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", kindOf(r) === "service" ? "bg-violet-50 text-violet-600" : "bg-[#EEF1FD] text-[#4361EE]")}>
-            {kindOf(r) === "service" ? <Wrench className="h-4 w-4" /> : <Tag className="h-4 w-4" />}
-          </span>
+          {r.images?.[0]
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={r.images[0]} alt="" className="h-9 w-9 shrink-0 rounded-lg border border-border object-cover" />
+            : <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", kindOf(r) === "service" ? "bg-violet-50 text-violet-600" : "bg-[#EEF1FD] text-[#4361EE]")}>
+                {kindOf(r) === "service" ? <Wrench className="h-4 w-4" /> : <Tag className="h-4 w-4" />}
+              </span>}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <p className="truncate text-[13.5px] font-semibold" title={r.name}>{r.name}</p>
+              {promoActive(r) && <span title={`Promotional price ${formatINR(r.promoPrice ?? 0)}${r.promoEnd ? ` until ${r.promoEnd}` : ""}`} className="shrink-0 rounded-full bg-rose-50 px-2 py-px text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">Promo</span>}
+              {r.trackUnits && <span title="Every piece has its own Unit ID" className="shrink-0 rounded-full bg-sky-50 px-2 py-px text-[10px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">Unit IDs</span>}
               {!r.active && <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-px text-[10px] font-semibold text-zinc-600 ring-1 ring-inset ring-zinc-200">Inactive</span>}
               {canEdit && r.migrationFlag && (
                 <button type="button" title={MIGRATION_FLAG_LABEL[r.migrationFlag] ?? "Needs review"} onClick={(e) => { e.stopPropagation(); setReviewItem(r); }} className="shrink-0 rounded-full bg-amber-50 px-2 py-px text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200 hover:bg-amber-100">
@@ -121,7 +134,7 @@ function ItemMasterInner() {
                 </button>
               )}
             </div>
-            <p className="truncate text-[11.5px] text-muted-foreground">{[r.itemCode || r.serviceCode || r.id, r.brandModel].filter(Boolean).join(" · ")}</p>
+            <p className="truncate text-[11.5px] text-muted-foreground">{[r.id, r.brandModel].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
       ),
@@ -133,6 +146,12 @@ function ItemMasterInner() {
       key: "stock", header: "Stock", align: "center",
       render: (r) => isTracked(r)
         ? <span className={cn("font-semibold tabular-nums", r.currentStock < 0 && "text-rose-600")}>{r.currentStock}</span>
+        : <span className="text-muted-foreground">—</span>,
+    },
+    {
+      key: "units", header: "Unit IDs", align: "center",
+      render: (r) => kindOf(r) === "part" && r.trackUnits
+        ? <button type="button" title="View each unit of this SKU" onClick={(e) => { e.stopPropagation(); router.push(`/inventory/add-item?edit=${encodeURIComponent(r.id)}&tab=units`); }} className="inline-flex h-7 items-center gap-1 rounded-full bg-sky-50 px-2.5 text-[12px] font-semibold tabular-nums text-sky-700 ring-1 ring-inset ring-sky-200 hover:bg-sky-100"><Hash className="h-3 w-3" />{unitsInStock.get(r.id) ?? 0}</button>
         : <span className="text-muted-foreground">—</span>,
     },
     {
@@ -156,6 +175,7 @@ function ItemMasterInner() {
             {(close) => (
               <>
                 {canEdit && <MenuItem icon={Pencil} onClick={() => { close(); router.push(`/inventory/add-item?edit=${encodeURIComponent(r.id)}`); }}>Edit item</MenuItem>}
+                {kindOf(r) === "part" && <MenuItem icon={Hash} onClick={() => { close(); router.push(`/inventory/add-item?edit=${encodeURIComponent(r.id)}&tab=units`); }}>{r.trackUnits ? "View units" : "Unit IDs…"}</MenuItem>}
                 {allow(can, CAP.inventory.create) && <MenuItem icon={Copy} onClick={() => { close(); router.push(`/inventory/add-item?copy=${encodeURIComponent(r.id)}`); }}>Duplicate</MenuItem>}
                 {canDelete && <MenuItem icon={Trash2} danger onClick={() => { close(); setDeleteIds([r.id]); }}>Delete</MenuItem>}
               </>

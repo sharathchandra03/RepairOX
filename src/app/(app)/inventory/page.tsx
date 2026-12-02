@@ -375,7 +375,7 @@ export default function StockSummaryPage() {
                 const it = plan.row.item;
                 return (
                   <tr key={it.id} onClick={() => router.push("/inventory/low-stock")} className="cursor-pointer border-t border-border hover:bg-muted/40">
-                    <td className="px-3 py-2.5"><ItemCell name={it.name} code={it.itemCode ?? it.id} sub={it.category} /></td>
+                    <td className="px-3 py-2.5"><ItemCell name={it.name} code={it.id} sub={it.category} /></td>
                     <td className="truncate px-3 py-2.5 text-muted-foreground">{it.store || "—"}</td>
                     <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{availableStock(it)}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{plan.cover === null ? "—" : `${Math.round(plan.cover)} d`}</td>

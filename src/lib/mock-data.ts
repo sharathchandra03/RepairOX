@@ -1088,6 +1088,8 @@ export type InvoiceLineItem = {
    *  billed totals (subtotal = parts + repairCost); it only drives the internal
    *  profitability breakdown (inv-design §5.1 / FR-19 / NFR-2). */
   kind?: "part" | "service";
+  /** Unit ID (inventory_serials.unit_code) the user picked for this line. Empty = oldest in-stock unit first (FIFO). */
+  unitId?: string;
   /** Resolved per-unit valuation cost snapshot — INTERNAL ONLY. Never added to
    *  PrintLineItem / buildInvoiceInfo, never shown to the customer, never part
    *  of any billed total. Absent ⇒ "Cost not configured" (never ₹0). */
@@ -1095,6 +1097,8 @@ export type InvoiceLineItem = {
   /** Provenance of `cost` for the breakdown: resolved from the stock ledger,
    *  from the org-level CP fallback, or not configured. */
   costState?: "resolved" | "cp" | "not_configured";
+  /** Commission earned on this line, frozen when the invoice is finalized. Internal (cost-scoped), never in the invoice JSON. */
+  commission?: number;
 };
 
 /* ─── Invoice Refunds / Device Returns ───────────────────────────────────

@@ -3,7 +3,7 @@
    Sessions of physical counting. An audit is a `stock_count` inventory document: counters enter
    quantities (optionally blind), a reviewer approves, and ONLY approval corrects stock.
    Detail lives on /inventory/stock-count/[id]. Workflow + keys: lib/stock-audit.ts, migration 0128. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ClipboardCheck, Hourglass, Plus, ScanLine, Target } from "lucide-react";
@@ -35,6 +35,10 @@ export default function StockAuditPage() {
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  // "+ Add" menu deep link: ?new=1 opens the create dialog.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("new") === "1") setOpen(true);
+  }, []);
   const canView = allow(can, CAP.stockAudit.view);
   const canReports = allow(can, CAP.stockAudit.reports);
   const canCreate = allow(can, CAP.stockAudit.create);

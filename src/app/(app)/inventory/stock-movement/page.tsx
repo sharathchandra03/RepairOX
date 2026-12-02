@@ -3,9 +3,9 @@
 /* Stock Transfer — store-to-store transfers (create, bulk upload, edit, dispatch, receive)
    plus the read-only Movement ledger of every stock in/out. */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowDownToLine, ArrowLeftRight, ArrowRight, ArrowUpToLine, CircleCheck, Download, Eye, Pencil, Plus, RotateCcw,
   SlidersHorizontal, Store, Truck, MoreHorizontal, PackageCheck, Ban,
@@ -46,6 +46,7 @@ function StoreChip({ name, tone }: { name: string; tone: "from" | "to" }) {
 
 export default function StockTransferPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const { can } = usePermissions();
   const { docsOfType, ready } = useInventoryOps();
   const { runAction } = useInventoryActions();
@@ -53,12 +54,17 @@ export default function StockTransferPage() {
   const { stockItems } = useInventoryScope();
   const canTransfer = allow(can, CAP.inventory.transfer);
 
-  const [view, setView] = useState("transfers");
+  // /inventory/transfers = Stock Transfer; /inventory/stock-movement = Movement Ledger (same screen, two sidebar entries).
+  const [view, setView] = useState(pathname.endsWith("/stock-movement") ? "ledger" : "transfers");
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
   const [mType, setMType] = useState("all");
   const [dialog, setDialog] = useState<{ open: boolean; doc: InvDoc | null }>({ open: false, doc: null });
   const [busy, setBusy] = useState("");
+  // "+ Add" menu deep link: ?new=1 opens the New Stock Transfer dialog.
+  useEffect(() => {
+    if (canTransfer && new URLSearchParams(window.location.search).get("new") === "1") setDialog({ open: true, doc: null });
+  }, [canTransfer]);
   const [confirm, setConfirm] = useState<{ doc: InvDoc; action: DocAction } | null>(null);
 
   const transfers = docsOfType("transfer");

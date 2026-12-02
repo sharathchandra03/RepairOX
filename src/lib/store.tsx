@@ -166,7 +166,7 @@ interface StoreActions {
       cost?: { costPrice: number; standardLabourCost: number; configured: boolean };
       opening?: { qty: number; unitCost: number };
     },
-  ) => Promise<void>;
+  ) => Promise<InventoryItem | undefined>;
   updateInventoryItem: (
     id: string,
     updates: Partial<InventoryItem>,
@@ -466,9 +466,9 @@ function rowToInvoice(r: any): Invoice {
  * `invoice_line_costs` table (see persistInvoiceLineCosts). Historical
  * immutability is unchanged — only WHERE the snapshot lives moved.
  */
-function stripLineCost<T extends { cost?: number; costState?: unknown }>(line: T): Omit<T, "cost" | "costState"> {
-  const { cost: _cost, costState: _costState, ...rest } = line;
-  void _cost; void _costState;
+function stripLineCost<T extends { cost?: number; costState?: unknown; commission?: number }>(line: T): Omit<T, "cost" | "costState" | "commission"> {
+  const { cost: _cost, costState: _costState, commission: _commission, ...rest } = line;
+  void _cost; void _costState; void _commission;
   return rest;
 }
 
@@ -486,10 +486,10 @@ function stripDeviceCosts(devices: any[]): any[] {
  * were merged at load/save without a DB round-trip.
  */
 function carryInvoiceLineCosts(fromInv: Invoice, toInv: Invoice): Invoice {
-  const costById = new Map<string, { cost?: number; costState?: InvoiceLineItem["costState"] }>();
+  const costById = new Map<string, { cost?: number; costState?: InvoiceLineItem["costState"]; commission?: number }>();
   const collect = (lines?: InvoiceLineItem[]) => {
     for (const l of lines ?? []) {
-      if (l.cost !== undefined || l.costState !== undefined) costById.set(l.id, { cost: l.cost, costState: l.costState });
+      if (l.cost !== undefined || l.costState !== undefined || l.commission !== undefined) costById.set(l.id, { cost: l.cost, costState: l.costState, commission: l.commission });
     }
   };
   collect(fromInv.items);
@@ -497,7 +497,7 @@ function carryInvoiceLineCosts(fromInv: Invoice, toInv: Invoice): Invoice {
   if (costById.size === 0) return toInv;
   const apply = (l: InvoiceLineItem): InvoiceLineItem => {
     const hit = costById.get(l.id);
-    return hit ? { ...l, cost: hit.cost, costState: hit.costState } : l;
+    return hit ? { ...l, cost: hit.cost, costState: hit.costState, commission: hit.commission } : l;
   };
   return {
     ...toInv,
@@ -1184,6 +1184,23 @@ function rowToInventoryItem(r: any): InventoryItem {
     grade: r.grade ?? undefined,
     variantGroup: r.variant_group ?? undefined,
     warrantyMonths: r.warranty_months != null ? Number(r.warranty_months) : undefined,
+    condition: r.condition ?? undefined,
+    physicalLocation: r.physical_location ?? undefined,
+    trackUnits: r.track_units ?? false,
+    avgJobMinutes: r.avg_job_minutes != null ? Number(r.avg_job_minutes) : undefined,
+    flagNote: r.flag_note ?? undefined,
+    attachedParts: Array.isArray(r.attached_parts) ? r.attached_parts.map(String) : [],
+    showOnPos: r.show_on_pos ?? true,
+    showOnWidget: r.show_on_widget ?? true,
+    promoPrice: r.promo_price != null ? Number(r.promo_price) : undefined,
+    promoStart: r.promo_start ?? undefined,
+    promoEnd: r.promo_end ?? undefined,
+    minPrice: r.min_price != null ? Number(r.min_price) : undefined,
+    groupPrices: r.group_prices && typeof r.group_prices === "object" ? Object.fromEntries(Object.entries(r.group_prices).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v as number))) as Record<string, number> : {},
+    commissionType: (r.commission_type as "none" | "percent" | "fixed") ?? "none",
+    commissionValue: Number(r.commission_value ?? 0),
+    images: Array.isArray(r.images) ? r.images.map(String) : [],
+    variantLabel: r.variant_label ?? undefined,
     costState: "not_configured",
   };
 }
@@ -1233,6 +1250,24 @@ function inventoryItemToRow(item: InventoryItem): Record<string, unknown> {
   if (item.grade) row.grade = item.grade;
   if (item.variantGroup) row.variant_group = item.variantGroup;
   if (item.warrantyMonths != null) row.warranty_months = item.warrantyMonths;
+  // 0133 columns — sent only when set, so older databases keep working.
+  if (item.condition) row.condition = item.condition;
+  if (item.physicalLocation) row.physical_location = item.physicalLocation;
+  if (item.trackUnits) row.track_units = true;
+  if (item.avgJobMinutes != null) row.avg_job_minutes = item.avgJobMinutes;
+  if (item.flagNote) row.flag_note = item.flagNote;
+  if (item.attachedParts?.length) row.attached_parts = item.attachedParts;
+  if (item.showOnPos === false) row.show_on_pos = false;
+  if (item.showOnWidget === false) row.show_on_widget = false;
+  // 0135 price rules — sent only when set.
+  if (item.promoPrice != null) row.promo_price = item.promoPrice;
+  if (item.promoStart) row.promo_start = item.promoStart;
+  if (item.promoEnd) row.promo_end = item.promoEnd;
+  if (item.minPrice != null) row.min_price = item.minPrice;
+  if (item.groupPrices && Object.keys(item.groupPrices).length) row.group_prices = item.groupPrices;
+  if (item.commissionType && item.commissionType !== "none") { row.commission_type = item.commissionType; row.commission_value = item.commissionValue ?? 0; }
+  if (item.images?.length) row.images = item.images;
+  if (item.variantLabel) row.variant_label = item.variantLabel;
   // item_code / service_code are server-stamped and immutable — written only
   // when the caller already carries one (never fabricated here).
   if (item.itemCode) row.item_code = item.itemCode;
@@ -1770,7 +1805,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // lines stay cost-free (the Profitability panel masks cost + uses the
         // cost-free server aggregate for GP/margin). Not store-filtered (the
         // snapshot's own org/branch RLS already scopes it).
-        noScope(supabase.from("invoice_line_costs").select("invoice_id, line_id, cost, cost_state")),
+        noScope(supabase.from("invoice_line_costs").select("invoice_id, line_id, cost, cost_state, commission_amount")),
         // Cost-carrying stock ledger layers (LEDGER-DISCONNECT) — cost-scoped,
         // RLS yields rows ONLY to a cost-capable user AND only for visible
         // branches. The weighted-average valuation reads these FIRST (falling
@@ -1800,11 +1835,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Index the invoice line-cost snapshot by invoice → line (SYS-1). Empty
       // for a non-cost user (RLS). Merged back onto each invoice's lines so a
       // cost-capable viewer's Profitability panel runs in-memory as before.
-      const lineCostByInvoice = new Map<string, Map<string, { cost: number | null; cost_state: string | null }>>();
+      const lineCostByInvoice = new Map<string, Map<string, { cost: number | null; cost_state: string | null; commission: number | null }>>();
       for (const r of (lineCosts ?? []) as any[]) {
         let m = lineCostByInvoice.get(r.invoice_id);
         if (!m) { m = new Map(); lineCostByInvoice.set(r.invoice_id, m); }
-        m.set(r.line_id, { cost: r.cost, cost_state: r.cost_state });
+        m.set(r.line_id, { cost: r.cost, cost_state: r.cost_state, commission: r.commission_amount != null ? Number(r.commission_amount) : null });
       }
       const mergeInvoiceCosts = (inv: Invoice): Invoice => {
         const m = lineCostByInvoice.get(inv.id);
@@ -1812,7 +1847,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const applyLine = <T extends { id: string }>(line: T): T => {
           const hit = m.get(line.id);
           if (!hit) return line;
-          return { ...line, cost: hit.cost ?? undefined, costState: (hit.cost_state ?? undefined) as any };
+          return { ...line, cost: hit.cost ?? undefined, costState: (hit.cost_state ?? undefined) as any, commission: hit.commission ?? undefined };
         };
         return {
           ...inv,
@@ -3909,11 +3944,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (partsToDeduct.length === 0) return;
 
     if (shouldUseDb()) {
+      // Serialized parts: the OLDEST in-stock units are taken first and tagged with
+      // this ticket (idempotent per ticket). Done before the stock number drops, so
+      // the safety-net trigger finds nothing left to remove. Quantities are summed
+      // per item so two lines of the same part consume the right total.
+      const perItem = new Map<string, number>();
+      for (const part of partsToDeduct) if (part.inventoryId) perItem.set(part.inventoryId, (perItem.get(part.inventoryId) ?? 0) + part.qty);
+      for (const [itemId, qty] of perItem) {
+        if (!stateRef.current.inventory.find((i) => i.id === itemId)?.trackUnits) continue;
+        const { error: unitErr } = await db.rpc("consume_units_fifo", { p_item_id: itemId, p_qty: Math.round(qty), p_status: "installed", p_ref: ticketId, p_ref_type: "ticket" });
+        if (unitErr) console.error("[store] consume_units_fifo failed:", unitErr.message);
+      }
       // Deduct from inventory in DB.
       for (const part of partsToDeduct) {
         if (!part.inventoryId) continue;
         const invItem = stateRef.current.inventory.find((i) => i.id === part.inventoryId);
         if (!invItem) continue;
+        // A service (or an item that doesn't track stock) has no quantity to reduce.
+        if ((invItem.kind ?? "part") === "service" || invItem.trackStock === false) continue;
         await db.from("inventory_items").update({ current_stock: invItem.currentStock - part.qty }).eq("id", part.inventoryId);
       }
       // Mark parts as used on the ticket.
@@ -3933,6 +3981,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const updatedInventory = s.inventory.map((item) => {
         const matching = partsToDeduct.filter((p) => p.inventoryId === item.id);
         if (matching.length === 0) return item;
+        if ((item.kind ?? "part") === "service" || item.trackStock === false) return item;
         const totalQty = matching.reduce((sum, p) => sum + p.qty, 0);
         return { ...item, currentStock: item.currentStock - totalQty };
       });
@@ -4060,7 +4109,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (openLayer.length && opening!.unitCost > 0) saved = { ...saved, costPrice: opening!.unitCost, costState: "configured" };
       setState((s) => ({ ...s, inventory: [saved, ...s.inventory.filter((i) => i.id !== saved.id)], inventoryStockLayers: [...s.inventoryStockLayers, ...openLayer] }));
       logActivity({ module: "Inventory", action: "Item Added", severity: "success", entity: "Item", reference: saved.id, description: `Added new inventory item: ${saved.name}.`, meta: { Category: saved.category, Stock: String(saved.currentStock) } });
-      return;
+      return saved;
     }
     // Local/demo mode: no DB. Mirror the cost + opening onto the in-memory item.
     const localItem: InventoryItem = {
@@ -4077,6 +4126,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       inventoryStockLayers: opening ? [...s.inventoryStockLayers, { item_id: localItem.id, qty_in: opening.qty, unit_cost: opening.unitCost, received_at: new Date().toISOString(), source: "opening" }] : s.inventoryStockLayers,
     }));
     logActivity({ module: "Inventory", action: "Item Added", severity: "success", entity: "Item", reference: localItem.id, description: `Added new inventory item: ${localItem.name}.`, meta: { Category: localItem.category, Stock: String(localItem.currentStock) } });
+    return localItem;
   }, [addStockMovement]);
 
   const updateInventoryItem = useCallback(async (
@@ -4123,6 +4173,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if ("grade" in updates) row.grade = updates.grade || null;
       if ("variantGroup" in updates) row.variant_group = updates.variantGroup || null;
       if ("warrantyMonths" in updates) row.warranty_months = updates.warrantyMonths ?? null;
+      if ("condition" in updates) row.condition = updates.condition || null;
+      if ("physicalLocation" in updates) row.physical_location = updates.physicalLocation || null;
+      if ("trackUnits" in updates) row.track_units = !!updates.trackUnits;
+      if ("avgJobMinutes" in updates) row.avg_job_minutes = updates.avgJobMinutes ?? null;
+      if ("flagNote" in updates) row.flag_note = updates.flagNote || null;
+      if ("attachedParts" in updates) row.attached_parts = updates.attachedParts ?? [];
+      if ("showOnPos" in updates) row.show_on_pos = updates.showOnPos ?? true;
+      if ("showOnWidget" in updates) row.show_on_widget = updates.showOnWidget ?? true;
+      if ("promoPrice" in updates) row.promo_price = updates.promoPrice ?? null;
+      if ("promoStart" in updates) row.promo_start = updates.promoStart || null;
+      if ("promoEnd" in updates) row.promo_end = updates.promoEnd || null;
+      if ("minPrice" in updates) row.min_price = updates.minPrice ?? null;
+      if ("groupPrices" in updates) row.group_prices = updates.groupPrices ?? {};
+      if ("commissionType" in updates) row.commission_type = updates.commissionType ?? "none";
+      if ("commissionValue" in updates) row.commission_value = updates.commissionValue ?? 0;
+      if ("images" in updates) row.images = updates.images ?? [];
+      if ("variantLabel" in updates) row.variant_label = updates.variantLabel || null;
       if (Object.keys(row).length > 0) {
         const { error } = await db.from("inventory_items").update(row).eq("id", id);
         if (error) { console.error("[store] updateInventoryItem failed:", error.message); return; }

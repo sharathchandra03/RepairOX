@@ -86,7 +86,7 @@ export default function ForecastPage() {
   }
 
   const columns: InvColumn<ForecastPlan>[] = [
-    { key: "item", pct: 22, header: "Part / SKU", render: (p) => <ItemCell name={p.row.item.name} code={p.row.item.itemCode ?? p.row.item.id} sub={p.row.item.category} /> },
+    { key: "item", pct: 22, header: "Part / SKU", render: (p) => <ItemCell name={p.row.item.name} code={p.row.item.id} sub={p.row.item.category} /> },
     { key: "avail", pct: 7, header: "Available", align: "right", render: (p) => <span className="font-bold tabular-nums">{availableStock(p.row.item)}</span> },
     { key: "daily", pct: 8, header: "Avg Daily Sales", align: "right", render: (p) => <span className="tabular-nums text-muted-foreground">{rate(p.perDay)}</span> },
     { key: "demand", pct: 9, header: `Demand (${horizon}d)`, align: "right", render: (p) => <span className="tabular-nums">{p.perDay > 0 ? `${p.demand} units` : "—"}</span> },
@@ -184,7 +184,7 @@ export default function ForecastPage() {
         open={detail !== null}
         onClose={() => setDetail(null)}
         title={detail ? `Forecast · ${detail.row.item.name}` : "Forecast"}
-        subtitle={detail ? `${detail.row.item.itemCode ?? detail.row.item.id} · ${detail.row.item.category}` : undefined}
+        subtitle={detail ? `${detail.row.item.id} · ${detail.row.item.category}` : undefined}
         icon={TrendingUp}
         width="max-w-2xl"
         footer={

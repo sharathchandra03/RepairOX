@@ -25,7 +25,7 @@ const STATUSES = Object.keys(SERIAL_STATUS_LABEL) as SerialStatus[];
 const field = "mt-1.5 h-[34px] w-full rounded-xl border border-input bg-card px-3 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15";
 
 export default function SerialsPage() {
-  const { serials, saveSerials, removeSerial } = useInventoryOps();
+  const { serials, saveSerials, removeSerial, issueUnits } = useInventoryOps();
   const { inventory } = useInventoryScope();
   const { can } = usePermissions();
   const canEdit = allow(can, CAP.inventory.adjust);
@@ -40,7 +40,7 @@ export default function SerialsPage() {
   const nameOf = useMemo(() => new Map(inventory.map((i) => [i.id, i.name])), [inventory]);
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return serials.filter((s) => (tab === "all" || s.status === tab) && (!q || `${s.serial} ${s.itemId} ${nameOf.get(s.itemId) ?? ""} ${s.ticketId} ${s.vendor}`.toLowerCase().includes(q)));
+    return serials.filter((s) => (tab === "all" || s.status === tab) && (!q || `${s.serial} ${s.unitCode ?? ""} ${s.itemId} ${nameOf.get(s.itemId) ?? ""} ${s.ticketId} ${s.vendor}`.toLowerCase().includes(q)));
   }, [serials, tab, query, nameOf]);
 
   const parsed = useMemo(() => [...new Set(text.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean))], [text]);
@@ -52,8 +52,9 @@ export default function SerialsPage() {
   async function add() {
     if (!item || parsed.length === 0 || dupes.length > 0 || saving) return;
     setSaving(true);
-    const now = new Date().toISOString();
-    const ok = await saveSerials(parsed.map((serial) => ({ id: crypto.randomUUID(), itemId: item.id, serial, status: "in_stock" as const, ticketId: "", vendor: vendor.trim(), receivedDoc: "", notes: "", createdAt: now })));
+    // Every serial becomes a unit with its own auto Unit ID.
+    const made = await issueUnits(item, parsed.length, { serials: parsed, vendor: vendor.trim() });
+    const ok = !!made;
     setSaving(false);
     if (ok) { toast.success(`${parsed.length} serial${parsed.length === 1 ? "" : "s"} added`); setOpen(false); reset(); }
   }
@@ -61,7 +62,8 @@ export default function SerialsPage() {
   const update = (s: Serial, patch: Partial<Serial>) => saveSerials([{ ...s, ...patch }]);
 
   const columns: InvColumn<Serial>[] = [
-    { key: "serial", header: "Serial / IMEI", render: (s) => <span className="font-mono text-[12.5px] font-semibold">{s.serial}</span> },
+    { key: "unit", header: "Unit ID", render: (s) => <span className="font-mono text-[12.5px] font-semibold">{s.unitCode || "—"}</span> },
+    { key: "serial", header: "Serial / IMEI", render: (s) => <span className="font-mono text-[12.5px]">{s.serial || <span className="font-sans text-muted-foreground">not added</span>}</span> },
     { key: "item", grow: true, header: "Item", render: (s) => <div className="min-w-0"><p className="truncate font-medium" title={nameOf.get(s.itemId)}>{nameOf.get(s.itemId) ?? "Unknown item"}</p><p className="truncate text-[11.5px] text-muted-foreground">{s.itemId}</p></div> },
     {
       key: "status", min: 130, header: "Status", render: (s) => canEdit
@@ -89,7 +91,7 @@ export default function SerialsPage() {
       />
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <StatusTabs value={tab} onChange={setTab} options={[{ value: "all", label: `All (${serials.length})` }, ...STATUSES.map((k) => ({ value: k, label: `${SERIAL_STATUS_LABEL[k]} (${count(k)})` }))]} />
-        <TableSearch value={query} onChange={setQuery} placeholder="Search units by serial, item, ticket or vendor…" animatedPrefix="Search by " animatedWords={["serial / IMEI", "item name", "ticket", "vendor"]} className="w-full sm:w-64" />
+        <TableSearch value={query} onChange={setQuery} placeholder="Search units by unit ID, serial, item, ticket or vendor…" animatedPrefix="Search by " animatedWords={["unit ID", "serial / IMEI", "item name", "ticket", "vendor"]} className="w-full sm:w-64" />
       </div>
       <InvTable columns={columns} rows={rows} rowKey={(s) => s.id} resetKey={`${tab}|${query}`} itemLabel="unit" emptyTitle="No serial units yet" emptyHint="Add the serial numbers or IMEIs of high-value parts as they arrive." />
 

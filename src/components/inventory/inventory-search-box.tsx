@@ -25,6 +25,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, Package, Wrench, X, Plus, PackageSearch } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useInventoryOps } from "@/lib/inventory-ops-context";
+import { supplierSkuIndex } from "@/lib/inventory-ops";
+import { unitPriceFor } from "@/lib/inventory-pricing";
+import { PriceTag } from "@/components/inventory/price-tag";
 import { cn, formatINR } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/inventory-data";
 
@@ -34,9 +38,13 @@ export function InventorySearchBox({
   onAddInventory,
   kind,
   autoFocus = true,
+  groupIds,
   clearOnSelect = true,
   placeholder = "Search inventory by name, SKU, category, or HSN…",
+  compact = false,
 }: {
+  /** Slim single-line variant (h-8) for use inside a header bar. */
+  compact?: boolean;
   onSelect: (item: InventoryItem) => void;
   onClose?: () => void;
   /** When provided, an "+ Add Inventory" action shows in the empty state.
@@ -46,6 +54,8 @@ export function InventorySearchBox({
    *  invoice Add Part / Add Service paths search their own kind only. */
   kind?: "part" | "service";
   autoFocus?: boolean;
+  /** Customer groups of the person being billed, so group and promo prices show. */
+  groupIds?: string[];
   /** When true (default) picking a result clears the query so the dropdown
    *  collapses and the box is ready for the next search — the "search → pick →
    *  dropdown closes" behaviour. The box itself stays mounted for rapid
@@ -54,6 +64,7 @@ export function InventorySearchBox({
   placeholder?: string;
 }) {
   const { inventory } = useStore();
+  const { itemSuppliers, serials } = useInventoryOps();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -119,6 +130,14 @@ export function InventorySearchBox({
   }, [q]);
 
   const query = debounced.trim().toLowerCase();
+  // Other codes that identify an item: supplier part numbers, Unit IDs, serials / IMEIs.
+  const viaCodes = useMemo(() => {
+    const m = new Map<string, string[]>();
+    const push = (id: string, c: string) => { if (c) m.set(id, [...(m.get(id) ?? []), c.toLowerCase()]); };
+    for (const [id, codes] of supplierSkuIndex(itemSuppliers)) codes.forEach((c) => push(id, c));
+    for (const u of serials) { push(u.itemId, u.unitCode ?? ""); push(u.itemId, u.serial); }
+    return m;
+  }, [itemSuppliers, serials]);
   const results = useMemo(() => {
     if (query.length < 1) return [];
     return inventory
@@ -129,11 +148,15 @@ export function InventorySearchBox({
           item.name.toLowerCase().includes(query) ||
           item.id.toLowerCase().includes(query) ||
           item.category.toLowerCase().includes(query) ||
-          (item.hsnCode ? item.hsnCode.toLowerCase().includes(query) : false)
+          (item.hsnCode ? item.hsnCode.toLowerCase().includes(query) : false) ||
+          (item.itemCode ? item.itemCode.toLowerCase().includes(query) : false) ||
+          (item.barcode ? item.barcode.toLowerCase() === query : false) ||
+          // A vendor's own part number, or a scanned Unit ID / serial, finds our SKU.
+          (viaCodes.get(item.id)?.some((c) => c.includes(query)) ?? false)
         );
       })
       .slice(0, 12);
-  }, [inventory, query, kind]);
+  }, [inventory, query, kind, viaCodes]);
 
   const hasQuery = query.length >= 1;
   const noResults = hasQuery && results.length === 0;
@@ -227,7 +250,7 @@ export function InventorySearchBox({
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="text-sm font-semibold tabular-nums">{formatINR(item.regularSellingPrice)}</p>
+                        <PriceTag price={unitPriceFor(item, { groupIds })} className="text-sm" />
                         <span className={cn("text-[10px] font-medium", out ? "text-rose-500" : "text-muted-foreground")}>
                           {isService ? "Service" : out ? "Out of stock" : `Stock: ${available}`}
                         </span>
@@ -271,8 +294,8 @@ export function InventorySearchBox({
 
   return (
     <div className="relative" ref={anchorRef}>
-      <div className="flex items-center gap-2 rounded-xl border border-input bg-card px-3 py-1.5 transition-colors focus-within:border-[#4361EE] focus-within:ring-2 focus-within:ring-[#4361EE]/15">
-        <Search className="h-4 w-4 shrink-0 text-[#4361EE]" />
+      <div className={cn("flex items-center gap-2 rounded-xl border border-input bg-card transition-colors focus-within:border-[#4361EE] focus-within:ring-2 focus-within:ring-[#4361EE]/15", compact ? "h-8 px-2.5 focus-within:border-[#0F766E] focus-within:ring-[#0F766E]/15" : "px-3 py-1.5")}>
+        <Search className={cn("h-4 w-4 shrink-0", compact ? "text-[#0F766E]" : "text-[#4361EE]")} />
         <input
           ref={inputRef}
           value={q}
@@ -280,13 +303,13 @@ export function InventorySearchBox({
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           autoFocus={autoFocus}
-          className="h-8 min-w-0 flex-1 border-0 bg-transparent p-0 text-sm outline-none placeholder:text-muted-foreground focus:ring-0 focus-visible:shadow-none focus-visible:ring-0 focus-visible:outline-none"
+          className={cn("min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] outline-none placeholder:text-muted-foreground focus:ring-0 focus-visible:shadow-none focus-visible:ring-0 focus-visible:outline-none", compact ? "h-6" : "h-8 text-sm")}
         />
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted"
+            className={cn("grid shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted", compact ? "h-6 w-6" : "h-8 w-8")}
             aria-label="Close search"
           >
             <X className="h-4 w-4" />

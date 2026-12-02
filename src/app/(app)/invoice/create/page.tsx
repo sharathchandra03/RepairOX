@@ -32,6 +32,9 @@ import { DateTimeField } from "@/components/ui/date-time-picker";
 import { DeviceBrandModelSelector } from "@/components/common/device-brand-model-selector";
 import type { InventoryItem } from "@/lib/inventory-data";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
+import { PriceTag } from "@/components/inventory/price-tag";
+import { findBelowMinimum, unitPriceFor } from "@/lib/inventory-pricing";
+import { useCustomerGroupIds } from "@/lib/use-customer-groups";
 import { AddInventoryModal } from "@/components/inventory/add-inventory-modal";
 import { resolvePartUnitCost, type StockLayerLike } from "@/lib/inventory-costing";
 import { Can } from "@/components/common/can";
@@ -41,6 +44,7 @@ import { useLeads } from "@/lib/leads-context";
 import { isFinalizedInvoice } from "@/lib/leads-data";
 import { CustomerLifecycleBadge, customerLifecycle } from "@/components/common/customer-classification";
 import { usePermissions } from "@/lib/permissions-context";
+import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { NoPermission } from "@/components/common/no-permission";
 
@@ -820,7 +824,7 @@ function InvoiceWizard() {
       setCreatedInvoiceId(savedId);
       setShowSuccessAnimation(true);
     }
-  }, [buildInvoice, editId, isEdit, addInvoice, updateInvoice, router, fromProformaId, resolveCustomerForSave, linkFinalizedInvoiceToLead, createdDateError]);
+  }, [buildInvoice, editId, isEdit, addInvoice, updateInvoice, router, fromProformaId, resolveCustomerForSave, linkFinalizedInvoiceToLead, createdDateError, inventory, can]);
 
   // Save Draft — persist current form to the DB with status "draft" without
   // finalizing the invoice or leaving the flow. Re-uses the same invoice store
@@ -975,7 +979,7 @@ function InvoiceWizard() {
 
         <div className="flex-1" />
 
-        <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={savingDraft}>
+        <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={savingDraft} className="border-[#4361EE]/60 bg-[#EEF1FD] text-[#4361EE] hover:border-[#4361EE] hover:bg-[#E0E6FC]">
           <Save className="h-3.5 w-3.5" /> {savingDraft ? "Saving…" : "Save Draft"}
         </Button>
         <button onClick={() => attemptNav("/invoice")} className="grid h-9 w-9 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8]" aria-label="Close">
@@ -1025,7 +1029,7 @@ function InvoiceWizard() {
       </div>
 
       {/* Step Content */}
-      <div className="relative mx-auto w-full max-w-6xl px-4 pt-4 pb-4 sm:px-6 lg:px-8">
+      <div className={cn("relative mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 lg:px-8", step === 3 ? "pb-0" : "pb-4")}>
         <AnimatePresence mode="wait">
           <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
             {step === 1 && <StepCustomer form={form} updateForm={updateForm} />}
@@ -1041,7 +1045,7 @@ function InvoiceWizard() {
       {/* Bottom nav — sits naturally below the form, sharing the page background */}
       {step < 7 && (
         <div className="relative bg-[#EFF0F6]">
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-end px-4 pt-2 pb-6 sm:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-end px-4 pb-6 pt-3 sm:px-6 lg:px-8">
             {step < 6 ? (
               <Button size="md" onClick={goNext} className="mr-[145px]">
                 {(step === 3 || step === 4) && form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1
@@ -1546,7 +1550,10 @@ function LineItemNameInput({
   onPick,
   placeholder,
   onAddInventory,
+  groupIds,
 }: {
+  /** Customer groups of the person billed (for group / promo prices in the list). */
+  groupIds?: string[];
   value: string;
   onChange: (v: string) => void;
   onPick: (item: InventoryItem) => void;
@@ -1654,9 +1661,9 @@ function LineItemNameInput({
             data-lineitem-search-panel="true"
             className="fixed z-[60]"
             style={{
-              left: rect.left,
+              left: Math.max(12, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 460) - 12)),
               top: rect.top,
-              width: rect.width,
+              width: Math.max(rect.width, 460),
               transform: rect.placement === "above" ? "translateY(-100%)" : undefined,
             }}
           >
@@ -1682,7 +1689,7 @@ function LineItemNameInput({
                       <span
                         className={cn(
                           "grid h-7 w-7 shrink-0 place-items-center rounded-lg",
-                          isService ? "bg-amber-100 text-amber-600" : "bg-[#EEF1FD] text-[#4361EE]",
+                          isService ? "bg-amber-100 text-amber-600" : "bg-[#E3F3F0] text-[#0F766E]",
                         )}
                         title={isService ? "Repair Service / Labour" : "Part / Product"}
                       >
@@ -1690,20 +1697,20 @@ function LineItemNameInput({
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate text-[13px] font-medium">{item.name}</p>
+                          <p className="truncate text-[13px] font-semibold text-foreground">{item.name}</p>
                           <span
                             className={cn(
                               "shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide",
-                              isService ? "bg-amber-100 text-amber-700" : "bg-[#EEF1FD] text-[#4361EE]",
+                              isService ? "bg-amber-100 text-amber-700" : "bg-[#E3F3F0] text-[#0F766E]",
                             )}
                           >
                             {isService ? "Service" : "Part"}
                           </span>
                         </div>
-                        <p className="truncate text-[10px] text-muted-foreground">{item.id} · {item.category}</p>
+                        <p className="truncate text-[11px] text-muted-foreground"><span className="font-mono">{item.id}</span> · {item.category}</p>
                       </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-[13px] font-semibold tabular-nums">{formatINR(item.regularSellingPrice)}</p>
+                      <div className="ml-4 flex shrink-0 flex-col items-end">
+                        <PriceTag price={unitPriceFor(item, { groupIds: groupIds })} className="text-[13px]" />
                         <span className={cn("text-[10px]", out ? "text-rose-500" : "text-muted-foreground")}>
                           {isService ? "Service" : out ? "Out of stock" : `Stock: ${available}`}
                         </span>
@@ -1724,7 +1731,7 @@ function LineItemNameInput({
                     <button
                       type="button"
                       onMouseDown={(e) => { e.preventDefault(); onAddInventory(debounced.trim()); setOpen(false); }}
-                      className="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-[#4361EE] px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#3347D6]"
+                      className="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-[#0F766E] px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#0B5F59]"
                     >
                       <Plus className="h-3.5 w-3.5" /> Add to Inventory
                     </button>
@@ -1743,8 +1750,8 @@ function LineItemNameInput({
     <div className="relative" ref={wrapRef}>
       {/* Search-styled field: leading icon inside, text padded clear of it so
           the placeholder is never clipped. */}
-      <div ref={anchorRef} className="flex h-9 items-center gap-2 rounded-xl border border-input bg-card px-2.5 transition-colors focus-within:border-[#4361EE] focus-within:ring-2 focus-within:ring-[#4361EE]/15">
-        <Search className="h-4 w-4 shrink-0 text-[#4361EE]" />
+      <div ref={anchorRef} className="flex h-9 items-center gap-2 rounded-xl border border-input bg-card px-2.5 transition-colors focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/15">
+        <Search className="h-4 w-4 shrink-0 text-[#0F766E]" />
         <input
           value={value}
           onChange={(e) => { onChange(e.target.value); setOpen(true); }}
@@ -1763,12 +1770,108 @@ function LineItemNameInput({
   );
 }
 
+/* ─── Item ID (Unit ID) picker ────────────────────────────────────────
+   Lists a SKU's in-stock unit IDs, oldest first. The panel is portalled and
+   wider than the pill so the full code, date and FIFO tag are always readable. */
+function UnitPicker({ value, options, onChange }: {
+  value: string;
+  options: { code: string; at: string }[];
+  onChange: (code: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [rect, setRect] = useState<{ left: number; top?: number; bottom?: number; width: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const measure = () => {
+    const el = btnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const width = Math.max(r.width, 340);
+    const openUp = window.innerHeight - r.bottom < 280 && r.top > window.innerHeight - r.bottom;
+    setRect({
+      left: Math.max(12, Math.min(r.left, window.innerWidth - width - 12)),
+      width,
+      top: openUp ? undefined : r.bottom + 4,
+      bottom: openUp ? window.innerHeight - r.top + 4 : undefined,
+    });
+  };
+  useLayoutEffect(() => {
+    if (!open) return;
+    measure();
+    window.addEventListener("scroll", measure, true);
+    window.addEventListener("resize", measure);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", measure, true);
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const fmt = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "");
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        title={value}
+        className={cn(
+          "flex h-9 w-full items-center justify-between gap-1.5 rounded-xl border bg-card px-3 text-left transition-all",
+          open ? "border-[#0F766E] ring-2 ring-[#0F766E]/15" : "border-input hover:border-[#0F766E]/40",
+        )}
+      >
+        <span className="min-w-0 truncate font-mono text-[12px] font-semibold text-foreground">{value}</span>
+        <span className="flex shrink-0 items-center gap-1">
+          <span className={cn("text-[10px] text-muted-foreground transition-transform", open && "rotate-180")}>▾</span>
+        </span>
+      </button>
+      {open && rect && createPortal(
+        <>
+          <div className="fixed inset-0 z-[10040]" onClick={() => setOpen(false)} />
+          <div
+            style={{ left: rect.left, width: rect.width, top: rect.top, bottom: rect.bottom }}
+            className="fixed z-[10041] overflow-hidden rounded-xl border border-border bg-card shadow-[0_20px_50px_-12px_rgba(20,30,80,0.35)]"
+          >
+            <div className="border-b border-border bg-[#E3F3F0] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">
+              {options.length} unit{options.length !== 1 ? "s" : ""} in stock · oldest first
+            </div>
+            <div className="max-h-64 overflow-y-auto p-1">
+              {options.map((u) => {
+                const active = u.code === value;
+                return (
+                  <button
+                    key={u.code}
+                    type="button"
+                    onClick={() => { onChange(u.code); setOpen(false); }}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition",
+                      active ? "bg-[#E3F3F0]" : "hover:bg-muted/60",
+                    )}
+                  >
+                    <span className={cn("w-4 text-[12px] font-bold", active ? "text-[#0F766E]" : "text-transparent")}>✓</span>
+                    <span className={cn("flex-1 whitespace-nowrap font-mono text-[13px] font-semibold", active ? "text-[#0B5F59]" : "text-foreground")}>{u.code}</span>
+                    <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">{fmt(u.at)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>,
+        document.body,
+      )}
+    </>
+  );
+}
 /* ─── Step 3: Devices & Products (Multi-Device) ──────────────────────── */
 
 function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; showErrors?: boolean }) {
   const { optionsFor: jobTypeOptionsFor } = useTicketFieldOptions();
   const { can } = usePermissions();
-  const { inventoryStockLayers } = useStore();
+  const { inventoryStockLayers, inventory } = useStore();
+  // Group / promo prices follow the customer being billed. The price is applied when
+  // the item is ADDED; changing the customer later does not re-price lines already on the bill.
+  const groupIds = useCustomerGroupIds(form.customer.customerId);
+  const priceOf = (it: InventoryItem) => unitPriceFor(it, { groupIds }).price;
   const activeIdx = form.activeDeviceIndex;
   const activeDevice = form.devices[activeIdx] || form.devices[0];
 
@@ -1789,27 +1892,9 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
   // Inventory search popover (live search → add existing item as a line) and
   // the Add Inventory modal (create a NEW Inventory Master record) are two
   // DISTINCT workflows, tracked separately.
-  const [showInventorySearch, setShowInventorySearch] = useState(false);
   const [showAddInventory, setShowAddInventory] = useState(false);
   const [addInventorySeed, setAddInventorySeed] = useState("");
   const searchWrapRef = useRef<HTMLDivElement>(null);
-
-  // Close the inventory search popover on outside click / Escape.
-  useEffect(() => {
-    if (!showInventorySearch) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      // The results dropdown is portalled to <body>, so a click on a result is
-      // outside the wrapper — don't treat it (or any click inside the floating
-      // panel) as an outside click.
-      if ((target as HTMLElement)?.closest?.('[data-inventory-search-panel="true"]')) return;
-      if (searchWrapRef.current && !searchWrapRef.current.contains(target)) {
-        setShowInventorySearch(false);
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [showInventorySearch]);
 
   const switchDevice = (idx: number) => updateForm((f) => ({ ...f, activeDeviceIndex: idx }));
 
@@ -1875,6 +1960,33 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
     }));
   };
 
+  // A repair service lists the parts it normally uses. Adding the service also adds those
+  // parts as ordinary part lines (qty 1, editable, removable), so stock is deducted through
+  // the normal part flow. Parts already on the device are left alone, never doubled.
+  const addAttachedParts = (service: InventoryItem) => {
+    const wanted = (service.attachedParts ?? []).map((id) => inventory.find((i) => i.id === id)).filter((i): i is InventoryItem => !!i && i.active && (i.kind ?? "part") === "part");
+    const fresh = wanted.filter((w) => !activeDevice.parts.some((p) => p.sku === w.id));
+    if (fresh.length > 0) {
+      updateForm((f) => ({
+        ...f,
+        devices: f.devices.map((d, i) => {
+          if (i !== activeIdx) return d;
+          const todo = fresh.filter((w) => !d.parts.some((p) => p.sku === w.id));
+          return {
+            ...d,
+            parts: [...d.parts, ...todo.map((w) => {
+              const { cost, costState } = resolveLinePartCost(w, inventoryStockLayers);
+              const price = priceOf(w);
+              return { id: genLineId(), name: w.name, sku: w.id, qty: 1, price, discount: 0, total: price, description: w.category, kind: "part" as const, cost, costState };
+            })],
+          };
+        }),
+      }));
+      toast.info(`${fresh.length} part${fresh.length === 1 ? "" : "s"} used by this service ${fresh.length === 1 ? "was" : "were"} added`);
+    }
+    const short = fresh.filter((w) => w.trackStock !== false && w.currentStock - (w.reservedStock || 0) <= 0);
+    if (short.length) toast.error(`Out of stock: ${short.map((w) => w.name).join(", ")}`);
+  };
   // Bind an EXISTING line row to an inventory item picked from the inline
   // autocomplete in the Item cell. Fills name / sku / price / description from
   // the master (references it, never mutates it); keeps the row's current qty
@@ -1892,12 +2004,13 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
             // row. Resolve kind + internal valuation cost the same way Add Part /
             // Add Service do, so profitability classifies the line correctly.
             if (item.kind === "service") {
-              const price = typeof item.serviceCharge === "number" ? item.serviceCharge : item.regularSellingPrice;
+              const price = priceOf(item);
               const configured = item.costState === "configured" && typeof item.standardLabourCost === "number";
               return {
                 ...p,
                 name: item.name,
                 sku: item.id,
+                unitId: undefined,
                 price,
                 description: item.category,
                 total: p.qty * price,
@@ -1911,9 +2024,10 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
               ...p,
               name: item.name,
               sku: item.id,
-              price: item.regularSellingPrice,
+              unitId: undefined,
+              price: priceOf(item),
               description: item.category,
-              total: p.qty * item.regularSellingPrice,
+              total: p.qty * priceOf(item),
               kind: "part" as const,
               cost,
               costState,
@@ -1952,7 +2066,7 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
           ...d,
           parts: [
             ...d.parts,
-            { id: genLineId(), name: item.name, sku: item.id, qty: 1, price: item.regularSellingPrice, discount: 0, total: item.regularSellingPrice, description: item.category, kind: "part", cost, costState },
+            { id: genLineId(), name: item.name, sku: item.id, qty: 1, price: priceOf(item), discount: 0, total: priceOf(item), description: item.category, kind: "part", cost, costState },
           ],
         };
       }),
@@ -1965,7 +2079,8 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
   // Cost (or "not configured"). A service NEVER touches inventory quantity /
   // stock availability (inv-design §5.2 / FR-18). Billed totals are unchanged.
   const addServiceLine = (item: InventoryItem) => {
-    const price = typeof item.serviceCharge === "number" ? item.serviceCharge : item.regularSellingPrice;
+    const price = priceOf(item);
+    const isNewLine = !activeDevice.parts.some((p) => p.sku && p.sku === item.id);
     const configured = item.costState === "configured" && typeof item.standardLabourCost === "number";
     updateForm((f) => ({
       ...f,
@@ -2003,8 +2118,8 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
         };
       }),
     }));
+    if (isNewLine) addAttachedParts(item);
   };
-
   // Add a NON-inventory, manual service / charge row (the free-text "Add Row").
   // A billed service line with no Inventory Master record and no internal cost —
   // the existing line-item architecture already supports free-text charges.
@@ -2019,6 +2134,34 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
   };
 
   const deviceSubtotal = activeDevice.parts.reduce((s, p) => s + p.total, 0);
+
+  // Item ID (Unit ID) per line. A SKU's in-stock units, oldest first (FIFO). A line
+  // with no explicit pick shows the oldest free unit as its default; units chosen
+  // on or defaulted to another line are not offered twice.
+  const { serials } = useInventoryOps();
+  const unitPlan = useMemo(() => {
+    const bySku = new Map<string, { code: string; at: string }[]>();
+    for (const s of serials) {
+      if (s.status !== "in_stock" || !s.unitCode) continue;
+      const arr = bySku.get(s.itemId) ?? [];
+      arr.push({ code: s.unitCode, at: s.createdAt });
+      bySku.set(s.itemId, arr);
+    }
+    bySku.forEach((arr) => arr.sort((a, b) => a.at.localeCompare(b.at) || a.code.localeCompare(b.code)));
+    const picked = new Set<string>();
+    form.devices.forEach((d) => d.parts.forEach((p) => { if (p.unitId) picked.add(p.unitId); }));
+    const out = new Map<string, { options: { code: string; at: string }[]; value: string; isDefault: boolean }>();
+    const taken = new Set<string>();
+    activeDevice.parts.forEach((p) => {
+      if (!p.sku || p.kind === "service") return;
+      const all = bySku.get(p.sku) ?? [];
+      const free = all.filter((u) => u.code === p.unitId || (!picked.has(u.code) && !taken.has(u.code)));
+      const value = p.unitId && all.some((u) => u.code === p.unitId) ? p.unitId : (free[0]?.code ?? "");
+      if (value) taken.add(value);
+      out.set(p.id, { options: free, value, isDefault: !p.unitId });
+    });
+    return out;
+  }, [serials, form.devices, activeDevice.parts]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -2235,7 +2378,7 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
           </div>
 
           {/* ── Boundary before the Inventory Cost workspace ── */}
-          <div className="border-t border-border pt-4 mt-3" />
+          <div className="border-t border-border" />
 
           {/* INVENTORY COST — the primary working area of the Products step.
               FOUR DISTINCT actions live here (inv-design §5.2):
@@ -2252,15 +2395,15 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                   new item is then findable in search and can be added as a line.
               Master creation is NEVER the same action as adding a line item;
               internal cost/kind never affect billed totals (FR-19). */}
-          <div className="overflow-hidden rounded-2xl border-2 border-zinc-300 bg-gradient-to-b from-[#4361EE]/[0.05] to-transparent shadow-sm">
+          <div className="overflow-hidden rounded-2xl border-2 border-zinc-300 bg-gradient-to-b from-[#0F766E]/[0.05] to-transparent shadow-sm">
             {/* Section header — clean, professional ERP inventory workspace. */}
-            <div className="flex flex-col gap-2.5 rounded-t-2xl border-b-2 border-zinc-300 bg-[#EEF1FD]/70 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex flex-col gap-2.5 rounded-t-2xl border-b-2 border-zinc-300 bg-[#E3F3F0]/70 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#3347D6] text-white shadow-sm">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#0B5F59] text-white shadow-sm">
                   <Package className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="text-[13px] font-bold uppercase tracking-wider text-[#1E2A8A]">Inventory</p>
+                  <p className="text-[13px] font-bold uppercase tracking-wider text-[#0B4F4A]">Inventory</p>
                   <p className="text-[11px] text-muted-foreground">
                     {activeDevice.parts.length > 0
                       ? `${activeDevice.parts.length} line item${activeDevice.parts.length !== 1 ? "s" : ""} · ${formatINR(deviceSubtotal)}`
@@ -2269,20 +2412,34 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                {/* Search Inventory — ONE unified catalogue search over BOTH
-                    parts AND services. Results are differentiated by icon/tag;
-                    on select the item's `kind` routes it to the part vs service
-                    line builder, so the costing stays correct without separate
-                    buttons. */}
-                <Button size="sm" variant={showInventorySearch ? "secondary" : "outline"} onClick={() => { setShowInventorySearch((v) => !v); }} className={showInventorySearch ? undefined : "border-[#4361EE]/30 hover:border-[#4361EE]/50"}>
-                  <Search className="h-3.5 w-3.5" /> Search Inventory
-                </Button>
+                {/* ONE unified live search over BOTH parts and services. Results show a
+                    Part/Service tag; on select the item's `kind` routes it to the part vs
+                    service line builder (a service never touches stock). */}
+                <div className="relative z-30 w-full min-w-0 sm:w-[340px]" ref={searchWrapRef}>
+                  <InventorySearchBox
+                    groupIds={groupIds}
+                    compact
+                    autoFocus={false}
+                    placeholder="Search by name, SKU, category or HSN…"
+                    onSelect={(item) => {
+                      if (item.kind === "service") addServiceLine(item);
+                      else addInventoryLine(item);
+                    }}
+                    onAddInventory={(term) => {
+                      // Empty-state "+ Add Inventory" — only when the user can create inventory.
+                      if (allow(can, CAP.inventory.create)) {
+                        setAddInventorySeed(term);
+                        setShowAddInventory(true);
+                      }
+                    }}
+                  />
+                </div>
                 {/* Add Inventory (create a master record) — only when the user
                     holds an inventory create capability. Search/select stays
                     available to any invoice user regardless. Add Row (a manual
                     free-text line) lives INSIDE the line-item box below. */}
                 <Can permission={CAP.inventory.create}>
-                  <Button size="sm" onClick={() => { setAddInventorySeed(""); setShowAddInventory(true); }}>
+                  <Button size="sm" className="bg-none bg-[#0F766E] hover:bg-[#0B5F59] shadow-[0_8px_24px_-10px_rgba(15,118,110,0.55),inset_0_1px_0_rgba(255,255,255,0.18)] hover:shadow-[0_12px_32px_-10px_rgba(15,118,110,0.65)]" onClick={() => { setAddInventorySeed(""); setShowAddInventory(true); }}>
                     <Plus className="h-3.5 w-3.5" /> Add New Inventory
                   </Button>
                 </Can>
@@ -2295,28 +2452,6 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                   select we route by item.kind to the correct line builder —
                   a service loads its Service Charge + internal labour cost and
                   never touches stock, a part loads SP + resolves valuation cost. */}
-              {showInventorySearch && (
-                <div className="relative z-30 mb-4" ref={searchWrapRef}>
-                  <InventorySearchBox
-                    placeholder="Search parts & services by name, SKU, category, or HSN…"
-                    onSelect={(item) => {
-                      if (item.kind === "service") addServiceLine(item);
-                      else addInventoryLine(item);
-                      /* keep open for rapid multi-add */
-                    }}
-                    onClose={() => setShowInventorySearch(false)}
-                    onAddInventory={(term) => {
-                      // Empty-state "+ Add Inventory" — gated too: only open the
-                      // create form when the user can create inventory.
-                      if (allow(can, CAP.inventory.create)) {
-                        setAddInventorySeed(term);
-                        setShowInventorySearch(false);
-                        setShowAddInventory(true);
-                      }
-                    }}
-                  />
-                </div>
-              )}
 
               {/* Line-item workspace */}
               {activeDevice.parts.length === 0 ? (
@@ -2325,13 +2460,13 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                 // buttons here; the prompt is a one-click way to open search.
                 // "Add Row" (a manual free-text line) lives INSIDE this box so
                 // it reads as part of the line-item workspace, not a header tool.
-                <div className="grid grid-cols-1 divide-dashed divide-[#4361EE]/20 rounded-xl border border-dashed border-[#4361EE]/30 bg-card/60 sm:grid-cols-2 sm:divide-x">
+                <div className="grid grid-cols-1 divide-dashed divide-[#0F766E]/20 rounded-xl border border-dashed border-[#0F766E]/30 bg-card/60 sm:grid-cols-2 sm:divide-x">
                   <button
                     type="button"
-                    onClick={() => setShowInventorySearch(true)}
-                    className="flex w-full items-center justify-center gap-2.5 rounded-l-xl px-4 py-3 text-center transition hover:bg-[#EEF1FD]/40"
+                    onClick={() => searchWrapRef.current?.querySelector("input")?.focus()}
+                    className="flex w-full items-center justify-center gap-2.5 rounded-l-xl px-4 py-3 text-center transition hover:bg-[#E3F3F0]/40"
                   >
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#E3F3F0] text-[#0F766E]">
                       <Search className="h-4 w-4" />
                     </span>
                     <span className="text-left">
@@ -2342,71 +2477,85 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                   <button
                     type="button"
                     onClick={addService}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-r-xl px-4 py-3 text-[13px] font-medium text-[#4361EE] transition hover:bg-[#EEF1FD]/60"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-r-xl px-4 py-3 text-[13px] font-medium text-[#0F766E] transition hover:bg-[#E3F3F0]/60"
                   >
                     <Plus className="h-3.5 w-3.5" /> Add Row
                   </button>
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-[#4361EE]/25 bg-card shadow-[0_6px_20px_-14px_rgba(67,97,238,0.45)]">
+                <div className="overflow-hidden rounded-xl border border-[#0F766E]/25 bg-card shadow-[0_6px_20px_-14px_rgba(67,97,238,0.45)]">
                   {/* Table header */}
-                  <div className="hidden grid-cols-[28px_1fr_80px_110px_110px_44px] gap-2 border-b border-[#4361EE]/15 bg-[#EEF1FD] px-3 py-2 sm:grid">
+                  <div className="hidden grid-cols-[28px_minmax(0,1.2fr)_minmax(0,1fr)_70px_110px_64px_100px_36px] gap-2 border-b border-[#0F766E]/15 bg-[#E3F3F0] px-3 py-2 sm:grid">
                     <span />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">Item</span>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">Qty</span>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">Price</span>
-                    <span className="text-right text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">Total</span>
+                    <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">SKU / Name</span>
+                    <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Item ID</span>
+                    <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Qty</span>
+                    <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Price</span>
+                    <span className="whitespace-nowrap text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">New row</span>
+                    <span className="text-right text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Total</span>
                     <span />
                   </div>
                   {activeDevice.parts.map((item, idx) => (
-                    <div key={item.id} className="group grid grid-cols-1 gap-2 border-t border-[#4361EE]/10 px-3 py-3 transition first:border-t-0 hover:bg-[#F6F8FF] sm:grid-cols-[28px_1fr_80px_110px_110px_44px] sm:items-center sm:gap-2">
-                      <span className="hidden h-6 w-6 place-items-center rounded-md bg-[#EEF1FD] text-[10px] font-bold text-[#4361EE] sm:grid">{idx + 1}</span>
+                    <div key={item.id} className="group grid grid-cols-1 gap-2 border-t border-[#0F766E]/10 px-3 py-3 transition first:border-t-0 hover:bg-[#F1FAF8] sm:grid-cols-[28px_minmax(0,1.2fr)_minmax(0,1fr)_70px_110px_64px_100px_36px] sm:items-center sm:gap-2">
+                      <span className="hidden h-6 w-6 place-items-center rounded-md bg-[#E3F3F0] text-[10px] font-bold text-[#0F766E] sm:grid">{idx + 1}</span>
                       <div className="space-y-1 sm:space-y-0">
-                        <Label className="sm:hidden">Item</Label>
-                        <LineItemNameInput
+                        <Label className="sm:hidden">SKU / Name</Label>
+                        <LineItemNameInput groupIds={groupIds}
                           value={item.name}
                           onChange={(v) => updatePart(item.id, "name", v)}
-                          onPick={(inv) => setLineFromInventory(item.id, inv)}
-                          placeholder="Type to search inventory, or enter an item…"
+                          onPick={(inv) => { setLineFromInventory(item.id, inv); if (inv.kind === "service") addAttachedParts(inv); }}
+                          placeholder="SKU / Name"
                           onAddInventory={allow(can, CAP.inventory.create) ? (term) => { setAddInventorySeed(term); setShowAddInventory(true); } : undefined}
                         />
                       </div>
                       <div className="space-y-1 sm:space-y-0">
+                        <Label className="sm:hidden">Item ID</Label>
+                        {(() => {
+                          const plan = unitPlan.get(item.id);
+                          if (!plan || plan.options.length === 0) {
+                            return (
+                              <div className="flex h-9 items-center rounded-xl border border-dashed border-input bg-muted/30 px-3 text-[12px] font-medium text-muted-foreground" title={item.sku && item.kind !== "service" ? "No Unit IDs in stock for this SKU" : "Pick a SKU first"}>
+                                {item.sku && item.kind !== "service" ? "No unit IDs" : "—"}
+                              </div>
+                            );
+                          }
+                          return (
+                            <UnitPicker
+                              value={plan.value}
+                              options={plan.options}
+                              onChange={(code) => updatePart(item.id, "unitId", code)}
+                            />
+                          );
+                        })()}
+                      </div>
+                      <div className="space-y-1 sm:space-y-0">
                         <Label className="sm:hidden">Qty</Label>
-                        <NumericInput value={item.qty} onChange={(v) => updatePart(item.id, "qty", v)} min={1} className="h-9" />
+                        <NumericInput value={item.qty} onChange={(v) => updatePart(item.id, "qty", v)} min={1} className="h-9 px-2 text-center tabular-nums" />
                       </div>
                       <div className="space-y-1 sm:space-y-0">
                         <Label className="sm:hidden">Price</Label>
                         <NumericInput value={item.price} onChange={(v) => updatePart(item.id, "price", v)} iconLeft={<span className="text-[13px]">₹</span>} className="h-9" />
                       </div>
+                      <div className="flex items-center sm:justify-center">
+                        <button type="button" onClick={addService} title="Add row" aria-label="Add row" className="grid h-8 w-8 place-items-center rounded-full border-2 border-[#0F766E] text-[#0F766E] transition hover:bg-[#0F766E] hover:text-white">
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
                       <div className="space-y-1 sm:space-y-0">
                         <Label className="sm:hidden">Total</Label>
-                        <div className="flex h-9 items-center justify-end rounded-xl border border-[#4361EE]/20 bg-[#EEF1FD]/60 px-3 text-sm font-bold tabular-nums text-[#3347D6] sm:border-0 sm:bg-transparent sm:px-0">{formatINR(item.total)}</div>
+                        <div className="flex h-9 items-center justify-end rounded-xl border border-[#0F766E]/20 bg-[#E3F3F0]/60 px-3 text-sm font-bold tabular-nums text-[#0B5F59] sm:border-0 sm:bg-transparent sm:px-0">{formatINR(item.total)}</div>
                       </div>
                       <div className="flex items-center justify-end">
                         <button onClick={() => removePart(item.id)} className="grid h-9 w-9 place-items-center rounded-lg text-rose-400 transition hover:bg-rose-50 hover:text-rose-600" aria-label="Remove line item"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     </div>
                   ))}
-                  {/* Add Row (a manual free-text line) lives INSIDE the line-item
-                      box as a footer action, so it reads as part of the workspace. */}
-                  <div className="border-t border-[#4361EE]/15 bg-[#F6F8FF] p-2">
-                    <button
-                      type="button"
-                      onClick={addService}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#4361EE]/35 py-2 text-[13px] font-medium text-[#4361EE] transition hover:bg-[#EEF1FD]"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> Add Row
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {activeDevice.parts.length > 0 && (
-                <div className="mt-3 flex justify-end">
-                  <div className="rounded-xl border border-[#4361EE]/30 bg-white px-4 py-2 text-sm shadow-sm">
-                    <span className="text-muted-foreground">Device Subtotal: </span>
-                    <span className="font-bold tabular-nums text-[#3347D6]">{formatINR(deviceSubtotal)}</span>
+                  {/* Device subtotal sits right under the rows, inside the box. */}
+                  <div className="flex justify-end border-t border-[#0F766E]/15 bg-[#F1FAF8] px-3 py-2">
+                    <div className="rounded-xl border border-[#0F766E]/30 bg-white px-4 py-1.5 text-sm shadow-sm">
+                      <span className="text-muted-foreground">Device Subtotal: </span>
+                      <span className="font-bold tabular-nums text-[#0B5F59]">{formatINR(deviceSubtotal)}</span>
+                    </div>
                   </div>
                 </div>
               )}

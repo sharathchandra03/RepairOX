@@ -1,17 +1,24 @@
 "use client";
-
 import { BackLink } from "@/components/common/back-pill";
-import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Save, Plus, Package, Wrench, Tag, CheckCircle2 } from "lucide-react";
+import { Save, Plus, Package, Wrench, Tag, CheckCircle2, Hash, Printer } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { SegmentedTabs } from "@/components/ui/tabs";
+import { InfoHint } from "@/components/ui/info-hint";
 import { NoPermission } from "@/components/common/no-permission";
+import { ItemUnitsPanel } from "@/components/inventory/item-units-panel";
+import { PrintLabelsDialog } from "@/components/inventory/print-labels-dialog";
+import { useInventoryOps } from "@/lib/inventory-ops-context";
+import { deleteInventoryImages } from "@/lib/inventory-images";
+import { CAP, allow } from "@/lib/capabilities";
 import { usePermissions } from "@/lib/permissions-context";
 import { useStore } from "@/lib/store";
-import { formatINR } from "@/lib/utils";
+import { cn, formatINR } from "@/lib/utils";
 import {
   InventoryItemFields,
   emptyInventoryForm,
@@ -21,6 +28,8 @@ import {
   focusFirstInvalidField,
   buildInventoryItem,
   inventoryUpdateFromForm,
+  itemSectionNav,
+  mainSupplierName,
   type InventoryFormValues,
   type InventoryFieldKey,
 } from "@/components/inventory/inventory-item-form";
@@ -28,7 +37,10 @@ import {
 export default function AddItemPage() {
   const { can } = usePermissions();
   const { addInventoryItem, updateInventoryItem, inventory } = useStore();
+  const ops = useInventoryOps();
   const params = useSearchParams();
+  const router = useRouter();
+  const [labelOpen, setLabelOpen] = useState(false);
   const editId = params.get("edit");
   const editItem = editId ? inventory.find((i) => i.id === editId) : null;
   const isEdit = !!editItem;
@@ -39,19 +51,30 @@ export default function AddItemPage() {
   const [values, setValues] = useState<InventoryFormValues>(() => emptyInventoryForm());
   const [toast, setToast] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  const [tab, setTab] = useState<"main" | "units">(params.get("tab") === "units" ? "units" : "main");
+  const [active, setActive] = useState("sec-info");
   const [invalid, setInvalid] = useState<Set<InventoryFieldKey>>(() => new Set());
+  // Following a link such as ?edit=SKU&tab=units from this same page (after a save) must switch the tab.
+  useEffect(() => { setTab(params.get("tab") === "units" ? "units" : "main"); }, [params]);
 
   // Populate form values when editing an existing item (opening fields are not
-  // re-editable on edit — see inventoryFormFromItem).
+  // re-editable on edit — see inventoryFormFromItem). Wait for the supplier
+  // register so the supplier rows are not lost on the first save.
   useEffect(() => {
-    if (editItem && !hydrated) {
-      setValues(inventoryFormFromItem(editItem));
+    if (hydrated || !ops.ready) return;
+    if (editItem) {
+      setValues(inventoryFormFromItem(editItem, ops.suppliersFor(editItem.id)));
       setHydrated(true);
-    } else if (copyItem && !hydrated) {
-      setValues({ ...inventoryFormFromItem(copyItem), sku: "", itemCode: "", serviceCode: "", barcode: "", name: `${copyItem.name} (copy)`, currentStock: "", openingUnitCost: "" });
+    } else if (copyItem) {
+      setValues({
+        ...inventoryFormFromItem(copyItem, ops.suppliersFor(copyItem.id).map((s) => ({ ...s, id: crypto.randomUUID(), itemId: "", lastPurchasedAt: undefined }))),
+        sku: "", itemCode: "", serviceCode: "", barcode: "", name: `${copyItem.name} (copy)`, currentStock: "", openingUnitCost: "",
+      });
       setHydrated(true);
     }
-  }, [editItem, copyItem, hydrated]);
+  }, [editItem, copyItem, hydrated, ops]);
 
   const set = (patch: Partial<InventoryFormValues>) => {
     setValues((v) => ({ ...v, ...patch }));
@@ -71,7 +94,16 @@ export default function AddItemPage() {
     setTimeout(() => setToast(null), 2600);
   }
 
-  function save(addNew: boolean) {
+  // Creating a NEW item needs create/manage_inventory; EDITING an existing item
+  // needs edit_item/manage_inventory.
+  const canCreateItem = can("create") || can("create_item") || can("manage_inventory");
+  const canEditItem = can("edit") || can("edit_item") || can("manage_inventory");
+  const canUse = isEdit ? canEditItem : canCreateItem;
+  const canSuppliers = allow(can, CAP.inventory.vendors);
+  const canAdjust = allow(can, CAP.inventory.adjust);
+
+  async function save(addNew: boolean) {
+    if (saving) return;
     const bad = invalidInventoryFields(values);
     if (bad.size > 0) {
       setInvalid(bad);
@@ -81,33 +113,116 @@ export default function AddItemPage() {
     }
     const err = validateInventoryForm(values);
     if (err) { flashToast(err); return; }
-
-    if (isEdit && editId) {
-      const { patch, cost } = inventoryUpdateFromForm(values);
-      updateInventoryItem(editId, patch, { cost });
-      flashToast("Item updated successfully");
-      return;
-    }
-
-    // Create: opening stock flows ONLY through `opening = {qty, unitCost}` →
-    // ledger layer (this is the sole opening-stock entry surface). No synthetic
-    // cost, no raw currentStock write.
-    const { item, cost, opening } = buildInventoryItem(values);
-    addInventoryItem(item, { cost, opening });
-
-    flashToast(addNew ? "Item saved — ready for the next one" : "Item saved successfully");
-    if (addNew) {
-      setValues(emptyInventoryForm());
-      setInvalid(new Set());
-      if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    setSaving(true);
+    try {
+      if (isEdit && editId) {
+        const { patch, cost } = inventoryUpdateFromForm(values);
+        await updateInventoryItem(editId, patch, { cost });
+        // Photos taken off the item are removed from storage once the change is saved.
+        const dropped = (editItem?.images ?? []).filter((u) => !values.images.includes(u));
+        if (dropped.length) void deleteInventoryImages(dropped);
+        if (canSuppliers && values.kind === "part") await ops.saveItemSuppliers(editId, values.suppliers);
+        flashToast("Item updated successfully");
+        return;
+      }
+      // Create: opening stock flows ONLY through `opening = {qty, unitCost}` →
+      // ledger layer (this is the sole opening-stock entry surface). No synthetic
+      // cost, no raw currentStock write.
+      const { item, cost, opening } = buildInventoryItem(values);
+      const saved = await addInventoryItem(item, { cost, opening });
+      if (!saved) { flashToast("The item could not be saved. Check that the SKU is not already in use."); return; }
+      if (canSuppliers && values.kind === "part" && values.suppliers.length > 0) await ops.saveItemSuppliers(saved.id, values.suppliers);
+      let msg = addNew ? "Item saved. Ready for the next one" : "Item saved successfully";
+      if (item.trackUnits && opening) {
+        if (saved.currentStock >= opening.qty) {
+          const made = await ops.issueUnits(saved, opening.qty, { vendor: mainSupplierName(values), receivedDoc: "Opening stock", condition: values.condition, location: values.physicalLocation });
+          msg = made ? `Item saved with ${made.length} unit ID${made.length === 1 ? "" : "s"}` : "Item saved, but its unit IDs could not be created. Open the Units tab to create them.";
+        } else {
+          msg = "Item saved, but opening stock was not posted, so no unit IDs were created.";
+        }
+      }
+      flashToast(msg);
+      // Show the new unit IDs right away so the 20 pieces are visible, ready to label.
+      if (!addNew && item.trackUnits && opening && saved.currentStock >= opening.qty) {
+        router.push(`/inventory/add-item?edit=${encodeURIComponent(saved.id)}&tab=units`);
+        return;
+      }
+      if (addNew) {
+        setValues(emptyInventoryForm());
+        setInvalid(new Set());
+        setFormKey((k) => k + 1);
+        if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    } finally {
+      setSaving(false);
     }
   }
 
-  // Creating a NEW item needs create/manage_inventory; EDITING an existing item
-  // needs edit_item/manage_inventory.
-  const canCreateItem = can("create") || can("create_item") || can("manage_inventory");
-  const canEditItem = can("edit") || can("edit_item") || can("manage_inventory");
-  const canUse = isEdit ? canEditItem : canCreateItem;
+  const nav = useMemo(() => itemSectionNav(values.kind, { suppliers: canSuppliers }), [values.kind, canSuppliers]);
+  // Highlight the section being read (scroll-spy). The scroller is the app-shell
+  // overflow column (found by its overflow style, not its height, so it is found
+  // even before the form has rendered tall). Active = the last section whose top
+  // has passed a line just under the sticky header; when the page is scrolled to
+  // the very bottom the short last sections can never reach that line, so the
+  // last section visible on screen wins instead. A click on the jump list pins
+  // its target until the smooth scroll settles.
+  const clickLock = useRef<{ id: string; until: number } | null>(null);
+  useEffect(() => {
+    if (tab !== "main") return;
+    const first = document.getElementById(nav[0]?.id ?? "");
+    if (!first) return;
+    let scroller: HTMLElement | Window = window;
+    for (let el = first.parentElement; el; el = el.parentElement) {
+      const oy = getComputedStyle(el).overflowY;
+      if (oy === "auto" || oy === "scroll") { scroller = el; break; }
+    }
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const lock = clickLock.current;
+      if (lock && Date.now() < lock.until) { setActive(lock.id); return; }
+      clickLock.current = null;
+      const isWin = scroller instanceof Window;
+      const top = isWin ? 0 : (scroller as HTMLElement).getBoundingClientRect().top;
+      const viewH = isWin ? window.innerHeight : (scroller as HTMLElement).clientHeight;
+      const scrollTop = isWin ? window.scrollY : (scroller as HTMLElement).scrollTop;
+      const scrollH = isWin ? document.documentElement.scrollHeight : (scroller as HTMLElement).scrollHeight;
+      const line = top + 150;
+      const atBottom = scrollTop + viewH >= scrollH - 8;
+      let cur = nav[0].id;
+      for (const n of nav) {
+        const el = document.getElementById(n.id);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (r.top <= line) cur = n.id;
+        else if (atBottom && r.top < top + viewH - 40) cur = n.id;
+      }
+      setActive(cur);
+    };
+    const onScroll = () => {
+      // Any scroll after the smooth-scroll window ends releases the click pin.
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    update();
+    return () => { scroller.removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [nav, tab, formKey, hydrated]);
+
+  // Right rail pins just under the app's sticky header (topbar + any preview/demo
+  // banner), measured live so it never hides beneath it, and fills the rest of
+  // the viewport height. Only the form column scrolls.
+  const [railTop, setRailTop] = useState(72);
+  useEffect(() => {
+    const head = document.querySelector(".rox-topbar")?.parentElement as HTMLElement | null;
+    if (!head) return;
+    const measure = () => setRailTop(Math.round(head.getBoundingClientRect().height) + 8);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(head);
+    return () => ro.disconnect();
+  }, []);
+  const railStyle = { "--rail-top": `${railTop}px`, "--rail-h": `calc(100vh - ${railTop + 16}px)` } as React.CSSProperties;
+
   if (!canUse) {
     return (
       <NoPermission
@@ -117,76 +232,136 @@ export default function AddItemPage() {
     );
   }
 
-  const previewPrice = isService ? values.serviceCharge : values.sellingPrice;
+  const sp = Number((isService ? values.serviceCharge : values.sellingPrice) || 0);
+  const gross = sp + sp * (Number(values.tax || 0) / 100);
+  const unitCount = editItem ? ops.serials.filter((s) => s.itemId === editItem.id).length : 0;
+  const showUnitsTab = isEdit && !isService;
+
+  const showRail = !(tab === "units" && editItem);
 
   return (
-    <div className="space-y-5">
+    <>
+    <div className={cn("grid grid-cols-1 gap-5", showRail && "lg:grid-cols-[minmax(0,1fr)_280px]")}>
+    <div className="min-w-0 space-y-4">
       <PageHeader
         eyebrow="Inventory Management"
         title={isEdit ? "Edit Item" : "Add Item"}
-        subtitle={isEdit ? `Editing ${editItem?.name || editId}` : "Create a part/product or repair service with pricing, cost and stock controls."}
+        subtitle={isEdit ? `Editing ${editItem?.name || editId}` : "Create a part or a repair service with pricing, cost and stock controls."}
         actions={
           <>
             <BackLink href="/inventory/item-master" label="Item Master" />
             {!isEdit && (
-              <Button variant="secondary" size="sm" className="gap-1.5 rounded-full" onClick={() => save(true)}>
+              <Button variant="secondary" size="sm" className="gap-1.5 rounded-full" disabled={saving} onClick={() => save(true)}>
                 <Plus className="h-3.5 w-3.5" /> Save &amp; Add New
               </Button>
             )}
-            <Button size="sm" className="gap-1.5 rounded-full" onClick={() => save(false)}>
-              <Save className="h-3.5 w-3.5" /> Save
-            </Button>
+            {!isService && (
+              <Button variant="outline" size="sm" className="gap-1.5 rounded-full" disabled={!editItem} title={editItem ? "Print labels for this SKU or its units" : "Save the item first. Labels carry the item ID."} onClick={() => setLabelOpen(true)}>
+                <Printer className="h-3.5 w-3.5" /> Print labels
+              </Button>
+            )}
+            {tab === "main" && (
+              <Button size="sm" className="gap-1.5 rounded-full" disabled={saving} onClick={() => save(false)}>
+                <Save className="h-3.5 w-3.5" /> {saving ? "Saving…" : "Save"}
+              </Button>
+            )}
           </>
         }
       />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_330px]">
-        {/* ── Form column — the shared canonical field set ── */}
-        <div className="space-y-5">
-          <InventoryItemFields values={values} onChange={set} canEdit={canUse} lockItemType={isEdit} invalidFields={invalid} />
+      {(showUnitsTab || isEdit) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {showUnitsTab && (
+            <SegmentedTabs
+              size="sm"
+              value={tab}
+              onChange={(v) => setTab(v as "main" | "units")}
+              options={[{ label: "Main info", value: "main" }, { label: `Units (${unitCount})`, value: "units" }]}
+            />
+          )}
+          {isEdit && (
+            <span className="inline-flex items-center gap-2">
+              <span className="text-[12px] font-medium text-muted-foreground">Item Type</span>
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-input bg-muted/40 px-3 text-[13px] font-medium">
+                {isService ? <Wrench className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
+                {isService ? "Repair Service / Labour" : "Part / Product"}
+              </span>
+              <InfoHint content="Item Type is permanent and can't be changed after creation." />
+            </span>
+          )}
         </div>
+      )}
+      {tab === "units" && editItem ? (
+        <ItemUnitsPanel item={editItem} canEdit={canAdjust} />
+      ) : (
+        <>
+          {/* ── Form column — the shared canonical field set (scrolls) ── */}
+          <div className="min-w-0">
+            <InventoryItemFields key={`${formKey}-${hydrated}`} values={values} onChange={set} canEdit={canUse} lockItemType={isEdit} hideLockedItemType invalidFields={invalid} />
+          </div>
 
-        {/* ── Live preview rail ── */}
-        <div className="lg:sticky lg:top-[76px] lg:self-start">
-          <div className="rounded-2xl border border-border bg-card shadow-card">
-            <div className="border-b border-border px-5 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Live Preview</p>
-            </div>
-            <div className="p-5">
+        </>
+      )}
+    </div>
+
+      {/* ── Right rail: pinned under the header from the top of the page; only the form scrolls ── */}
+      {showRail && (
+          <aside style={railStyle} className="flex flex-col gap-3 lg:sticky lg:self-start lg:[top:var(--rail-top)] lg:[height:var(--rail-h)]">
+            <div className="hidden rounded-2xl border border-[#4361EE]/15 bg-gradient-to-br from-white via-[#F3F6FF] to-[#E8EDFF] p-4 shadow-[0_18px_50px_-30px_rgba(67,97,238,0.5)] lg:block">
               <div className="flex items-center gap-3">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/50">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#4361EE] text-white shadow-md shadow-[#4361EE]/30">
                   {isService ? <Wrench className="h-5 w-5" /> : <Package className="h-5 w-5" />}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate font-display text-[15px] font-bold">{values.name || "New item"}</p>
-                  <p className="font-mono text-[11px] text-muted-foreground">
-                    {(isService ? values.serviceCode : values.itemCode) || "Code — auto on save"}
-                  </p>
+                  <p className="truncate font-display text-[14px] font-extrabold">{values.name || "New item"}</p>
+                  <p className="truncate font-mono text-[11px] text-muted-foreground">{isService ? values.serviceCode || "Code on save" : values.sku || "SKU not set yet"}</p>
                 </div>
               </div>
-
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                <Badge tone={isService ? "violet" : "info"}>{isService ? "Repair Service / Labour" : "Part / Product"}</Badge>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <Badge tone={isService ? "violet" : "info"}>{isService ? "Service" : "Part"}</Badge>
                 {values.category && <Badge tone="brand"><Tag className="h-3 w-3" />{values.category}</Badge>}
+                {!isService && values.trackUnits && <Badge tone="success"><Hash className="h-3 w-3" />Unit IDs</Badge>}
               </div>
-
-              <dl className="mt-4 space-y-2.5 text-[13px]">
-                <PreviewRow label={isService ? "Service charge" : "Selling price"} value={previewPrice ? formatINR(Number(previewPrice)) : "—"} />
-                <PreviewRow label="Tax" value={`${values.tax}%`} />
-                <PreviewRow label={isService ? "Billing basis" : "UOM"} value={values.uom} />
-                {!isService && values.trackStock && <PreviewRow label="Opening qty" value={values.currentStock || "0"} />}
-              </dl>
+              <div className="mt-3.5 flex items-baseline justify-between rounded-xl bg-white/70 px-3 py-2.5 ring-1 ring-inset ring-[#4361EE]/10">
+                <span className="text-[11.5px] font-medium text-muted-foreground">Price incl. GST</span>
+                <span className="tnum font-display text-[18px] font-extrabold text-[#4361EE]">{sp ? formatINR(gross) : "—"}</span>
+              </div>
             </div>
-          </div>
 
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#B3BFF6]/60 bg-[#EEF1FD]/60 p-4">
-            <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#4361EE]" />
-            <p className="text-[12px] leading-relaxed text-muted-foreground">
-              Tip: Cost Price stays internal and never prints on the customer document. Set realistic min/max levels to unlock low-stock alerts and reorder recommendations.
-            </p>
-          </div>
-        </div>
-      </div>
+            <nav aria-label="Form sections" className="hidden min-h-0 flex-1 flex-col rounded-2xl border border-border bg-card p-1.5 shadow-card lg:flex">
+              <p className="px-3 pb-1.5 pt-2 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Jump to section</p>
+              <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+                {nav.map((n, i) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => { clickLock.current = { id: n.id, until: Date.now() + 900 }; setActive(n.id); document.getElementById(n.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+                    className={cn("group relative flex max-h-14 min-h-9 w-full flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors", active === n.id ? "bg-[#EEF1FD] text-[#4361EE]" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground")}
+                  >
+                    {active === n.id && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-full bg-[#4361EE]" />}
+                    <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold", active === n.id ? "bg-[#4361EE] text-white" : "bg-muted text-muted-foreground")}>{i + 1}</span>
+                    {n.label}
+                  </button>
+                ))}
+              </div>
+            </nav>
+
+            <div className="rounded-2xl border border-border bg-card p-3.5 shadow-card">
+              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Quick settings</p>
+              <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-[13px] font-medium">
+                <Checkbox checked={values.showOnPos} onChange={(v) => set({ showOnPos: v })} aria-label="Display on point of sale" /> Display on POS
+              </label>
+              {isService && (
+                <label className="mt-2 flex cursor-pointer items-center gap-2 text-[13px] font-medium">
+                  <Checkbox checked={values.showOnWidget} onChange={(v) => set({ showOnWidget: v })} aria-label="Display on booking widget" /> Display on widget
+                </label>
+              )}
+            </div>
+          </aside>
+      )}
+    </div>
+
+      {editItem && !isService && <PrintLabelsDialog open={labelOpen} onClose={() => setLabelOpen(false)} item={editItem} units={ops.serials.filter((u) => u.itemId === editItem.id)} />}
 
       {/* Success toast */}
       <AnimatePresence>
@@ -195,22 +370,13 @@ export default function AddItemPage() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-emerald-200 bg-white px-4 py-2.5 shadow-[0_12px_40px_-12px_rgba(16,185,129,0.45)]"
+            className="fixed bottom-6 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2.5 rounded-full border border-emerald-200 bg-white px-4 py-2.5 shadow-[0_12px_40px_-12px_rgba(16,185,129,0.45)]"
           >
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             <span className="text-[13px] font-semibold text-foreground">{toast}</span>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
-  );
-}
-
-function PreviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="truncate font-medium tnum">{value}</dd>
-    </div>
+    </>
   );
 }

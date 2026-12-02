@@ -16,7 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, Search, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/ui/logo";
 import { ThinScroll } from "@/components/layout/thin-scroll";
@@ -25,7 +25,8 @@ import { useStore } from "@/lib/store";
 import { isStockItem, stockStatus } from "@/lib/inventory-analytics";
 import { usePermissions } from "@/lib/permissions-context";
 import { ICON_ANIM } from "@/components/layout/sidebar";
-import { INVENTORY_NAV, sectionForPath, type InvNavItem } from "@/lib/inventory-nav";
+import { Dropdown, MenuItem } from "@/components/ui/dropdown";
+import { INVENTORY_ADD_MENU, INVENTORY_NAV, sectionForPath, type InvNavItem } from "@/lib/inventory-nav";
 
 /* Hover treatment is IDENTICAL to the main sidebar (lift, frosted ring, soft shadow, sliding line,
    tilting icon) and every colour comes from the same --chrome-* variables, so whatever is saved in
@@ -70,7 +71,7 @@ export function InventorySidebar() {
   }, [inventory]);
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(() => sectionForPath(pathname) ?? "overview");
+  const [openId, setOpenId] = useState<string | null>(() => sectionForPath(pathname) ?? "dashboard");
 
   // Remember the user's collapsed preference.
   useEffect(() => {
@@ -89,6 +90,7 @@ export function InventorySidebar() {
 
   const visible = (it: InvNavItem) => !it.permission || it.permission.some((k) => can(k as never));
 
+  const addItems = INVENTORY_ADD_MENU.filter((a) => !a.permission || a.permission.some((k) => can(k as never)));
   const q = query.trim().toLowerCase();
   const sections = useMemo(
     () =>
@@ -110,7 +112,7 @@ export function InventorySidebar() {
       data-inventory-sidebar
     >
       {/* Logo + collapse */}
-      <div className={cn("flex shrink-0 items-center pb-3 pt-6", collapsed ? "flex-col gap-3 px-2" : "justify-between px-4")}>
+      <div className={cn("flex shrink-0 items-center pb-9 pt-6", collapsed ? "flex-col gap-3 px-2" : "justify-between px-4")}>
         <Link href="/inventory" className="shrink-0 overflow-hidden">
           {collapsed ? <Logo mark /> : <Logo onDark className="text-white" />}
         </Link>
@@ -138,7 +140,7 @@ export function InventorySidebar() {
       </div>
 
       {/* Back to the main RepairOX menu */}
-      <div className={cn("shrink-0 pb-3", collapsed ? "px-3" : "px-4")}>
+      <div className={cn("shrink-0 pb-4", collapsed ? "px-3" : "px-4")}>
         <SidebarTooltip label="Back to main menu" enabled={collapsed}>
           <button
             onClick={() => router.push("/dashboard")}
@@ -155,7 +157,7 @@ export function InventorySidebar() {
 
       {/* Module identity + search */}
       {!collapsed && (
-        <div className="shrink-0 px-4 pb-3">
+        <div className="shrink-0 px-4 pb-3 pt-4">
           <p className="px-1 text-[10px] font-bold uppercase tracking-widest text-[#E3E8FF]">Inventory</p>
           <div className="relative mt-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/60" />
@@ -175,11 +177,50 @@ export function InventorySidebar() {
         </div>
       )}
 
-      <ThinScroll className={cn("pb-3", collapsed ? "px-2" : "px-3")}>
+      {/* Global "+ Add" — every create flow in one menu */}
+      {addItems.length > 0 && (
+        <div className={cn("shrink-0 pb-1.5 pt-1", collapsed ? "px-3" : "px-4")}>
+          <Dropdown
+            align="left"
+            width="w-64"
+            className={collapsed ? "mx-auto w-10" : "w-full"}
+            trigger={({ toggle, open }) => (
+              <SidebarTooltip label="Add" enabled={collapsed}>
+                <button
+                  onClick={toggle}
+                  aria-label="Add"
+                  aria-haspopup="menu"
+                  aria-expanded={open}
+                  className={cn(
+                    "group relative flex h-9 items-center justify-center gap-2 rounded-full border-[1.5px] border-[color:var(--chrome-accent)] bg-white text-[13px] font-bold text-[#2B3553] transition-[transform,box-shadow,background-color] duration-200 transform-gpu hover:-translate-y-0.5 hover:bg-[#F3F6FF] hover:shadow-[0_8px_18px_-8px_rgba(10,20,50,0.6)] active:translate-y-0 active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                    "shadow-[0_0_0_3px_color-mix(in_srgb,var(--chrome-accent)_18%,transparent)]",
+                    open && "bg-[#EEF1FD]",
+                    collapsed ? "mx-auto w-10 px-0" : "w-full px-4"
+                  )}
+                >
+                  {/* soft pulsing outline so the button reads as the primary action */}
+                  <span className="pointer-events-none absolute -inset-[3px] rounded-full ring-[1.5px] ring-[color:var(--chrome-accent)] opacity-50 animate-[glow-pulse_2.5s_ease-in-out_infinite] motion-reduce:animate-none" />
+                  <Plus className={cn("relative h-4 w-4 shrink-0 transition-transform duration-300 ease-out group-hover:rotate-90 motion-reduce:transition-none", open && "rotate-[135deg]")} />
+                  {!collapsed && <span className="relative">Add</span>}
+                </button>
+              </SidebarTooltip>
+            )}
+          >
+            {(close) => (
+              <>
+                {addItems.map((a) => (
+                  <MenuItem key={a.label} icon={a.icon} onClick={() => { close(); router.push(a.href); }}>{a.label}</MenuItem>
+                ))}
+              </>
+            )}
+          </Dropdown>
+        </div>
+      )}
+      <ThinScroll className={cn("pb-4 pt-0", collapsed ? "px-2" : "px-3")}>
         {sections.length === 0 && !collapsed && (
           <p className="px-3 py-6 text-center text-[12px] text-white/70">No menu item matches “{query}”.</p>
         )}
-        <ul className="space-y-1">
+        <ul className={collapsed ? "space-y-3" : "space-y-2.5"}>
           {sections.map((s) => {
             const SecIcon = s.icon;
             const hasActive = s.items.some((it) => itemActive(pathname, it.href));
@@ -192,7 +233,7 @@ export function InventorySidebar() {
                     <button
                       onClick={() => { toggleCollapsed(false); setOpenId(s.id); }}
                       className={cn(
-                        ROW_BASE, "mx-auto grid h-10 w-10 place-items-center rounded-xl",
+                        ROW_BASE, "mx-auto grid h-12 w-12 place-items-center rounded-xl",
                         hasActive ? "rox-nav-active bg-gradient-to-r from-[color:var(--chrome-pill-from)] to-[color:var(--chrome-pill-to)] text-white shadow-[0_8px_20px_-8px_rgba(67,97,238,0.7)]" : ROW_HOVER
                       )}
                       aria-label={s.label}
@@ -210,7 +251,7 @@ export function InventorySidebar() {
                 <button
                   onClick={() => setOpenId(open && !q ? null : s.id)}
                   aria-expanded={open}
-                  className={cn(ROW_BASE, "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium", ROW_HOVER)}
+                  className={cn(ROW_BASE, "flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left text-sm font-medium", ROW_HOVER)}
                 >
                   <span className={cn(HOVER_LINE, "bottom-1 left-3 right-3 h-0.5")} />
                   <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center"><SecIcon className={cn(ICON_ANIM, "h-[18px] w-[18px]")} /></span>

@@ -115,6 +115,14 @@ try {
   ok("Viewer cannot adjust stock", !!(await tryAs(viewer, `select public.post_stock_adjust($1, 1, 'x', 'Adjustment', null, null)`, [sku])).error);
   ok("Two movement rows were written", Number((await sys(`select count(*) c from stock_movements where item_id = $1`, [sku]))[0].c) === 2);
 
+  section("post_stock_receipt: purchase receipt (GRN / Direct Purchase)");
+  const rcv = await tryAs(mgr, `select public.post_stock_receipt($1, 6, 55, 'purchase')`, [sku]);
+  ok("Manager can receive purchased stock", !rcv.error, rcv.error ?? "");
+  ok("Balance 11 → 17", Number((await sys(`select current_stock from inventory_items where id = $1`, [sku]))[0].current_stock) === 17);
+  ok("A purchase cost layer of 6 @ 55 was opened", Number((await sys(`select qty_remaining from inventory_stock_layers where item_id = $1 and unit_cost = 55 and source = 'purchase'`, [sku]))[0]?.qty_remaining) === 6);
+  ok("An Inward movement row was written", Number((await sys(`select count(*) c from stock_movements where item_id = $1 and movement_type = 'Inward'`, [sku]))[0].c) === 1);
+  ok("Zero / negative receipt is rejected", !!(await tryAs(mgr, `select public.post_stock_receipt($1, 0, 55, 'purchase')`, [sku])).error);
+  ok("Viewer cannot receive stock", !!(await tryAs(viewer, `select public.post_stock_receipt($1, 1, 10, 'purchase')`, [sku])).error);
   section("Price List link trigger (migration 0118)");
   await sys(`insert into price_list_parts (id, organization_id, part_name, part_number, price, availability) values ($1, $2, 'Test display', $3, 100, 'In Stock')`, [`PLP-${tag}`, org.id, sku.toLowerCase()]);
   await sys(`update inventory_items set selling_price = 750 where id = $1`, [sku]);

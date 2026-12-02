@@ -43,6 +43,7 @@ interface LineRow {
   kind?: "part" | "service";
   sku?: string;
   qty?: number;
+  total?: number;
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -63,7 +64,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   // the authoritative tenant boundary here).
   const { data: row, error } = await admin
     .from("invoices")
-    .select("id, organization_id, branch_id, ticket_id, items, devices, created_by")
+    .select("id, organization_id, branch_id, ticket_id, items, devices, created_by, discount")
     .eq("id", id)
     .eq("organization_id", orgId)
     .is("deleted_at", null)
@@ -91,10 +92,31 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     for (const p of ((row as any).items ?? []) as LineRow[]) lines.push(p);
   }
 
+  // Commission rules of every item on the bill (one read), and the invoice discount spread
+  // over the lines in proportion to their value, so commission is worked out on what the
+  // customer really pays before GST.
+  const skus = [...new Set(lines.map((l) => l.sku).filter((x): x is string => !!x))];
+  const commissionRules = new Map<string, { type: string; value: number }>();
+  if (skus.length) {
+    const { data: rules } = await admin.from("inventory_items").select("id, commission_type, commission_value").in("id", skus).eq("organization_id", orgId);
+    for (const r of (rules ?? []) as any[]) if (r.commission_type && r.commission_type !== "none") commissionRules.set(r.id, { type: r.commission_type, value: Number(r.commission_value ?? 0) });
+  }
+  const linesSubtotal = lines.reduce((s, l) => s + Number(l.total ?? 0), 0);
+  const discountFactor = linesSubtotal > 0 ? Math.max(0, linesSubtotal - Math.max(0, Number((row as any).discount ?? 0))) / linesSubtotal : 1;
+  const commissionOf = (l: LineRow): number | null => {
+    const rule = l.sku ? commissionRules.get(l.sku) : undefined;
+    if (!rule || !(rule.value > 0)) return null;
+    const net = Number(l.total ?? 0) * discountFactor;
+    const amt = rule.type === "percent" ? (Math.max(0, net) * rule.value) / 100 : Math.max(0, Number(l.qty ?? 0)) * rule.value;
+    return Math.round(amt * 100) / 100;
+  };
   // Resolve + snapshot each line's cost server-side.
   const costRows: Record<string, unknown>[] = [];
   let consumed = 0;
   let marked = 0;
+  // Running quantity per SKU, so two lines of the same part consume the right
+  // total (consume_units_fifo is idempotent per invoice and takes the running total).
+  const unitTotals = new Map<string, number>();
 
   for (const line of lines) {
     const lineId = line.id;
@@ -120,7 +142,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       }
       costRows.push({
         invoice_id: id, line_id: lineId, kind: "service", qty,
-        cost: labour, cost_state: state,
+        cost: labour, cost_state: state, commission_amount: commissionOf(line),
       });
       continue;
     }
@@ -145,7 +167,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         }
       }
     }
-    costRows.push({ invoice_id: id, line_id: lineId, kind: "part", qty, cost, cost_state: state });
+    costRows.push({ invoice_id: id, line_id: lineId, kind: "part", qty, cost, cost_state: state, commission_amount: commissionOf(line) });
 
     // Idempotent stock consumption for a trackable part with a known item id.
     if (line.sku && qty > 0) {
@@ -156,7 +178,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         });
         if (!mErr) marked += 1;
       } else {
-        // Direct invoice → deduct once (fulfilment-key idempotent).
+        // Direct invoice → take the oldest serialized units first (idempotent per
+        // invoice), then deduct stock once (fulfilment-key idempotent). A failure
+        // here never blocks the sale: the stock trigger keeps units in step.
+        // A Unit ID the user picked on the line is claimed first; consume_units_fifo counts
+        // units already tagged to this invoice, so it only takes the remainder oldest-first.
+        const pickedUnit = (line as any).unitId as string | undefined;
+        if (pickedUnit) {
+          await admin.from("inventory_serials")
+            .update({ status: "sold", ticket_id: id, used_at: new Date().toISOString(), used_ref_type: "invoice" })
+            .eq("item_id", line.sku).eq("unit_code", pickedUnit).eq("status", "in_stock");
+        }
+        const running = (unitTotals.get(line.sku) ?? 0) + qty;
+        unitTotals.set(line.sku, running);
+        await admin.rpc("consume_units_fifo", { p_item_id: line.sku, p_qty: Math.round(running), p_status: "sold", p_ref: id, p_ref_type: "invoice" });
         const { data: didConsume, error: cErr } = await admin.rpc("consume_invoice_line_stock", {
           p_invoice_id: id, p_line_id: lineId, p_item_id: line.sku, p_qty: qty,
         });

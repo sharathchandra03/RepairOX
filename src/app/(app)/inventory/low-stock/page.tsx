@@ -70,7 +70,7 @@ function LowStockInner() {
   const filtersOn = location !== "all" || vendor !== "all";
 
   const columns: InvColumn<InventoryItem>[] = [
-    { key: "item", pct: 25, header: "Item", render: (r) => <ItemCell name={r.name} code={r.itemCode ?? r.id} sub={r.category} /> },
+    { key: "item", pct: 25, header: "Item", render: (r) => <ItemCell name={r.name} code={r.id} sub={r.category} /> },
     { key: "loc", pct: 11, header: "Location", render: (r) => <span className="block truncate" title={r.store}>{r.store || "—"}</span> },
     {
       key: "vendor", pct: 15, header: "Vendor",

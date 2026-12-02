@@ -123,6 +123,12 @@ export function ProfitabilityBreakdown({ invoice }: { invoice: Invoice }) {
     };
   }, [canViewCost, invoice.id, apiFetch]);
 
+  // Commission frozen on each line when the invoice was finalized (cost-scoped, so it
+  // is only present for people who can see cost).
+  const commissionTotal = useMemo(() => {
+    const lines = [...(invoice.items ?? []), ...(invoice.devices ?? []).flatMap((d) => d.parts ?? [])];
+    return Math.round(lines.reduce((s, l) => s + (l.commission ?? 0), 0) * 100) / 100;
+  }, [invoice]);
   // The headline numbers come from whichever authorized source applies. A
   // cost-capable viewer computes everything in-memory; a profit-only viewer
   // receives ONLY combinedGP + margin + costPartial from the server (bucket
@@ -221,6 +227,9 @@ export function ProfitabilityBreakdown({ invoice }: { invoice: Invoice }) {
           {canViewCost && <Metric label="Labour Cost" value={formatINR(inMemory.labourCost)} />}
           {canViewCost && inMemory.otherDirectCost > 0 && (
             <Metric label="Other Direct Costs" value={formatINR(inMemory.otherDirectCost)} />
+          )}
+          {canViewCost && commissionTotal > 0 && (
+            <Metric label="Commission earned" value={formatINR(commissionTotal)} />
           )}
           <Metric
             label="Gross Profit"

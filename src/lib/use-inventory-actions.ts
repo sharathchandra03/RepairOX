@@ -23,7 +23,7 @@ import { CAP, allow } from "@/lib/capabilities";
 import { canMoveTo, canReviewOwn } from "@/lib/loss-damage";
 import type { MovementType } from "@/lib/inventory-data";
 
-type Adjust = { itemId: string; delta: number; label: string; type: MovementType; unitCost?: number; doc: string };
+type Adjust = { itemId: string; delta: number; label: string; type: MovementType; unitCost?: number; doc: string; /** Supplier name, for the unit IDs created by a purchase receipt. */ vendor?: string };
 
 export function useInventoryActions() {
   const { inventory, addStockMovement, updateInventoryItem, noteReceiptLocally } = useStore();
@@ -34,7 +34,7 @@ export function useInventoryActions() {
   const useDb = isSupabaseConfigured && !!supabase && !isDemoMode;
   const who = currentUser?.name ?? "";
 
-  const adjust = useCallback(async (a: Adjust): Promise<boolean> => {
+  const adjustStock = useCallback(async (a: Adjust): Promise<boolean> => {
     const item = invRef.current.find((i) => i.id === a.itemId);
     if (!item) { toast.error(`Item ${a.itemId} not found`); return false; }
     if (a.delta < 0 && item.currentStock + a.delta < 0) { toast.error(`${item.name}: only ${item.currentStock} on hand`); return false; }
@@ -65,6 +65,21 @@ export function useInventoryActions() {
     return true;
   }, [useDb, updateInventoryItem, addStockMovement, noteReceiptLocally, who]);
 
+  /** Post a stock change. Stock that comes IN for a unit-tracked part also creates
+   *  one Unit ID per piece, whatever document brought it (receipt, replacement,
+   *  transfer in, audit gain). Stock that goes OUT is handled in the database,
+   *  which uses the oldest units first. */
+  const adjust = useCallback(async (a: Adjust): Promise<boolean> => {
+    const ok = await adjustStock(a);
+    if (!ok || !(a.delta > 0)) return ok;
+    const item = invRef.current.find((i) => i.id === a.itemId);
+    if (item?.trackUnits && Number.isInteger(a.delta)) {
+      // The stock is already posted, so a failure here is reported but never rolls it back.
+      const made = await opsRef.current.issueUnits(item, a.delta, { vendor: a.vendor ?? "", receivedDoc: a.doc.split("/")[0], location: item.physicalLocation, condition: item.condition });
+      if (made) toast.success(`${made.length} unit ID${made.length === 1 ? "" : "s"} created for ${item.name}`);
+    }
+    return ok;
+  }, [adjustStock]);
   /** Every line has enough stock for an outbound post. */
   const canRemove = useCallback((lines: DocLine[]): boolean => {
     for (const l of lines) {
@@ -96,7 +111,9 @@ export function useInventoryActions() {
       case "grn_in": {
         for (let i = 0; i < doc.lines.length; i++) {
           const l = doc.lines[i];
-          if (!(await adjust({ itemId: l.itemId, delta: l.qty, label: `${doc.party || "Vendor"} · ${doc.id}`, type: "Inward", unitCost: l.unitCost ?? 0, doc: mv(i) }))) return false;
+          if (!(await adjust({ itemId: l.itemId, delta: l.qty, label: `${doc.party || "Vendor"} · ${doc.id}`, type: "Inward", unitCost: l.unitCost ?? 0, doc: mv(i), vendor: doc.party }))) return false;
+          // Remember who supplied this SKU and at what cost.
+          if (doc.party) await opsRef.current.noteSupplierPurchase(l.itemId, doc.party, l.unitCost);
         }
         // Roll the receipt up into the purchase order.
         const po = doc.ref ? opsRef.current.getDoc(doc.ref) : undefined;
@@ -140,9 +157,15 @@ export function useInventoryActions() {
 
   /** Move a document to its next status, posting any stock effect first. */
   const runAction = useCallback(async (doc: InvDoc, action: DocAction): Promise<boolean> => {
-    if (action.effect && !(await post(doc, action))) return false;
+    if (action.effect) {
+      // Never post stock twice: another tab, a double click or a retry may already have moved this document.
+      const live = opsRef.current.getDoc(doc.id);
+      if (live && live.status !== doc.status) { toast.error(`${doc.id} was just updated by someone else. Reload and check its status.`); return false; }
+      if (!(await post(doc, action))) return false;
+    }
     // grn_in already saved the PO; the GRN itself still needs its new status.
     const ok = await opsRef.current.saveDoc({ ...doc, status: action.to });
+    if (!ok && action.effect) toast.error(`${doc.id}: stock was posted but the status did not save. Reload and check it before trying again.`);
     if (ok) toast.success(`${doc.id}: ${DOC_META[doc.type].statuses[action.to]?.label ?? action.to}`);
     return ok;
   }, [post]);

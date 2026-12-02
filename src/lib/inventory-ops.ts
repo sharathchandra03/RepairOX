@@ -78,7 +78,7 @@ export type Vendor = {
   active: boolean;
 };
 
-export type SerialStatus = "in_stock" | "installed" | "sold" | "returned" | "rma" | "scrapped";
+export type SerialStatus = "in_stock" | "installed" | "sold" | "returned" | "rma" | "scrapped" | "removed";
 export type Serial = {
   id: string;
   itemId: string;
@@ -89,10 +89,32 @@ export type Serial = {
   receivedDoc: string;
   notes: string;
   createdAt: string;
+  /** Auto Unit ID, e.g. PRT-000012-U0003. One per physical piece. */
+  unitCode?: string;
+  condition?: string;
+  location?: string;
+  /** When the unit left stock, and whether `ticketId` is a ticket or an invoice. */
+  usedAt?: string;
+  usedType?: string;
+};
+
+/** One supplier of one SKU. A SKU can have many; at most one is preferred. */
+export type ItemSupplier = {
+  id: string;
+  itemId: string;
+  vendorId: string;
+  vendorName: string;
+  supplierSku: string;
+  /** Agreed / last purchase cost. Only visible to purchasing roles (RLS). */
+  unitCost?: number;
+  leadTimeDays?: number;
+  isPreferred: boolean;
+  lastPurchasedAt?: string;
+  notes: string;
 };
 
 export const SERIAL_STATUS_LABEL: Record<SerialStatus, string> = {
-  in_stock: "In stock", installed: "Installed", sold: "Sold", returned: "Returned", rma: "At vendor (RMA)", scrapped: "Scrapped",
+  in_stock: "In stock", installed: "Installed", sold: "Sold", returned: "Returned", rma: "At vendor (RMA)", scrapped: "Scrapped", removed: "Removed",
 };
 
 /* ── Workflow definitions ───────────────────────────────────────────────── */
@@ -278,10 +300,57 @@ export const vendorToRow = (v: Vendor) => ({
   lead_time_days: v.leadTimeDays ?? null, notes: v.notes || null, active: v.active, updated_at: new Date().toISOString(),
 });
 export const rowToSerial = (r: any): Serial => ({
-  id: r.id, itemId: r.item_id, serial: r.serial, status: r.status ?? "in_stock", ticketId: r.ticket_id ?? "",
+  id: r.id, itemId: r.item_id, serial: r.serial ?? "", unitCode: r.unit_code ?? "", condition: r.condition ?? "", location: r.location ?? "", usedAt: r.used_at ?? undefined, usedType: r.used_ref_type ?? undefined, status: r.status ?? "in_stock", ticketId: r.ticket_id ?? "",
   vendor: r.vendor ?? "", receivedDoc: r.received_doc ?? "", notes: r.notes ?? "", createdAt: r.created_at ?? "",
 });
 export const serialToRow = (s: Serial) => ({
-  id: s.id, item_id: s.itemId, serial: s.serial, status: s.status, ticket_id: s.ticketId || null,
+  id: s.id, item_id: s.itemId, serial: s.serial.trim() || null, unit_code: s.unitCode || null, condition: s.condition || null, location: s.location || null, used_at: s.usedAt ?? null, used_ref_type: s.usedType ?? null, status: s.status, ticket_id: s.ticketId || null,
   vendor: s.vendor || null, received_doc: s.receivedDoc || null, notes: s.notes || null, updated_at: new Date().toISOString(),
 });
+
+export const rowToItemSupplier = (r: any): ItemSupplier => ({
+  id: r.id, itemId: r.item_id, vendorId: r.vendor_id ?? "", vendorName: r.vendor_name ?? "", supplierSku: r.supplier_sku ?? "",
+  unitCost: r.unit_cost != null ? Number(r.unit_cost) : undefined, leadTimeDays: r.lead_time_days != null ? Number(r.lead_time_days) : undefined,
+  isPreferred: !!r.is_preferred, lastPurchasedAt: r.last_purchased_at ?? undefined, notes: r.notes ?? "",
+});
+export const itemSupplierToRow = (s: ItemSupplier) => ({
+  id: s.id, item_id: s.itemId, vendor_id: s.vendorId || null, vendor_name: s.vendorName, supplier_sku: s.supplierSku || null,
+  unit_cost: s.unitCost ?? null, lead_time_days: s.leadTimeDays ?? null, is_preferred: s.isPreferred,
+  last_purchased_at: s.lastPurchasedAt ?? null, notes: s.notes || null, updated_at: new Date().toISOString(),
+});
+
+/** Prefix for an item's Unit IDs: its SKU (the item id), e.g. IPH-0802-U0001. */
+export const unitPrefix = (item: { itemCode?: string; id: string }) => item.id;
+
+/** Build `count` Unit IDs after the highest number already used for this prefix.
+ *  Used in local / demo mode; the database hands out the same format atomically. */
+export function nextUnitCodes(prefix: string, existing: string[], count: number): string[] {
+  let max = 0;
+  const head = `${prefix}-U`;
+  for (const c of existing) {
+    if (!c.startsWith(head)) continue;
+    const n = Number(c.slice(head.length));
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return Array.from({ length: count }, (_, i) => `${head}${String(max + i + 1).padStart(4, "0")}`);
+}
+
+/** Does the item's registered-unit count match what is on the shelf? */
+export function unitReconciliation(onHand: number, inStockUnits: number): { missing: number; extra: number } {
+  return { missing: Math.max(0, onHand - inStockUnits), extra: Math.max(0, inStockUnits - onHand) };
+}
+
+/** A supplier can print several part numbers for the same SKU; they are kept comma-separated. */
+export const supplierSkuCodes = (s: Pick<ItemSupplier, "supplierSku">): string[] =>
+  s.supplierSku.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+export const joinSupplierSkus = (codes: string[]): string => [...new Set(codes.map((c) => c.trim()).filter(Boolean))].join(", ");
+
+/** Lower-cased supplier part numbers per item, for search ("which of our SKUs is vendor code X?"). */
+export function supplierSkuIndex(list: ItemSupplier[]): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const s of list) {
+    const codes = supplierSkuCodes(s).map((c) => c.toLowerCase());
+    if (codes.length) m.set(s.itemId, [...(m.get(s.itemId) ?? []), ...codes]);
+  }
+  return m;
+}

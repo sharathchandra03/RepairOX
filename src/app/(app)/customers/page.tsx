@@ -31,7 +31,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { BackPill } from "@/components/common/back-pill";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -265,6 +265,10 @@ export default function ManageCustomersPage() {
     resetForm();
     setShowForm(true);
   };
+  // Inventory "+ Add → Add Customer" deep link: ?new=1 opens the Add Customer form.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("new") === "1") setShowForm(true);
+  }, []);
 
   const openEditForm = (c: Customer) => {
     setForm({

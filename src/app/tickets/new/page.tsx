@@ -28,6 +28,8 @@ import { useStore } from "@/lib/store";
 import { useField } from "@/lib/field-context";
 import { useLeads } from "@/lib/leads-context";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
+import { unitPriceFor } from "@/lib/inventory-pricing";
+import { useCustomerGroupIds } from "@/lib/use-customer-groups";
 import { TicketPhotoUploader } from "@/components/tickets/ticket-photo-uploader";
 import { uploadTicketPhotos, deleteTicketPhoto, listTicketPhotos, useTicketPhotos, setTicketPhotoLocalMode, type PendingPhoto } from "@/lib/ticket-photos";
 import { useTicketFieldOptions, TICKET_OPTION_FIELD_LABEL, type TicketOptionField } from "@/lib/ticket-field-options";
@@ -3096,8 +3098,17 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
   // Add an EXISTING Inventory Master item as a part line. If the same item
   // (matched by its id/sku) is already on this device, bump its quantity
   // instead of duplicating the row — the master record is never touched.
+  const groupIds = useCustomerGroupIds(data.customerId);
+  const priceOf = (it: InventoryItem) => unitPriceFor(it, { groupIds }).price;
   const addPart = (item: InventoryItem) => {
     const existing = parts.find((p: any) => p.inventoryId === item.id);
+    // A repair service lists the parts it normally uses; they are added with it (qty 1,
+    // editable and removable) so they are reserved and deducted like any other part.
+    const attached = item.kind === "service" && !existing
+      ? (item.attachedParts ?? [])
+          .map((id) => inventory.find((i) => i.id === id))
+          .filter((i): i is InventoryItem => !!i && i.active && (i.kind ?? "part") === "part" && !parts.some((p: any) => p.inventoryId === i.id))
+      : [];
     if (existing) {
       updateDeviceParts(
         parts.map((p: any) =>
@@ -3108,18 +3119,10 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
       );
       return;
     }
-    const newPart = {
-      inventoryId: item.id,
-      name: item.name,
-      sku: item.id,
-      qty: 1,
-      unitPrice: item.regularSellingPrice,
-      total: item.regularSellingPrice,
-      uom: item.uom,
-    };
-    updateDeviceParts([...parts, newPart]);
+    const line = (it: InventoryItem) => ({ inventoryId: it.id, name: it.name, sku: it.id, qty: 1, unitPrice: priceOf(it), total: priceOf(it), uom: it.uom });
+    updateDeviceParts([...parts, line(item), ...attached.map(line)]);
+    if (attached.length > 0) toast.info(`${attached.length} part${attached.length === 1 ? "" : "s"} used by this service ${attached.length === 1 ? "was" : "were"} added`);
   };
-
   const removePart = (idx: number) => {
     updateDeviceParts(parts.filter((_: any, i: number) => i !== idx));
   };
@@ -3164,6 +3167,7 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
       {showInventorySearch && (
         <div className="relative z-30 mt-4" ref={searchWrapRef}>
           <InventorySearchBox
+            groupIds={groupIds}
             placeholder="Search by name, SKU, category, or HSN…"
             onSelect={(item) => { addPart(item); /* keep open for rapid multi-add */ }}
             onClose={() => setShowInventorySearch(false)}

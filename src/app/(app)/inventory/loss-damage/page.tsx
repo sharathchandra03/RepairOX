@@ -11,7 +11,7 @@
    rejected incidents never touch stock. Older write-offs (before the workflow)
    still appear as confirmed. Full detail lives on /inventory/loss-damage/[id]. */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Check, Hourglass, X, PackageX, Plus, ShieldAlert, ShieldQuestion, Wallet } from "lucide-react";
@@ -59,6 +59,10 @@ export default function LossDamagePage() {
 
   const [viewRaw, setView] = useState<View>("register");
   const [open, setOpen] = useState(false);
+  // "+ Add" menu deep link: ?new=1 opens the create dialog.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("new") === "1") setOpen(true);
+  }, []);
   const [preset, setPreset] = useState<ListDatePreset>("all");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");

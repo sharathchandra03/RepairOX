@@ -3,7 +3,7 @@
 /* Inventory → Vendors: supplier master used by Purchase Orders, GRNs, vendor
    returns and warranty claims. */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/common/can";
@@ -31,6 +31,11 @@ export default function VendorsPage() {
   const [query, setQuery] = useState("");
   const [edit, setEdit] = useState<Vendor | null>(null);
   const [saving, setSaving] = useState(false);
+  // "+ Add" menu deep link: ?new=1 opens the Add Vendor form.
+  useEffect(() => {
+    if (canManage && new URLSearchParams(window.location.search).get("new") === "1") setEdit(blank(newVendorId()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManage]);
 
   const openPos = useMemo(() => {
     const m = new Map<string, number>();

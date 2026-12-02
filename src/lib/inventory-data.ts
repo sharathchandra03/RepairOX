@@ -106,6 +106,25 @@ export type InventoryItem = {
   grade?: string;                // part grade: OEM / Premium / OLED / Incell / Refurbished …
   variantGroup?: string;         // groups grades of the same part (e.g. "iPhone 16 Pro Max · Display")
   warrantyMonths?: number;       // warranty offered on this SKU
+  // ── 0133 additions
+  condition?: string;            // New / Refurbished / Used / Open box
+  physicalLocation?: string;     // shelf / bin inside the store
+  trackUnits?: boolean;          // every received piece gets its own Unit ID
+  avgJobMinutes?: number;        // service: average job time
+  flagNote?: string;             // service: internal note shown to staff
+  attachedParts?: string[];      // service: SKUs of parts normally used
+  showOnPos?: boolean;
+  showOnWidget?: boolean;
+  // ── 0135 price rules
+  promoPrice?: number;           // promotional unit price (before GST)
+  promoStart?: string;           // YYYY-MM-DD, inclusive
+  promoEnd?: string;             // YYYY-MM-DD, inclusive
+  minPrice?: number;             // lowest unit price a bill may use
+  groupPrices?: Record<string, number>; // customer_group id -> fixed unit price
+  commissionType?: "none" | "percent" | "fixed";
+  commissionValue?: number;
+  images?: string[];             // first = main photo
+  variantLabel?: string;         // e.g. "Red · 256GB" inside variantGroup
 };
 
 export const CATEGORIES = [

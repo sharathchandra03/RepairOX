@@ -4,7 +4,7 @@
    (PO, GRN, vendor return, transfer, stock count, old part, warranty claim).
    Behaviour per type comes from DOC_META (lib/inventory-ops.ts). */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlarmClock, FileEdit, Package, Plus, Trash2, Truck, Wallet } from "lucide-react";
@@ -21,7 +21,7 @@ import { useInventoryActions } from "@/lib/use-inventory-actions";
 import { useStoreContext } from "@/lib/store-context";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
-import { DOC_META, docUnits, docValue, type DocLine, type DocType, type Tone } from "@/lib/inventory-ops";
+import { DOC_META, docUnits, docValue, type DocLine, type DocType, type InvDoc, type Tone } from "@/lib/inventory-ops";
 import { cn, formatINR } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/inventory-data";
 
@@ -56,7 +56,7 @@ function canCreateType(can: ReturnType<typeof usePermissions>["can"], type: DocT
 
 /* ── List page ──────────────────────────────────────────────────────────── */
 export function DocListPage({
-  type, icon, subtitle, createLabel, createHref,
+  type, icon, subtitle, createLabel, createHref, filter, title,
 }: {
   type: DocType;
   /** Open a full-page editor instead of the quick create dialog. */
@@ -64,6 +64,10 @@ export function DocListPage({
   icon: React.ComponentType<{ className?: string }>;
   subtitle: string;
   createLabel: string;
+  /** Show only the documents this returns true for (e.g. Direct Purchase = GRNs with no PO). */
+  filter?: (d: InvDoc) => boolean;
+  /** Overrides the page title (defaults to the document type's plural name). */
+  title?: string;
 }) {
   const meta = DOC_META[type];
   const router = useRouter();
@@ -73,7 +77,12 @@ export function DocListPage({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
 
-  const all = docsOfType(type);
+  const all = useMemo(() => (filter ? docsOfType(type).filter(filter) : docsOfType(type)), [docsOfType, type, filter]);
+  // "+ Add" menu deep link: ?new=1 opens the create dialog.
+  useEffect(() => {
+    if (createHref || typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("new") === "1") setOpen(true);
+  }, [createHref]);
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return all.filter((d) => (tab === "all" || d.status === tab) && (!q || `${d.id} ${d.party} ${d.ref} ${d.lines.map((l) => l.name).join(" ")}`.toLowerCase().includes(q)));
@@ -136,7 +145,7 @@ export function DocListPage({
     <div className="rox-lock-root space-y-4">
       <InvPageHeader
         icon={icon}
-        title={meta.plural}
+        title={title ?? meta.plural}
         subtitle={subtitle}
         actions={canCreateType(can, type) ? <Button className="gap-2" onClick={() => (createHref ? router.push(createHref) : setOpen(true))}><Plus className="h-4 w-4" />{createLabel}</Button> : undefined}
       />
@@ -174,7 +183,7 @@ export function DocListPage({
         emptyHint={ready ? `Use “${createLabel}” to add the first one.` : undefined}
         itemLabel={meta.label.toLowerCase()}
       />
-      <DocCreateDialog type={type} open={open} onClose={() => setOpen(false)} />
+      <DocCreateDialog type={type} direct={!!filter} open={open} onClose={() => setOpen(false)} />
     </div>
   );
 }
@@ -182,10 +191,10 @@ export function DocListPage({
 /* ── Create dialog ──────────────────────────────────────────────────────── */
 const RETURN_REASONS = ["Dead on arrival", "Defective", "Wrong item", "Excess / not needed", "Damaged in transit"];
 
-function DocCreateDialog({ type, open, onClose }: { type: DocType; open: boolean; onClose: () => void }) {
+function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocType; open: boolean; onClose: () => void; /** GRN with no PO (Direct Purchase): hides the PO picker. */ direct?: boolean }) {
   const meta = DOC_META[type];
   const router = useRouter();
-  const { vendors } = useInventoryOps();
+  const { vendors, docsOfType } = useInventoryOps();
   const { createDoc } = useInventoryActions();
   const { inventory, stockItems, canViewCost } = useInventoryScope();
   const { stores } = useStoreContext();
@@ -201,6 +210,23 @@ function DocCreateDialog({ type, open, onClose }: { type: DocType; open: boolean
   const storeNames = useMemo(() => [...new Set([...stores.map((s) => s.name), ...inventory.map((i) => i.store).filter(Boolean)])].sort(), [stores, inventory]);
   const locations = useMemo(() => [...new Set(stockItems.map((i) => i.store).filter(Boolean))].sort(), [stockItems]);
 
+  // GRN against a PO: only POs that still have something to receive, for the chosen vendor.
+  const openPos = useMemo(
+    () => (type === "grn" && !direct
+      ? docsOfType("purchase_order").filter((d) => (d.status === "sent" || d.status === "partial") && (!party || d.party === party))
+      : []),
+    [type, direct, docsOfType, party]
+  );
+  function pickPo(id: string) {
+    setRef(id);
+    const po = openPos.find((d) => d.id === id);
+    if (!po) return;
+    setParty(po.party);
+    const rest = po.lines
+      .map((l) => ({ itemId: l.itemId, name: l.name, qty: Math.max(l.qty - (l.received ?? 0), 0), unitCost: canViewCost ? l.unitCost ?? 0 : 0 }))
+      .filter((l) => l.qty > 0);
+    setLines(rest);
+  }
   function reset() { setParty(""); setRef(""); setNotes(""); setLines([]); setLocFilter("all"); }
   function close() { reset(); onClose(); }
 
@@ -264,10 +290,20 @@ function DocCreateDialog({ type, open, onClose }: { type: DocType; open: boolean
               <input value={party} onChange={(e) => setParty(e.target.value)} placeholder={type === "old_part" ? "Ticket id (e.g. TKT-0012)" : "Optional"} className="mt-1.5 h-[34px] w-full rounded-xl border border-input bg-card px-3 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
             )}
           </div>
-          <div>
-            <Label>{type === "warranty_claim" ? "Original ticket" : type === "grn" ? "Linked PO" : "Reference / note"}</Label>
-            <input value={type === "stock_count" ? notes : ref} onChange={(e) => (type === "stock_count" ? setNotes(e.target.value) : setRef(e.target.value))} placeholder="Optional" className="mt-1.5 h-[34px] w-full rounded-xl border border-input bg-card px-3 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
-          </div>
+          {type === "grn" ? (
+            direct ? null : (
+              <div>
+                <Label>Against purchase order</Label>
+                <Select className="mt-1.5 h-[34px]" value={ref} onChange={(e) => pickPo(e.target.value)} placeholder={openPos.length ? "Select an open PO (optional)" : "No open PO"}
+                  options={[{ label: "No PO (direct purchase)", value: "" }, ...openPos.map((d) => ({ label: `${d.id} · ${d.party}`, value: d.id }))]} />
+              </div>
+            )
+          ) : (
+            <div>
+              <Label>{type === "warranty_claim" ? "Original ticket" : "Reference / note"}</Label>
+              <input value={type === "stock_count" ? notes : ref} onChange={(e) => (type === "stock_count" ? setNotes(e.target.value) : setRef(e.target.value))} placeholder="Optional" className="mt-1.5 h-[34px] w-full rounded-xl border border-input bg-card px-3 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
+            </div>
+          )}
         </div>
 
         {type === "stock_count" ? (

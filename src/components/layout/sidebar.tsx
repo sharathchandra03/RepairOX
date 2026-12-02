@@ -87,7 +87,7 @@ function NavItem({ item, collapsed, pathname, comingSoon, dark = false }: {
           // Padding/justify change on the SAME curve as the width so the icon
           // glides to centre instead of snapping.
           "[transition:padding_360ms_cubic-bezier(0.4,0,0.2,1),background-color_200ms_ease,transform_220ms_cubic-bezier(0.22,1,0.36,1),box-shadow_220ms_ease]",
-          collapsed ? "mx-auto w-10 justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5",
+          collapsed ? "mx-auto w-10 justify-center px-0 py-2.5" : "gap-3 px-3 py-3",
           active ? ("rox-nav-active text-white") : comingSoon ? (dark ? "text-white/50 hover:bg-white/10 hover:text-white/75" : "text-slate-400 hover:bg-white/70 hover:text-slate-600") : dark ? "text-white hover:bg-white/15 hover:ring-1 hover:ring-inset hover:ring-white/25 hover:shadow-[0_8px_18px_-10px_rgba(10,20,50,0.55)] hover:text-white" : "text-slate-500 hover:bg-white hover:shadow-[0_6px_16px_-8px_rgba(67,97,238,0.35)] hover:text-slate-900"
         )}
       >
@@ -296,7 +296,7 @@ function WorkspaceSwitcher({ active, collapsed, onChange, allowed, dark = false 
     );
   }
   return (
-    <div className={cn("mx-3 mb-4 flex items-center gap-1 rounded-xl p-1", dark ? "bg-white/10 ring-1 ring-inset ring-white/25" : "bg-muted")}>
+    <div className={cn("mx-3 mb-2 flex items-center gap-1 rounded-xl p-1", dark ? "bg-white/10 ring-1 ring-inset ring-white/25" : "bg-muted")}>
       {allowed.map((w) => (
         <button
           key={w.id}
@@ -354,7 +354,7 @@ export function Sidebar({ collapsed, setCollapsed, activeWorkspace, setActiveWor
     >
       {/* Logo + collapse toggle */}
       <div className={cn(
-        "flex items-center pt-6 pb-4 shrink-0 [transition:padding_360ms_cubic-bezier(0.4,0,0.2,1)]",
+        "flex items-center pt-6 pb-7 shrink-0 [transition:padding_360ms_cubic-bezier(0.4,0,0.2,1)]",
         collapsed ? "flex-col gap-3 px-2" : "justify-between px-4"
       )}>
         <Link href="/dashboard" className="overflow-hidden shrink-0">
@@ -399,7 +399,7 @@ export function Sidebar({ collapsed, setCollapsed, activeWorkspace, setActiveWor
       <WorkspaceSwitcher dark active={activeWorkspace} collapsed={collapsed} onChange={handleWorkspaceChange} allowed={allowedWorkspaces} />
 
       {/* Grouped nav — scrollable middle zone, filtered live by the active role's permissions */}
-      <ThinScroll className="px-3 pb-2">
+      <ThinScroll className="px-3 pb-2 pt-1">
         {groups.map((group) => {
           const items = group.items.map((href) => itemMap[href]).filter(visibleItem).filter((item) => featureVisible(item.href));
           // For ADMINISTRATION group, also render expandable groups
@@ -409,7 +409,7 @@ export function Sidebar({ collapsed, setCollapsed, activeWorkspace, setActiveWor
 
           if (items.length === 0 && visibleExpandables.length === 0) return null;
           return (
-            <div key={group.label} className="mb-4">
+            <div key={group.label} className="mb-6">
               {/* Group heading: fades + collapses its height on the same curve
                   so the section labels don't pop when toggling. */}
               <p
@@ -421,7 +421,7 @@ export function Sidebar({ collapsed, setCollapsed, activeWorkspace, setActiveWor
               >
                 {group.label}
               </p>
-              <ul className="space-y-0.5">
+              <ul className="space-y-1.5">
                 {/* Expandable groups (Employees, Accounts) come first in Administration */}
                 {visibleExpandables.map((eg) => (
                   <ExpandableNavSection
@@ -523,11 +523,11 @@ export function MobileSidebar({ open, setOpen, activeWorkspace, setActiveWorkspa
 
                 if (items.length === 0 && visibleExpandables.length === 0) return null;
                 return (
-                  <div key={group.label} className="mb-4">
+                  <div key={group.label} className="mb-6">
                     <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70 select-none">
                       {group.label}
                     </p>
-                    <ul className="space-y-0.5">
+                    <ul className="space-y-1.5">
                       {visibleExpandables.map((eg) => (
                         <ExpandableNavSection
                           key={eg.id}

@@ -40,7 +40,7 @@ export function LowStockPoDialog({ items, open, onClose, canViewCost, qtyFor }: 
     setMeta({});
     setLines(
       items.map((i) => ({
-        itemId: i.id, name: i.name, code: i.itemCode ?? i.id, store: i.store ?? "",
+        itemId: i.id, name: i.name, code: i.id, store: i.store ?? "",
         qty: Math.max(1, (qtyFor ?? suggestedReorderQty)(i)),
         unitCost: canViewCost ? i.costPrice ?? 0 : 0,
         taxPct: i.costTax ?? i.tax ?? 0,
