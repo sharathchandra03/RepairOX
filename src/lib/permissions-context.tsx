@@ -346,9 +346,22 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
 
   const loadAccessFromDb = useCallback(async () => {
     if (!supabase) return;
-    const [{ data: dbRoles }, { data: dbGrants }, { data: dbFv }] = await Promise.all([
+    // role_permissions easily passes Supabase's default 1000-row response cap (one row per
+    // role × key), and a truncated read silently drops grants (e.g. Superuser shows off and
+    // modules look empty even though the DB has them). Page through ALL rows.
+    const loadAllGrants = async () => {
+      const PAGE = 1000;
+      const out: { role_id: string; permission_key: string }[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase!.from("role_permissions").select("role_id, permission_key").order("role_id").order("permission_key").range(from, from + PAGE - 1);
+        if (error || !data) return from === 0 ? null : out;
+        out.push(...(data as { role_id: string; permission_key: string }[]));
+        if (data.length < PAGE) return out;
+      }
+    };
+    const [{ data: dbRoles }, dbGrants, { data: dbFv }] = await Promise.all([
       supabase.from("roles").select("*"),
-      supabase.from("role_permissions").select("*"),
+      loadAllGrants(),
       supabase.from("feature_visibility").select("*"),
     ]);
     if (!dbRoles || dbRoles.length === 0) return; // not seeded yet — keep static defaults
@@ -358,7 +371,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     for (const r of dbRoles) gmap[r.id] = [];
     for (const g of (dbGrants ?? [])) {
       if (g.permission_key === "*") gmap[g.role_id] = "all";
-      else if (gmap[g.role_id] !== "all") (gmap[g.role_id] as PermissionKey[]).push(g.permission_key);
+      else if (gmap[g.role_id] !== "all") (gmap[g.role_id] as PermissionKey[]).push(g.permission_key as PermissionKey);
     }
 
     const builtinById = new Map(ROLES.map((r) => [r.id, r]));

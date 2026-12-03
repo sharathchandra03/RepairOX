@@ -69,7 +69,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     return NextResponse.json({ ok: true });
   }
 
-  const keys: string[] = permissions === "all" ? ["*"] : Array.isArray(permissions) ? permissions : [];
+  // De-duplicate (the table's primary key is role_id + permission_key, so a duplicate would fail the insert).
+  const keys: string[] = permissions === "all" ? ["*"] : Array.isArray(permissions) ? [...new Set(permissions.filter((k: unknown): k is string => typeof k === "string" && k.length > 0))] : [];
 
   // ── No privilege escalation: reject any key the editor can't delegate. We
   //    only validate keys being ADDED beyond the caller's authority; removing
@@ -89,12 +90,22 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     .eq("role_id", params.id);
   const before = (beforeRows ?? []).map((r) => r.permission_key as string).sort();
 
-  await admin.from("role_permissions").delete().eq("role_id", params.id);
+  const { error: delErr } = await admin.from("role_permissions").delete().eq("role_id", params.id);
+  if (delErr) return NextResponse.json({ ok: false, error: delErr.message }, { status: 400 });
   if (keys.length > 0) {
     const { error } = await admin
       .from("role_permissions")
       .insert(keys.map((k) => ({ role_id: params.id, permission_key: k })));
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+    if (error) {
+      // Never leave the role with no permissions: put the previous grants back.
+      if (before.length) await admin.from("role_permissions").insert(before.map((k) => ({ role_id: params.id, permission_key: k })));
+      return NextResponse.json({ ok: false, error: `Could not save permissions: ${error.message}` }, { status: 400 });
+    }
+  }
+  // Confirm what actually landed so the client never shows "Saved" for a partial write.
+  const { count } = await admin.from("role_permissions").select("permission_key", { count: "exact", head: true }).eq("role_id", params.id);
+  if ((count ?? 0) !== keys.length) {
+    return NextResponse.json({ ok: false, error: `Saved ${count ?? 0} of ${keys.length} permissions. Please try again.` }, { status: 500 });
   }
 
   // ── Audit log: record the change so administrators can see who altered a
