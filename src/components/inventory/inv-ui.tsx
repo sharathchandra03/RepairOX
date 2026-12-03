@@ -151,11 +151,12 @@ export function ItemCell({ name, code, sub }: { name: string; code?: string; sub
 
 /* ── Status filter strip (connected SegmentedTabs) ──────────────────────── */
 export function StatusTabs<V extends string>({
-  value, onChange, options,
+  value, onChange, options, className,
 }: {
+  className?: string;
   value: V;
   onChange: (v: V) => void;
   options: { value: V; label: React.ReactNode }[];
 }) {
-  return <SegmentedTabs size="sm" value={value} onChange={(v) => onChange(v as V)} options={options as never} />;
+  return <SegmentedTabs size="sm" value={value} onChange={(v) => onChange(v as V)} options={options as never} className={className} />;
 }

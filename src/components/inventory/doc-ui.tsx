@@ -7,13 +7,19 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlarmClock, FileEdit, Package, Plus, Trash2, Truck, Wallet } from "lucide-react";
+import { AlarmClock, FileEdit, Package, Pencil, Plus, Printer, Trash2, Truck, Wallet } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { docIsPlainDirect, printUrlFor } from "@/lib/direct-purchase";
 import { Button } from "@/components/ui/button";
 import { Label, Select } from "@/components/ui/input";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { TableSearch } from "@/components/common/table-utility-bar";
+import { AddVendorLink, AddVendorModal } from "@/components/inventory/add-vendor-modal";
+import { AddInventoryModal } from "@/components/inventory/add-inventory-modal";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
+import { ScrollHint } from "@/components/common/scroll-hint";
+import { useInvDateFilter } from "@/components/inventory/inv-date-strip";
 import { InvKpi, InvPageHeader, StatusTabs, useInventoryScope } from "@/components/inventory/inv-ui";
 import { toast } from "@/components/ui/toaster";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
@@ -21,7 +27,7 @@ import { useInventoryActions } from "@/lib/use-inventory-actions";
 import { useStoreContext } from "@/lib/store-context";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
-import { DOC_META, docUnits, docValue, type DocLine, type DocType, type InvDoc, type Tone } from "@/lib/inventory-ops";
+import { DOC_META, docUnits, docValue, type DocAction, type DocLine, type DocType, type InvDoc, type Tone } from "@/lib/inventory-ops";
 import { cn, formatINR } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/inventory-data";
 
@@ -56,8 +62,14 @@ function canCreateType(can: ReturnType<typeof usePermissions>["can"], type: DocT
 
 /* ── List page ──────────────────────────────────────────────────────────── */
 export function DocListPage({
-  type, icon, subtitle, createLabel, createHref, filter, title,
+  type, icon, subtitle, createLabel, createHref, filter, title, rowActions = false, idHeader, editHref,
 }: {
+  /** Adds the Type + Actions columns (post to stock, edit, print, delete from the row). Used by Direct Purchase. */
+  rowActions?: boolean;
+  /** Heading of the document-number column (defaults to the document type's name). */
+  idHeader?: string;
+  /** Where a draft row's Edit button goes. */
+  editHref?: (d: InvDoc) => string;
   type: DocType;
   /** Open a full-page editor instead of the quick create dialog. */
   createHref?: string;
@@ -72,12 +84,20 @@ export function DocListPage({
   const meta = DOC_META[type];
   const router = useRouter();
   const { can } = usePermissions();
-  const { docsOfType, ready } = useInventoryOps();
+  const { docsOfType, ready, removeDoc } = useInventoryOps();
+  const { runAction } = useInventoryActions();
+  const [busyId, setBusyId] = useState("");
+  const [postDoc, setPostDoc] = useState<{ doc: InvDoc; action: DocAction } | null>(null);
+  const [deleteDoc, setDeleteDoc] = useState<InvDoc | null>(null);
+  const canAct = canCreateType(can, type);
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
+  const dateF = useInvDateFilter();
   const [open, setOpen] = useState(false);
 
-  const all = useMemo(() => (filter ? docsOfType(type).filter(filter) : docsOfType(type)), [docsOfType, type, filter]);
+  const base = useMemo(() => (filter ? docsOfType(type).filter(filter) : docsOfType(type)), [docsOfType, type, filter]);
+  // The date strip scopes everything on the page (tab counts, KPIs and the table).
+  const all = useMemo(() => base.filter((d) => dateF.matches(d.createdAt)), [base, dateF.matches]); // eslint-disable-line react-hooks/exhaustive-deps
   // "+ Add" menu deep link: ?new=1 opens the create dialog.
   useEffect(() => {
     if (createHref || typeof window === "undefined") return;
@@ -99,15 +119,15 @@ export function DocListPage({
     return q > 0 ? Math.round((r / q) * 100) : 0;
   };
   const columns: InvColumn<Doc>[] = [
-    { key: "id", pct: 9, header: meta.label, render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
-    { key: "date", pct: 10, header: "Date", render: (d) => <span className="text-muted-foreground">{fmtDate(d.createdAt)}</span> },
-    { key: "party", pct: 19, header: meta.partyLabel, render: (d) => (
+    { key: "id", pct: rowActions ? 11 : 9, header: idHeader ?? meta.label, render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
+    { key: "date", pct: rowActions ? 10 : 10, header: "Date", render: (d) => <span className="text-muted-foreground">{fmtDate(d.createdAt)}</span> },
+    { key: "party", pct: rowActions ? 16 : 19, header: meta.partyLabel, render: (d) => (
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[11px] font-bold text-[#4361EE]">{(d.party || "?").trim().charAt(0).toUpperCase()}</span>
         <span className="block truncate font-semibold" title={d.party}>{d.party || "—"}</span>
       </div>
     ) },
-    { key: "items", pct: 22, header: "Items", render: (d) => {
+    { key: "items", pct: rowActions ? 17 : 22, header: "Items", render: (d) => {
       const first = d.lines[0]?.name ?? "—";
       return (
         <div className="min-w-0" title={d.lines.map((l) => l.name).join(", ")}>
@@ -116,6 +136,7 @@ export function DocListPage({
         </div>
       );
     } },
+    ...(rowActions ? [{ key: "kind", pct: 9, header: "Type", align: "center" as const, render: (d: Doc) => <ToneChip tone={docIsPlainDirect(d) ? "neutral" : "info"} label={docIsPlainDirect(d) ? "Direct" : "With GRN"} /> }] : []),
     ...(isPo ? [
       { key: "expected", pct: 10, header: "Expected", render: (d: Doc) => {
         const e = expectedOf(d);
@@ -133,9 +154,22 @@ export function DocListPage({
         );
       } },
     ] : []),
-    ...(meta.hasCost ? [{ key: "value", pct: 10, header: "Value", align: "right" as const, render: (d: Doc) => <span className="font-bold tabular-nums">{formatINR(docValue(d))}</span> }] : []),
-    { key: "by", pct: 10, header: "Created by", render: (d) => <span className="block truncate text-muted-foreground">{d.createdBy || "—"}</span> },
-    { key: "status", pct: 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneChip tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
+    ...(meta.hasCost ? [{ key: "value", pct: rowActions ? 9 : 10, header: "Value", align: "right" as const, render: (d: Doc) => <span className="font-bold tabular-nums">{formatINR(docValue(d))}</span> }] : []),
+    { key: "by", pct: rowActions ? 9 : 10, header: "Created by", render: (d) => <span className="block truncate text-muted-foreground">{d.createdBy || "—"}</span> },
+    { key: "status", pct: rowActions ? 10 : 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneChip tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
+    ...(rowActions ? [{ key: "actions", pct: 19, header: "Actions", align: "right" as const, render: (d: Doc) => {
+      const next = canAct ? meta.actions(d.status).find((a) => a.effect) : undefined;
+      const isDraft = d.status === "draft";
+      const icon = "grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-[#4361EE]/40 hover:text-[#4361EE] disabled:opacity-50";
+      return (
+        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {next && <Button size="sm" className="h-8 px-3 text-[12px]" disabled={busyId === d.id} onClick={() => setPostDoc({ doc: d, action: next })}>Post to stock</Button>}
+          {isDraft && canAct && editHref && <button className={icon} title="Edit" aria-label={`Edit ${d.id}`} onClick={() => router.push(editHref(d))}><Pencil className="h-4 w-4" /></button>}
+          <button className={icon} title={docIsPlainDirect(d) ? "Print purchase bill" : "Print GRN"} aria-label={`Print ${d.id}`} onClick={() => window.open(printUrlFor(d.id), "_blank")}><Printer className="h-4 w-4" /></button>
+          {isDraft && canAct && <button className={cn(icon, "hover:border-rose-300 hover:text-rose-600")} title="Delete" aria-label={`Delete ${d.id}`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" /></button>}
+        </div>
+      );
+    } }] : []),
   ];
   const nDraft = all.filter((d) => d.status === "draft").length;
   const nOpen = all.filter(isOpenPo).length;
@@ -157,12 +191,18 @@ export function DocListPage({
           <InvKpi label="Open order value" value={formatINR(openValue)} icon={Wallet} tone="violet" hint="Draft + awaiting delivery" />
         </div>
       )}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+        {dateF.strip}
+        <ScrollHint framed className="min-w-0 flex-initial">
         <StatusTabs
+          className="border-0 bg-transparent p-0"
           value={tab}
           onChange={setTab}
           options={[{ value: "all", label: `All (${all.length})` }, ...Object.entries(meta.statuses).map(([k, s]) => ({ value: k, label: `${s.label} (${all.filter((d) => d.status === k).length})` }))]}
         />
+        </ScrollHint>
+        </div>
         <TableSearch
           value={query}
           onChange={setQuery}
@@ -178,12 +218,35 @@ export function DocListPage({
         rows={rows}
         rowKey={(d) => d.id}
         onRowClick={(d) => router.push(`/inventory/docs/${d.id}`)}
-        resetKey={`${tab}|${query}`}
+        resetKey={`${tab}|${query}|${dateF.key}`}
         emptyTitle={ready ? `No ${meta.plural.toLowerCase()} yet` : "Loading…"}
         emptyHint={ready ? `Use “${createLabel}” to add the first one.` : undefined}
         itemLabel={meta.label.toLowerCase()}
       />
-      <DocCreateDialog type={type} direct={!!filter} open={open} onClose={() => setOpen(false)} />
+      {dateF.picker}
+      <DocCreateDialog type={type} direct={rowActions} open={open} onClose={() => setOpen(false)} />
+      <ConfirmDialog
+        open={!!postDoc}
+        title={postDoc ? `Post ${postDoc.doc.id} to stock?` : ""}
+        description={postDoc ? `${docUnits(postDoc.doc)} units will be added to stock at their unit cost and logged in the movement ledger.` : undefined}
+        confirmLabel="Post to stock"
+        onClose={() => setPostDoc(null)}
+        onConfirm={async () => {
+          const p = postDoc; setPostDoc(null);
+          if (!p) return;
+          setBusyId(p.doc.id);
+          try { await runAction(p.doc, p.action); } finally { setBusyId(""); }
+        }}
+      />
+      <ConfirmDialog
+        open={!!deleteDoc}
+        title={deleteDoc ? `Delete ${deleteDoc.id}?` : ""}
+        description="Only drafts that haven't moved stock can be deleted."
+        confirmLabel="Delete"
+        danger
+        onClose={() => setDeleteDoc(null)}
+        onConfirm={async () => { const d = deleteDoc; setDeleteDoc(null); if (d) await removeDoc(d.id); }}
+      />
     </div>
   );
 }
@@ -205,6 +268,11 @@ function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocTyp
   const [lines, setLines] = useState<DocLine[]>([]);
   const [saving, setSaving] = useState(false);
   const [locFilter, setLocFilter] = useState("all");
+  const [vendorOpen, setVendorOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addName, setAddName] = useState("");
+  const { can } = usePermissions();
+  const canCreateItem = allow(can, CAP.inventory.create);
 
   const vendorParty = type === "purchase_order" || type === "grn" || type === "vendor_return" || type === "warranty_claim";
   const storeNames = useMemo(() => [...new Set([...stores.map((s) => s.name), ...inventory.map((i) => i.store).filter(Boolean)])].sort(), [stores, inventory]);
@@ -275,12 +343,12 @@ function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocTyp
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <Label>{meta.partyLabel}{partyNeeded ? " *" : ""}</Label>
+            <div className="flex items-center justify-between gap-2"><Label>{meta.partyLabel}{partyNeeded ? " *" : ""}</Label>{vendorParty && <AddVendorLink onClick={() => setVendorOpen(true)} />}</div>
             {vendorParty ? (
               vendors.length > 0 ? (
                 <Select className="mt-1.5 h-[34px]" value={party} onChange={(e) => setParty(e.target.value)} placeholder="Select vendor" options={vendors.filter((v) => v.active).map((v) => ({ label: v.name, value: v.name }))} />
               ) : (
-                <p className="mt-1.5 rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No vendors yet. <Link href="/inventory/vendors" className="font-semibold text-[#4361EE] hover:underline">Add a vendor</Link> first.</p>
+                <p className="mt-1.5 rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No vendors yet. <button type="button" onClick={() => setVendorOpen(true)} className="font-semibold text-[#4361EE] hover:underline">Add a supplier</button> first.</p>
               )
             ) : type === "transfer" ? (
               <Select className="mt-1.5 h-[34px]" value={party} onChange={(e) => setParty(e.target.value)} placeholder="Destination store" options={storeNames.map((s) => ({ label: s, value: s }))} />
@@ -314,7 +382,10 @@ function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocTyp
         ) : (
           <div>
             <Label>Add item</Label>
-            <div className="mt-1.5"><InventorySearchBox kind="part" onSelect={addItem} placeholder="Search a part by name, SKU or category…" /></div>
+            <div className="mt-1.5 flex items-center gap-2">
+              <div className="min-w-0 flex-1">{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" onSelect={addItem} onAddInventory={canCreateItem ? (t) => { setAddName(t); setAddOpen(true); } : undefined} placeholder="Search a part by name, SKU or category…" />}</div>
+              {canCreateItem && <Button size="sm" className="shrink-0 gap-1.5" onClick={() => { setAddName(""); setAddOpen(true); }}><Plus className="h-3.5 w-3.5" />New inventory item</Button>}
+            </div>
           </div>
         )}
 
@@ -360,6 +431,8 @@ function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocTyp
           </div>
         )}
       </div>
+      <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => setParty(v.name)} />
+      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} onCreated={(item) => { addItem(item); setAddOpen(false); }} />
     </RoxCenteredForm>
   );
 }

@@ -7,13 +7,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/common/can";
-import { Label } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
-import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
+import { AddVendorModal } from "@/components/inventory/add-vendor-modal";
 import { TableSearch } from "@/components/common/table-utility-bar";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
 import { InvPageHeader } from "@/components/inventory/inv-ui";
-import { toast } from "@/components/ui/toaster";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
@@ -22,15 +19,13 @@ import { cn, formatINR } from "@/lib/utils";
 import { vendorPayables } from "@/lib/vendor-payables";
 
 const blank = (id: string): Vendor => ({ id, name: "", contactPerson: "", phone: "", email: "", gstNumber: "", address: "", paymentTerms: "", leadTimeDays: undefined, notes: "", active: true });
-const field = "mt-1.5 h-[34px] w-full rounded-xl border border-input bg-card px-3 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15";
 
 export default function VendorsPage() {
-  const { vendors, docs, saveVendor, newVendorId } = useInventoryOps();
+  const { vendors, docs, newVendorId } = useInventoryOps();
   const { can } = usePermissions();
   const canManage = allow(can, CAP.inventory.vendors);
   const [query, setQuery] = useState("");
   const [edit, setEdit] = useState<Vendor | null>(null);
-  const [saving, setSaving] = useState(false);
   // "+ Add" menu deep link: ?new=1 opens the Add Vendor form.
   useEffect(() => {
     if (canManage && new URLSearchParams(window.location.search).get("new") === "1") setEdit(blank(newVendorId()));
@@ -50,15 +45,6 @@ export default function VendorsPage() {
     return vendors.filter((v) => !q || `${v.name} ${v.contactPerson} ${v.phone} ${v.email} ${v.gstNumber}`.toLowerCase().includes(q));
   }, [vendors, query]);
 
-  async function save() {
-    if (!edit || !edit.name.trim() || saving) return;
-    setSaving(true);
-    const ok = await saveVendor({ ...edit, name: edit.name.trim() });
-    setSaving(false);
-    if (ok) { toast.success(`${edit.name.trim()} saved`); setEdit(null); }
-  }
-
-  const set = (p: Partial<Vendor>) => setEdit((v) => (v ? { ...v, ...p } : v));
 
   const columns: InvColumn<Vendor>[] = [
     { key: "name", grow: true, header: "Vendor", render: (v) => <div className="min-w-0"><p className="truncate font-semibold" title={v.name}>{v.name}</p><p className="truncate text-[11.5px] text-muted-foreground">{v.id}{v.gstNumber ? ` · GST ${v.gstNumber}` : ""}</p></div> },
@@ -93,30 +79,7 @@ export default function VendorsPage() {
         resetKey={query}
       />
 
-      <RoxCenteredForm
-        open={!!edit}
-        onClose={() => setEdit(null)}
-        title={edit && vendors.some((v) => v.id === edit.id) ? "Edit Vendor" : "Add Vendor"}
-        subtitle={edit?.id}
-        icon={Truck}
-        canEdit={canManage}
-        footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button><Button onClick={save} disabled={!edit?.name.trim() || saving}>{saving ? "Saving…" : "Save"}</Button></div>}
-      >
-        {edit && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2"><Label>Vendor name *</Label><input className={field} value={edit.name} onChange={(e) => set({ name: e.target.value })} /></div>
-            <div><Label>Contact person</Label><input className={field} value={edit.contactPerson} onChange={(e) => set({ contactPerson: e.target.value })} /></div>
-            <div><Label>Phone</Label><input className={field} value={edit.phone} onChange={(e) => set({ phone: e.target.value })} /></div>
-            <div><Label>Email</Label><input className={field} value={edit.email} onChange={(e) => set({ email: e.target.value })} /></div>
-            <div><Label>GST number</Label><input className={field} value={edit.gstNumber} onChange={(e) => set({ gstNumber: e.target.value })} /></div>
-            <div><Label>Payment terms</Label><input className={field} placeholder="e.g. Net 15" value={edit.paymentTerms} onChange={(e) => set({ paymentTerms: e.target.value })} /></div>
-            <div><Label>Lead time (days)</Label><input type="number" min={0} className={field} value={edit.leadTimeDays ?? ""} onChange={(e) => set({ leadTimeDays: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
-            <div className="sm:col-span-2"><Label>Address</Label><input className={field} value={edit.address} onChange={(e) => set({ address: e.target.value })} /></div>
-            <div className="sm:col-span-2"><Label>Notes</Label><textarea rows={2} className="mt-1.5 w-full rounded-xl border border-input bg-card px-3 py-2 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" value={edit.notes} onChange={(e) => set({ notes: e.target.value })} /></div>
-            <label className="flex items-center gap-2 text-[13px] sm:col-span-2"><Checkbox checked={edit.active} onChange={(v) => set({ active: v })} aria-label="Active vendor" />Active vendor</label>
-          </div>
-        )}
-      </RoxCenteredForm>
+      <AddVendorModal open={!!edit} vendor={edit} onClose={() => setEdit(null)} />
     </div>
   );
 }

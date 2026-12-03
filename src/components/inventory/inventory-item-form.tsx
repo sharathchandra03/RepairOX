@@ -1050,7 +1050,7 @@ export function InventoryItemFields({
                   <InfoHint content="The state of the part when you stock it. Tap the selected one again to clear it." label="About Condition" />
                   {values.condition && <span className="ml-auto rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-200">{values.condition}</span>}
                 </div>
-                <div role="radiogroup" aria-label="Condition" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div role="radiogroup" aria-label="Condition" className="grid grid-cols-2 gap-2">
                   {CONDITIONS.map((c) => {
                     const on = values.condition === c;
                     const desc = { New: "Factory sealed", Refurbished: "Restored, tested", Used: "Pre-owned", "Open box": "Opened, unused" }[c];

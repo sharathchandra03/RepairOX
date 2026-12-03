@@ -42,9 +42,12 @@ export function InventorySearchBox({
   clearOnSelect = true,
   placeholder = "Search inventory by name, SKU, category, or HSN…",
   compact = false,
+  blueFocus = false,
 }: {
   /** Slim single-line variant (h-8) for use inside a header bar. */
   compact?: boolean;
+  /** With `compact`: keep the brand-blue focus ring (default compact look is teal). */
+  blueFocus?: boolean;
   onSelect: (item: InventoryItem) => void;
   onClose?: () => void;
   /** When provided, an "+ Add Inventory" action shows in the empty state.
@@ -97,6 +100,7 @@ export function InventorySearchBox({
   useEffect(() => setMounted(true), []);
 
   const GAP = 6;        // gap between the input and the panel
+  const PANEL_MIN = 620; // widest comfortable panel so long names show in full
   const MARGIN = 12;    // keep the panel this far from the viewport edge
 
   const measure = () => {
@@ -112,11 +116,12 @@ export function InventorySearchBox({
     const avail = placement === "above" ? spaceAbove : spaceBelow;
     const maxHeight = Math.max(140, Math.min(360, avail));
     setRect({
-      left: r.left,
+      // Results panel is wider than the input so full item names fit; clamp to the viewport.
+      left: Math.max(MARGIN, Math.min(r.left, window.innerWidth - Math.max(r.width, PANEL_MIN) - MARGIN)),
       // For "above" we anchor the panel's BOTTOM to the input top via a CSS
       // transform (translateY(-100%)); `top` stays the input edge either way.
       top: placement === "above" ? r.top - GAP : r.bottom + GAP,
-      width: r.width,
+      width: Math.min(Math.max(r.width, PANEL_MIN), window.innerWidth - MARGIN * 2),
       placement,
       maxHeight,
     });
@@ -232,7 +237,7 @@ export function InventorySearchBox({
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm font-medium">{item.name}</p>
+                          <p className="text-sm font-medium leading-snug" title={item.name}>{item.name}</p>
                           {/* Explicit kind tag so Part vs Service is unmistakable
                               even in the combined Item autocomplete. */}
                           <span
@@ -249,11 +254,24 @@ export function InventorySearchBox({
                           {item.hsnCode && item.hsnCode !== "—" ? ` · HSN ${item.hsnCode}` : ""}
                         </p>
                       </div>
-                      <div className="shrink-0 text-right">
-                        <PriceTag price={unitPriceFor(item, { groupIds })} className="text-sm" />
-                        <span className={cn("text-[10px] font-medium", out ? "text-rose-500" : "text-muted-foreground")}>
-                          {isService ? "Service" : out ? "Out of stock" : `Stock: ${available}`}
-                        </span>
+                      <div className="flex shrink-0 items-center gap-5">
+                        {/* Stock chip: green = available, amber = low (<=5), rose = out */}
+                        {isService ? (
+                          <span className="rounded-full bg-violet-50 px-3 py-1 text-[11px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-200">Service</span>
+                        ) : (
+                          <span
+                            className={cn(
+                              "inline-flex min-w-[104px] items-center justify-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold ring-1 ring-inset",
+                              out ? "bg-rose-50 text-rose-700 ring-rose-200" : available <= 5 ? "bg-amber-50 text-amber-700 ring-amber-200" : "bg-emerald-50 text-emerald-700 ring-emerald-200",
+                            )}
+                          >
+                            <span className={cn("h-1.5 w-1.5 rounded-full", out ? "bg-rose-500" : available <= 5 ? "bg-amber-500" : "bg-emerald-500")} />
+                            {out ? "Out of stock" : `${available} in stock`}
+                          </span>
+                        )}
+                        <div className="min-w-[96px] border-l border-border pl-5 text-right">
+                          <PriceTag price={unitPriceFor(item, { groupIds })} className="text-base font-bold" />
+                        </div>
                       </div>
                     </button>
                   );
@@ -294,7 +312,7 @@ export function InventorySearchBox({
 
   return (
     <div className="relative" ref={anchorRef}>
-      <div className={cn("flex items-center gap-2 rounded-xl border border-input bg-card transition-colors focus-within:border-[#4361EE] focus-within:ring-2 focus-within:ring-[#4361EE]/15", compact ? "h-8 px-2.5 focus-within:border-[#0F766E] focus-within:ring-[#0F766E]/15" : "px-3 py-1.5")}>
+      <div className={cn("flex items-center gap-2 rounded-xl border border-input bg-card transition-colors focus-within:border-[#4361EE] focus-within:ring-2 focus-within:ring-[#4361EE]/15", compact ? cn("h-8 px-2.5", !blueFocus && "focus-within:border-[#0F766E] focus-within:ring-[#0F766E]/15") : "px-3 py-1.5")}>
         <Search className={cn("h-4 w-4 shrink-0", compact ? "text-[#0F766E]" : "text-[#4361EE]")} />
         <input
           ref={inputRef}
@@ -305,6 +323,18 @@ export function InventorySearchBox({
           autoFocus={autoFocus}
           className={cn("min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] outline-none placeholder:text-muted-foreground focus:ring-0 focus-visible:shadow-none focus-visible:ring-0 focus-visible:outline-none", compact ? "h-6" : "h-8 text-sm")}
         />
+        {q && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { setQ(""); setDebounced(""); inputRef.current?.focus(); }}
+            className={cn("grid shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground", compact ? "h-5 w-5" : "h-6 w-6")}
+            aria-label="Clear search"
+            title="Clear"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
         {onClose && (
           <button
             type="button"

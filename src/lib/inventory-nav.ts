@@ -118,7 +118,7 @@ export type InvAddItem = { label: string; href: string; icon: LucideIcon; permis
 /** The "+ Add" menu on Stock Summary. Only the create flows people use daily. */
 export const INVENTORY_ADD_MENU: InvAddItem[] = [
   { label: "Add Item", href: "/inventory/add-item", icon: PlusCircle, permission: CAP.inventory.create, hint: "New inventory master record" },
-  { label: "Add Purchase", href: "/inventory/direct-purchase", icon: ShoppingCart, permission: CAP.inventory.purchase, hint: "Record stock bought from a supplier" },
+  { label: "Add Purchase", href: "/inventory/direct-purchase/new", icon: ShoppingCart, permission: CAP.inventory.purchase, hint: "Record stock bought from a supplier" },
   { label: "Create Purchase Order", href: "/inventory/purchase-orders/new", icon: ClipboardList, permission: CAP.inventory.purchase },
   { label: "Receive Stock (GRN)", href: "/inventory/receive-stock?new=1", icon: Recycle, permission: CAP.inventory.purchase },
   { label: "Add Supplier", href: "/inventory/vendors?new=1", icon: Truck, permission: CAP.inventory.vendors },

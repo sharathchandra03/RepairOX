@@ -74,7 +74,9 @@ function NavItem({ item, collapsed, pathname, comingSoon, dark = false }: {
       animate={{ opacity: 1, height: "auto" }}
       exit={{ opacity: 0, height: 0 }}
       transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-      style={{ overflow: "hidden" }}
+      // Vertical padding + equal negative margin leaves room inside the clipping box
+      // for the hover lift / ring / underline, so the top edge is never cut off.
+      style={{ overflow: "hidden", paddingTop: 4, paddingBottom: 4, marginTop: -4, marginBottom: -4 }}
     >
       <SidebarTooltip label={item.label} enabled={collapsed}>
       <Link

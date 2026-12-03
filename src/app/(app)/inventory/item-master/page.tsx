@@ -113,7 +113,7 @@ function ItemMasterInner() {
 
   const columns: InvColumn<InventoryItem>[] = [
     {
-      key: "item", header: "Item", grow: true, min: 260,
+      key: "item", header: "Item", min: 300,
       render: (r) => (
         <div className="flex min-w-0 items-center gap-3">
           {r.images?.[0]
@@ -124,7 +124,7 @@ function ItemMasterInner() {
               </span>}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <p className="truncate text-[13.5px] font-semibold" title={r.name}>{r.name}</p>
+              <p className="whitespace-nowrap text-[13.5px] font-semibold" title={r.name}>{r.name}</p>
               {promoActive(r) && <span title={`Promotional price ${formatINR(r.promoPrice ?? 0)}${r.promoEnd ? ` until ${r.promoEnd}` : ""}`} className="shrink-0 rounded-full bg-rose-50 px-2 py-px text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">Promo</span>}
               {r.trackUnits && <span title="Every piece has its own Unit ID" className="shrink-0 rounded-full bg-sky-50 px-2 py-px text-[10px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">Unit IDs</span>}
               {!r.active && <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-px text-[10px] font-semibold text-zinc-600 ring-1 ring-inset ring-zinc-200">Inactive</span>}
@@ -134,22 +134,22 @@ function ItemMasterInner() {
                 </button>
               )}
             </div>
-            <p className="truncate text-[11.5px] text-muted-foreground">{[r.id, r.brandModel].filter(Boolean).join(" · ")}</p>
+            <p className="whitespace-nowrap text-[11.5px] text-muted-foreground">{[r.id, r.brandModel].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
       ),
     },
-    { key: "type", header: "Type", align: "center", min: 84, render: (r) => <span className={cn("flex h-7 w-full items-center justify-center rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-inset", kindOf(r) === "service" ? "bg-violet-50 text-violet-700 ring-violet-200" : "bg-sky-50 text-sky-700 ring-sky-200")}>{kindOf(r) === "service" ? "Service" : "Part"}</span> },
-    { key: "category", header: "Category", max: 150, render: (r) => <span title={r.category}>{r.category || "—"}</span> },
-    { key: "loc", header: "Location", max: 120, render: (r) => <span className="text-muted-foreground" title={r.store}>{r.store || "—"}</span> },
+    { key: "type", header: "Type", align: "center", min: 150, render: (r) => <span className={cn("mx-auto flex h-7 w-[72px] items-center justify-center rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-inset", kindOf(r) === "service" ? "bg-violet-50 text-violet-700 ring-violet-200" : "bg-sky-50 text-sky-700 ring-sky-200")}>{kindOf(r) === "service" ? "Service" : "Part"}</span> },
+    { key: "category", header: "Category", min: 180, max: 260, render: (r) => <span title={r.category}>{r.category || "—"}</span> },
+    { key: "loc", header: "Location", min: 160, max: 240, render: (r) => <span className="text-muted-foreground" title={r.store}>{r.store || "—"}</span> },
     {
-      key: "stock", header: "Stock", align: "center",
+      key: "stock", header: "Stock", align: "center", min: 110,
       render: (r) => isTracked(r)
         ? <span className={cn("font-semibold tabular-nums", r.currentStock < 0 && "text-rose-600")}>{r.currentStock}</span>
         : <span className="text-muted-foreground">—</span>,
     },
     {
-      key: "units", header: "Unit IDs", align: "center",
+      key: "units", header: "Unit IDs", align: "center", min: 120,
       render: (r) => kindOf(r) === "part" && r.trackUnits
         ? <button type="button" title="View each unit of this SKU" onClick={(e) => { e.stopPropagation(); router.push(`/inventory/add-item?edit=${encodeURIComponent(r.id)}&tab=units`); }} className="inline-flex h-7 items-center gap-1 rounded-full bg-sky-50 px-2.5 text-[12px] font-semibold tabular-nums text-sky-700 ring-1 ring-inset ring-sky-200 hover:bg-sky-100"><Hash className="h-3 w-3" />{unitsInStock.get(r.id) ?? 0}</button>
         : <span className="text-muted-foreground">—</span>,
@@ -158,14 +158,14 @@ function ItemMasterInner() {
       key: "status", header: "Status", align: "center", min: 120,
       render: (r) => isTracked(r) ? <StockStatusPill status={stockStatus(r)} /> : <span className="text-muted-foreground">—</span>,
     },
-    { key: "sell", header: "Selling Price", align: "center", render: (r) => { const p = kindOf(r) === "service" ? r.serviceCharge || effectiveSellingPrice(r) : effectiveSellingPrice(r); return <span className={cn("font-semibold tabular-nums", p <= 0 && "text-amber-600")}>{p > 0 ? formatINR(p) : "Not set"}</span>; } },
-    { key: "mrp", header: "MRP", align: "center", render: (r) => <span className="tabular-nums text-muted-foreground">{r.mrp ? formatINR(r.mrp) : "—"}</span> },
-    { key: "cost", header: "Cost", align: "center", hidden: !canViewCost, render: (r) => { const c = kindOf(r) === "service" ? r.standardLabourCost : r.costPrice; return <span className="tabular-nums text-muted-foreground">{c !== undefined && r.costState === "configured" ? formatINR(c) : "—"}</span>; } },
-    { key: "margin", header: "Margin", align: "center", hidden: !canViewCost, render: (r) => { const m = marginPct(r); return m === null ? <span className="text-muted-foreground">—</span> : <span className={cn("font-semibold tabular-nums", m < 15 ? "text-amber-600" : "text-emerald-600")}>{m}%</span>; } },
-    { key: "tax", header: "GST · HSN", align: "center", render: (r) => <div className="leading-tight"><span className="font-semibold tabular-nums">{r.tax}%</span><span className="block font-mono text-[11px] text-muted-foreground">{r.hsnCode && r.hsnCode !== "—" ? r.hsnCode : "no HSN"}</span></div> },
-    { key: "vendor", header: "Vendor", max: 140, render: (r) => <span className="text-muted-foreground" title={r.vendor}>{r.vendor || "—"}</span> },
+    { key: "sell", header: "Selling Price", align: "center", min: 150, render: (r) => { const p = kindOf(r) === "service" ? r.serviceCharge || effectiveSellingPrice(r) : effectiveSellingPrice(r); return <span className={cn("font-semibold tabular-nums", p <= 0 && "text-amber-600")}>{p > 0 ? formatINR(p) : "Not set"}</span>; } },
+    { key: "mrp", header: "MRP", align: "center", min: 120, render: (r) => <span className="tabular-nums text-muted-foreground">{r.mrp ? formatINR(r.mrp) : "—"}</span> },
+    { key: "cost", header: "Cost", align: "center", min: 120, hidden: !canViewCost, render: (r) => { const c = kindOf(r) === "service" ? r.standardLabourCost : r.costPrice; return <span className="tabular-nums text-muted-foreground">{c !== undefined && r.costState === "configured" ? formatINR(c) : "—"}</span>; } },
+    { key: "margin", header: "Margin", align: "center", min: 110, hidden: !canViewCost, render: (r) => { const m = marginPct(r); return m === null ? <span className="text-muted-foreground">—</span> : <span className={cn("font-semibold tabular-nums", m < 15 ? "text-amber-600" : "text-emerald-600")}>{m}%</span>; } },
+    { key: "tax", header: "GST · HSN", align: "center", min: 140, render: (r) => <div className="leading-tight"><span className="font-semibold tabular-nums">{r.tax}%</span><span className="block font-mono text-[11px] text-muted-foreground">{r.hsnCode && r.hsnCode !== "—" ? r.hsnCode : "no HSN"}</span></div> },
+    { key: "vendor", header: "Vendor", align: "center", min: 200, max: 280, render: (r) => <span className="text-muted-foreground" title={r.vendor}>{r.vendor || "—"}</span> },
     {
-      key: "actions", header: "", align: "right", min: 52,
+      key: "actions", header: "", align: "right", grow: true, min: 52,
       render: (r) => (
         <div onClick={(e) => e.stopPropagation()}>
           <Dropdown

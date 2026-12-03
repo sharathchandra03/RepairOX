@@ -12,7 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight, ArrowLeft, Check, Plus, Trash2, Save,
   User, FileText, Package, IndianRupee, StickyNote, ClipboardCheck, Sparkles, X, Search, Link2, PackageSearch, Wrench, Info,
-  Mail, Phone, Building2,
+  Mail, Phone, Building2, ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea, Select, NumericInput } from "@/components/ui/input";
@@ -1822,7 +1822,7 @@ function UnitPicker({ value, options, onChange }: {
       >
         <span className="min-w-0 truncate font-mono text-[12px] font-semibold text-foreground">{value}</span>
         <span className="flex shrink-0 items-center gap-1">
-          <span className={cn("text-[10px] text-muted-foreground transition-transform", open && "rotate-180")}>▾</span>
+          <ChevronDown strokeWidth={3} className={cn("h-4 w-4 text-[#0F766E] transition-transform", open && "rotate-180")} />
         </span>
       </button>
       {open && rect && createPortal(
@@ -2415,7 +2415,7 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                 {/* ONE unified live search over BOTH parts and services. Results show a
                     Part/Service tag; on select the item's `kind` routes it to the part vs
                     service line builder (a service never touches stock). */}
-                <div className="relative z-30 w-full min-w-0 sm:w-[340px]" ref={searchWrapRef}>
+                <div className="relative z-30 w-full min-w-0 sm:w-[420px]" ref={searchWrapRef}>
                   <InventorySearchBox
                     groupIds={groupIds}
                     compact
@@ -2485,19 +2485,19 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
               ) : (
                 <div className="overflow-hidden rounded-xl border border-[#0F766E]/25 bg-card shadow-[0_6px_20px_-14px_rgba(67,97,238,0.45)]">
                   {/* Table header */}
-                  <div className="hidden grid-cols-[28px_minmax(0,1.2fr)_minmax(0,1fr)_70px_110px_64px_100px_36px] gap-2 border-b border-[#0F766E]/15 bg-[#E3F3F0] px-3 py-2 sm:grid">
+                  <div className="hidden grid-cols-[28px_minmax(0,2fr)_minmax(170px,0.9fr)_84px_124px_100px_36px_64px] gap-2 border-b border-[#0F766E]/15 bg-[#E3F3F0] px-3 py-2 sm:grid">
                     <span />
                     <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">SKU / Name</span>
-                    <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Item ID</span>
-                    <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Qty</span>
-                    <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Price</span>
-                    <span className="whitespace-nowrap text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">New row</span>
+                    <span className="pl-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Item ID</span>
+                    <span className="pl-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Qty</span>
+                    <span className="pl-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Price</span>
                     <span className="text-right text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Total</span>
                     <span />
+                    <span className="whitespace-nowrap text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">New row</span>
                   </div>
                   {activeDevice.parts.map((item, idx) => (
-                    <div key={item.id} className="group grid grid-cols-1 gap-2 border-t border-[#0F766E]/10 px-3 py-3 transition first:border-t-0 hover:bg-[#F1FAF8] sm:grid-cols-[28px_minmax(0,1.2fr)_minmax(0,1fr)_70px_110px_64px_100px_36px] sm:items-center sm:gap-2">
-                      <span className="hidden h-6 w-6 place-items-center rounded-md bg-[#E3F3F0] text-[10px] font-bold text-[#0F766E] sm:grid">{idx + 1}</span>
+                    <div key={item.id} className="group grid grid-cols-1 gap-2 border-t border-[#0F766E]/10 px-3 py-3 transition first:border-t-0 hover:bg-[#F1FAF8] sm:grid-cols-[28px_minmax(0,2fr)_minmax(170px,0.9fr)_84px_124px_100px_36px_64px] sm:items-start sm:gap-2">
+                      <span className="hidden h-6 w-6 place-items-center rounded-md bg-[#E3F3F0] text-[10px] font-bold text-[#0F766E] sm:mt-1.5 sm:grid">{idx + 1}</span>
                       <div className="space-y-1 sm:space-y-0">
                         <Label className="sm:hidden">SKU / Name</Label>
                         <LineItemNameInput groupIds={groupIds}
@@ -2507,8 +2507,9 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                           placeholder="SKU / Name"
                           onAddInventory={allow(can, CAP.inventory.create) ? (term) => { setAddInventorySeed(term); setShowAddInventory(true); } : undefined}
                         />
+                        {item.sku && item.kind !== "service" && <p className="mt-2 truncate pl-3 font-mono text-[10.5px] font-semibold text-[#0F766E]/80" title={`SKU ${item.sku}`}>SKU · {item.sku}</p>}
                       </div>
-                      <div className="space-y-1 sm:space-y-0">
+                      <div className="space-y-1 sm:space-y-0 sm:pl-2.5">
                         <Label className="sm:hidden">Item ID</Label>
                         {(() => {
                           const plan = unitPlan.get(item.id);
@@ -2528,25 +2529,25 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                           );
                         })()}
                       </div>
-                      <div className="space-y-1 sm:space-y-0">
+                      <div className="space-y-1 sm:space-y-0 sm:pl-2.5">
                         <Label className="sm:hidden">Qty</Label>
                         <NumericInput value={item.qty} onChange={(v) => updatePart(item.id, "qty", v)} min={1} className="h-9 px-2 text-center tabular-nums" />
                       </div>
-                      <div className="space-y-1 sm:space-y-0">
+                      <div className="space-y-1 sm:space-y-0 sm:pl-2.5">
                         <Label className="sm:hidden">Price</Label>
                         <NumericInput value={item.price} onChange={(v) => updatePart(item.id, "price", v)} iconLeft={<span className="text-[13px]">₹</span>} className="h-9" />
-                      </div>
-                      <div className="flex items-center sm:justify-center">
-                        <button type="button" onClick={addService} title="Add row" aria-label="Add row" className="grid h-8 w-8 place-items-center rounded-full border-2 border-[#0F766E] text-[#0F766E] transition hover:bg-[#0F766E] hover:text-white">
-                          <Plus className="h-4 w-4" />
-                        </button>
                       </div>
                       <div className="space-y-1 sm:space-y-0">
                         <Label className="sm:hidden">Total</Label>
                         <div className="flex h-9 items-center justify-end rounded-xl border border-[#0F766E]/20 bg-[#E3F3F0]/60 px-3 text-sm font-bold tabular-nums text-[#0B5F59] sm:border-0 sm:bg-transparent sm:px-0">{formatINR(item.total)}</div>
                       </div>
-                      <div className="flex items-center justify-end">
+                      <div className="flex items-center justify-end sm:h-9">
                         <button onClick={() => removePart(item.id)} className="grid h-9 w-9 place-items-center rounded-lg text-rose-400 transition hover:bg-rose-50 hover:text-rose-600" aria-label="Remove line item"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </div>
+                      <div className="flex items-center sm:h-9 sm:justify-center">
+                        <button type="button" onClick={addService} title="Add row" aria-label="Add row" className="grid h-8 w-8 place-items-center rounded-full border-2 border-[#0F766E] text-[#0F766E] transition hover:bg-[#0F766E] hover:text-white">
+                          <Plus className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
                   ))}

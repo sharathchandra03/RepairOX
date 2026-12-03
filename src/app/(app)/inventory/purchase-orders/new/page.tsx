@@ -23,6 +23,8 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { DateTimeField } from "@/components/ui/date-time-picker";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
+import { AddVendorModal } from "@/components/inventory/add-vendor-modal";
+import { AddInventoryModal } from "@/components/inventory/add-inventory-modal";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
 import { toast } from "@/components/ui/toaster";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
@@ -99,6 +101,11 @@ export default function PurchaseOrderEditorPage() {
   const [advance, setAdvance] = useState("");
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [vendorOpen, setVendorOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addName, setAddName] = useState("");
+  const canCreateItem = allow(can, CAP.inventory.create);
+  const canAddVendor = allow(can, CAP.inventory.vendors);
 
   // ?edit=PO-0007 (read once on mount; window avoids a Suspense boundary for useSearchParams).
   useEffect(() => { setEditId(new URLSearchParams(window.location.search).get("edit")); }, []);
@@ -274,11 +281,11 @@ export default function PurchaseOrderEditorPage() {
             <Chip icon={ShieldCheck} tone="bg-emerald-50 text-emerald-700">GSTIN {buyerGstin || "—"}</Chip>
           </HeadCard>
 
-          <HeadCard accent="violet" icon={Truck} title="Supplier details" action={<Link href="/inventory/vendors" className="text-[11.5px] font-semibold text-[#4361EE] hover:underline">Manage vendors</Link>}>
+          <HeadCard accent="violet" icon={Truck} title="Supplier details" action={<span className="flex items-center gap-3">{canAddVendor && <button type="button" onClick={() => setVendorOpen(true)} className="text-[11.5px] font-semibold text-[#4361EE] hover:underline">+ Add new supplier</button>}<Link href="/inventory/vendors" className="text-[11.5px] font-semibold text-[#4361EE] hover:underline">Manage vendors</Link></span>}>
             {vendors.length ? (
               <Select className="h-[34px]" value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="Select supplier" options={vendors.filter((v) => v.active || v.name === vendorName).map((v) => ({ label: v.name, value: v.name }))} />
             ) : (
-              <p className="rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No vendors yet. <Link href="/inventory/vendors" className="font-semibold text-[#4361EE] hover:underline">Add a vendor</Link> first.</p>
+              <p className="rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No vendors yet. <button type="button" onClick={() => setVendorOpen(true)} className="font-semibold text-[#4361EE] hover:underline">Add a supplier</button> first.</p>
             )}
             {vendor && (
               <div className="space-y-2.5 pt-1">
@@ -333,10 +340,12 @@ export default function PurchaseOrderEditorPage() {
       <section className="relative overflow-hidden rounded-2xl border-[1.5px] border-border bg-card p-5 pl-6 shadow-[0_1px_2px_rgba(20,30,80,0.04),0_10px_30px_-18px_rgba(20,30,80,0.22)]">
         <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", ACCENT.emerald.bar)} />
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto flex items-center gap-2.5 font-display text-[15px] font-bold">
+          <h2 className="flex items-center gap-2.5 font-display text-[15px] font-bold">
             <span className={cn("grid h-8 w-8 place-items-center rounded-lg", ACCENT.emerald.chip)}><PackagePlus className="h-4 w-4" /></span>
             Items <span className="rounded-full bg-muted px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{lines.length}</span>
           </h2>
+          <div className="ml-auto min-w-[320px] max-w-[560px] flex-1">{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" autoFocus={false} onSelect={(it) => addItem(it)} onAddInventory={canCreateItem ? (t) => { setAddName(t); setAddOpen(true); } : undefined} placeholder="Search inventory by part name, SKU or HSN…" />}</div>
+          {canCreateItem && <Button size="sm" className="gap-1.5" onClick={() => { setAddName(""); setAddOpen(true); }}><Plus className="h-3.5 w-3.5" />New inventory item</Button>}
           <Button size="sm" variant="outline" className="gap-1.5" onClick={downloadTemplate}><Download className="h-3.5 w-3.5" />Excel Template</Button>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => fileRef.current?.click()}><Upload className="h-3.5 w-3.5" />Bulk Upload</Button>
           <input ref={fileRef} type="file" accept={SPREADSHEET_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) bulkUpload(f); e.target.value = ""; }} />
@@ -344,7 +353,6 @@ export default function PurchaseOrderEditorPage() {
             <Sparkles className="h-3.5 w-3.5" />Add low-stock parts{lowStock.length ? ` (${lowStock.length})` : ""}
           </Button>
         </div>
-        <div className="mb-3"><InventorySearchBox kind="part" autoFocus={false} onSelect={(it) => addItem(it)} placeholder="Search inventory by part name, SKU or HSN to add it to the PO…" /></div>
 
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full min-w-[1080px] table-fixed text-[13px]">
@@ -451,6 +459,8 @@ export default function PurchaseOrderEditorPage() {
         </section>
       </div>
 
+      <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => setVendorName(v.name)} />
+      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} onCreated={(item) => { addItem(item); setAddOpen(false); }} />
       {/* Action bar (sits at the end of the page, not pinned) */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[#4361EE]/20 bg-card px-5 py-3 shadow-card">
         <div className="flex items-center gap-4 text-[13px]">

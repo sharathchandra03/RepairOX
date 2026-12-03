@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ClipboardList, FileText, ListChecks, PackageCheck, Pencil, Trash2 } from "lucide-react";
+import { ClipboardList, FileText, ListChecks, PackageCheck, Pencil, Printer, Trash2 } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
 import { DetailField, DetailHero, DetailSection, SummaryCard } from "@/components/common/detail-page";
 import { PinnedRail } from "@/components/common/pinned-rail";
@@ -23,6 +23,7 @@ import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { DOC_META, docUnits, docValue, type DocAction } from "@/lib/inventory-ops";
 import { cn, formatINR } from "@/lib/utils";
+import { docIsPlainDirect, isDirectPurchase, printUrlFor } from "@/lib/direct-purchase";
 import { grnBalance, grnDueDate, grnPaid } from "@/lib/vendor-payables";
 
 const TH = "px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]";
@@ -117,14 +118,14 @@ export default function InventoryDocPage() {
 
   return (
     <div className="space-y-6">
-      <BackPill href={meta.route} label={`Back to ${meta.plural}`} />
+      <BackPill href={doc.type === "grn" && isDirectPurchase(doc) && docIsPlainDirect(doc) ? "/inventory/direct-purchase" : meta.route} label={doc.type === "grn" && isDirectPurchase(doc) && docIsPlainDirect(doc) ? "Back to Direct Purchase" : `Back to ${meta.plural}`} />
 
       <DetailHero>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-4">
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#4361EE] text-white shadow-[0_8px_20px_-8px_rgba(67,97,238,0.6)]"><FileText className="h-6 w-6" /></span>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{meta.label}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{docIsPlainDirect(doc) ? "Direct Purchase" : meta.label}</p>
               <h1 className="font-display text-2xl font-extrabold tracking-tight">{doc.id}</h1>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="w-44"><ToneChip tone={status?.tone ?? "neutral"} label={status?.label ?? doc.status} /></span>
@@ -138,6 +139,12 @@ export default function InventoryDocPage() {
             ))}
             {doc.type === "purchase_order" && doc.status === "draft" && allow(can, CAP.inventory.purchase) && (
               <Button variant="outline" className="gap-2" onClick={() => router.push(`/inventory/purchase-orders/new?edit=${encodeURIComponent(doc.id)}`)}><Pencil className="h-4 w-4" />Edit PO</Button>
+            )}
+            {doc.type === "grn" && doc.status === "draft" && !doc.ref && allow(can, CAP.inventory.purchase) && (
+              <Button variant="outline" className="gap-2" onClick={() => router.push(`/inventory/direct-purchase/new?edit=${encodeURIComponent(doc.id)}`)}><Pencil className="h-4 w-4" />Edit purchase</Button>
+            )}
+            {(doc.type === "grn" || doc.type === "purchase_order") && (
+              <Button variant="outline" className="gap-2" onClick={() => window.open(printUrlFor(doc.id), "_blank")}><Printer className="h-4 w-4" />{doc.type === "purchase_order" ? "Print PO" : docIsPlainDirect(doc) ? "Print bill" : "Print GRN"}</Button>
             )}
             {doc.type === "transfer" && doc.status === "requested" && allow(can, CAP.inventory.transfer) && (
               <Button variant="outline" className="gap-2" onClick={() => setEditTransfer(true)}><Pencil className="h-4 w-4" />Edit transfer</Button>

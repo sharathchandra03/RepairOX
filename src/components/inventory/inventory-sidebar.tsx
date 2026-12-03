@@ -175,7 +175,7 @@ export function InventorySidebar() {
         </div>
       )}
 
-      <ThinScroll className={cn("pb-4 pt-0", collapsed ? "px-2" : "px-3")}>
+      <ThinScroll className={cn("pb-4 pt-2", collapsed ? "px-2" : "px-3")}>
         {sections.length === 0 && !collapsed && (
           <p className="px-3 py-6 text-center text-[12px] text-white/70">No menu item matches “{query}”.</p>
         )}
@@ -192,7 +192,7 @@ export function InventorySidebar() {
                     <button
                       onClick={() => { toggleCollapsed(false); setOpenId(s.id); }}
                       className={cn(
-                        ROW_BASE, "mx-auto grid h-12 w-12 place-items-center rounded-xl",
+                        ROW_BASE, "mx-auto grid h-12 w-12 place-items-center rounded-full",
                         hasActive ? "rox-nav-active bg-gradient-to-r from-[color:var(--chrome-pill-from)] to-[color:var(--chrome-pill-to)] text-white shadow-[0_8px_20px_-8px_rgba(67,97,238,0.7)]" : ROW_HOVER
                       )}
                       aria-label={s.label}

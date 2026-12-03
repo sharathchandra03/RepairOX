@@ -123,7 +123,7 @@ export function AddInventoryModal({
       title="Add Inventory"
       subtitle="Create a new item in the Inventory Master"
       icon={PackagePlus}
-      width="max-w-2xl"
+      width="max-w-5xl"
       canEdit={canCreate}
       readOnlyNote="You don't have permission to create inventory items. Ask an administrator for the Create Item permission."
       readOnlyFooter={<Button variant="outline" onClick={onClose}>Close</Button>}
