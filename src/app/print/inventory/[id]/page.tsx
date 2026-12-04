@@ -6,6 +6,7 @@ import { ArrowLeft, FileText, Printer } from "lucide-react";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { useStoreSettings } from "@/lib/store-settings";
 import { InventoryDocA4, inventoryDocTitle } from "@/components/inventory/inventory-doc-print";
+import { PurchaseReturnNoteA4 } from "@/components/inventory/vendor-return/return-note";
 
 export default function InventoryDocPrintPage() {
   const params = useParams();
@@ -16,7 +17,7 @@ export default function InventoryDocPrintPage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const doc = getDoc(id);
-  const supported = !!doc && (doc.type === "purchase_order" || doc.type === "grn");
+  const supported = !!doc && (doc.type === "purchase_order" || doc.type === "grn" || doc.type === "vendor_return");
 
   useEffect(() => {
     if (!mounted || !supported || new URLSearchParams(window.location.search).get("auto") !== "1") return;
@@ -52,7 +53,7 @@ export default function InventoryDocPrintPage() {
               <ArrowLeft className="rox-back-arrow" style={{ width: 14, height: 14 }} /> Back
             </button>
             <div>
-              <p style={{ fontSize: 14, fontWeight: 600, color: "#1f2937" }}>Print Preview — {inventoryDocTitle(doc)}</p>
+              <p style={{ fontSize: 14, fontWeight: 600, color: "#1f2937" }}>Print Preview — {doc.type === "vendor_return" ? "Purchase Return Note" : inventoryDocTitle(doc)}</p>
               <p style={{ fontSize: 11, color: "#6b7280" }}>#{doc.id}</p>
             </div>
           </div>
@@ -63,7 +64,7 @@ export default function InventoryDocPrintPage() {
       </div>
       <div className="print-scroll-region">
         <div className="print-area">
-          <InventoryDocA4 doc={doc} settings={settings} vendor={vendor} />
+          {doc.type === "vendor_return" ? <PurchaseReturnNoteA4 doc={doc} settings={settings} vendor={vendor} /> : <InventoryDocA4 doc={doc} settings={settings} vendor={vendor} />}
         </div>
       </div>
     </div>

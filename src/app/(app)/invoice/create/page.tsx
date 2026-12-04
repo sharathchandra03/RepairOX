@@ -1189,9 +1189,10 @@ function StepCustomer({ form, updateForm }: { form: InvoiceFormData; updateForm:
               <button
                 type="button"
                 onClick={() => setType("retail")}
+                data-active={!isBiz}
                 className={cn(
-                  "rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all",
-                  !isBiz ? "bg-[#4361EE] text-white shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  "rox-strip-tab rounded-full px-4 py-1.5 text-[13px] font-semibold",
+                  !isBiz ? "bg-[#4361EE] text-white shadow-sm" : "text-foreground"
                 )}
               >
                 Retail
@@ -1199,9 +1200,10 @@ function StepCustomer({ form, updateForm }: { form: InvoiceFormData; updateForm:
               <button
                 type="button"
                 onClick={() => setType("business")}
+                data-active={isBiz}
                 className={cn(
-                  "rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all",
-                  isBiz ? "bg-[#4361EE] text-white shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  "rox-strip-tab rounded-full px-4 py-1.5 text-[13px] font-semibold",
+                  isBiz ? "bg-[#4361EE] text-white shadow-sm" : "text-foreground"
                 )}
               >
                 Business

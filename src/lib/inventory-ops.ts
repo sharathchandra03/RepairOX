@@ -46,6 +46,34 @@ export type DocLine = {
   hsn?: string;
   uom?: string;
   taxPct?: number;
+  /* Purchase Return (v2) lines — one line per physical Unit ID, or one qty line for non-tracked stock. */
+  /** Stable id of this line inside the return (workflow actions address lines by it). */
+  key?: string;
+  unit?: DocLineUnit;
+  /** Quantity-based lines: the receiving document the stock came from. */
+  purchaseRef?: string;
+  /** Vendor-side result for this line. See lib/vendor-return.ts (LineOutcome). */
+  outcome?: string;
+  ack?: { note?: string | null; at: string; by: string };
+  settlement?: { resolution: string; amount?: number | null; ref?: string | null; received: boolean; at: string; by: string; note?: string | null };
+  replacement?: { unitCodes: string[]; at: string; by: string };
+  back?: { disposition: string; condition?: string | null; note?: string | null; at: string; by: string };
+};
+
+/** The physical piece a Purchase Return line refers to (Unit ID = inventory_serials row). */
+export type DocLineUnit = {
+  unitId: string;
+  unitCode: string;
+  serial?: string;
+  /** Original purchase document (GRN / Direct Purchase) the unit arrived on, and its PO if any. */
+  purchaseRef?: string;
+  poRef?: string;
+  purchaseDate?: string;
+  condition?: string;
+  warranty?: string;
+  store?: string;
+  /** Item-specific inspection remark. */
+  inspection?: string;
 };
 
 export type InvDoc = {
@@ -78,7 +106,7 @@ export type Vendor = {
   active: boolean;
 };
 
-export type SerialStatus = "in_stock" | "installed" | "sold" | "returned" | "rma" | "scrapped" | "removed";
+export type SerialStatus = "in_stock" | "installed" | "sold" | "returned" | "rma" | "scrapped" | "removed" | "return_reserved";
 export type Serial = {
   id: string;
   itemId: string;
@@ -114,7 +142,7 @@ export type ItemSupplier = {
 };
 
 export const SERIAL_STATUS_LABEL: Record<SerialStatus, string> = {
-  in_stock: "In stock", installed: "Installed", sold: "Sold", returned: "Returned", rma: "At vendor (RMA)", scrapped: "Scrapped", removed: "Removed",
+  in_stock: "In stock", installed: "Installed", sold: "Sold", returned: "Returned", rma: "At vendor (RMA)", scrapped: "Scrapped", removed: "Removed", return_reserved: "Reserved for vendor return",
 };
 
 /* ── Workflow definitions ───────────────────────────────────────────────── */
@@ -166,10 +194,17 @@ export const DOC_META: Record<DocType, DocMeta> = {
     actions: (s) => s === "draft" ? [{ label: "Post to stock", to: "posted", effect: "grn_in", needs: "purchase" }] : [],
   },
   vendor_return: {
-    type: "vendor_return", prefix: "RMA", label: "Vendor Return", plural: "Vendor Returns (RMA)", route: "/inventory/vendor-returns",
+    type: "vendor_return", prefix: "RMA", label: "Purchase Return", plural: "Purchase Returns", route: "/inventory/vendor-returns",
     partyLabel: "Vendor", initial: "draft", hasCost: false,
+    // Legacy returns use draft → sent → credited | replaced | closed (generic actions below).
+    // v2 returns (data.v2) move ONLY through the workflow RPC: lib/vendor-return.ts + migration 0138.
     statuses: {
-      draft: { label: "Draft", tone: "neutral" }, sent: { label: "Sent to vendor", tone: "info" },
+      draft: { label: "Draft", tone: "neutral" }, pending_approval: { label: "Pending approval", tone: "warning" },
+      approval_rejected: { label: "Approval rejected", tone: "danger" }, return_pending: { label: "Return pending", tone: "violet" },
+      sent: { label: "Dispatched", tone: "info" }, vendor_received: { label: "Vendor received", tone: "info" },
+      partially_accepted: { label: "Partially accepted", tone: "warning" }, vendor_rejected: { label: "Vendor rejected", tone: "danger" },
+      settlement_pending: { label: "Settlement pending", tone: "warning" }, completed: { label: "Completed", tone: "success" },
+      cancelled: { label: "Cancelled", tone: "neutral" },
       credited: { label: "Credit received", tone: "success" }, replaced: { label: "Replaced", tone: "success" }, closed: { label: "Closed", tone: "neutral" },
     },
     actions: (s) => s === "draft" ? [{ label: "Send to vendor (remove stock)", to: "sent", effect: "out", needs: "purchase" }]

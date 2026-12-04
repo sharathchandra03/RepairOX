@@ -255,5 +255,15 @@ export function useInventoryActions() {
     return runAction(stepDoc({ ...verified, status: "verified" }, approve, { note: opts.note }, g.own), approve);
   }, [can, guardStep, stepDoc, canRemove, runAction]);
 
-  return { adjust, runAction, createDoc, reportIncident, decideIncident, approveIncident, canRemove };
+  /** Purchase Return replacement: stock comes IN through the normal path and, for unit-tracked parts, a NEW Unit ID is issued
+   *  per piece (linked back to the returned unit by the workflow RPC). Returns the new unit codes, or null on failure. */
+  const receiveReplacementUnits = useCallback(async (itemId: string, qty: number, returnId: string, vendor: string): Promise<string[] | null> => {
+    const item = invRef.current.find((i) => i.id === itemId);
+    if (!item || !(qty > 0)) return null;
+    if (!(await adjustStock({ itemId, delta: qty, label: `Replacement · ${returnId}`, type: "Inward", doc: `${returnId}/REP-${Date.now().toString(36)}`, vendor }))) return null;
+    if (!item.trackUnits) return [];
+    const made = await opsRef.current.issueUnits(item, qty, { vendor, receivedDoc: returnId, location: item.physicalLocation, condition: "New" });
+    return made ? made.map((u) => u.unitCode ?? "") : null;
+  }, [adjustStock]);
+  return { adjust, receiveReplacementUnits, runAction, createDoc, reportIncident, decideIncident, approveIncident, canRemove };
 }

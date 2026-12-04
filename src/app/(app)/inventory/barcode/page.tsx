@@ -125,9 +125,10 @@ export default function BarcodePage() {
             <button
               key={t.value}
               onClick={() => setStatus(t.value)}
+              data-active={status === t.value}
               className={cn(
-                "relative shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors",
-                status === t.value ? "bg-[#4361EE] text-white shadow-sm" : "text-muted-foreground hover:text-foreground"
+                "rox-strip-tab shrink-0 rounded-full px-4 py-1.5 text-[13px] font-semibold",
+                status === t.value ? "bg-[#4361EE] text-white shadow-sm" : "text-foreground"
               )}
             >
               {t.label}

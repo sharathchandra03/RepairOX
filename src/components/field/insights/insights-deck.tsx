@@ -136,7 +136,7 @@ function SectionRail({ sections }: { sections: DeckSection[] }) {
       <nav aria-label="Report sections" className="flex w-full min-w-[820px] items-center gap-0.5 rounded-full border border-[#4361EE]/60 bg-muted/90 p-1 backdrop-blur">
         {sections.map((s) => (
           <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={active === s.id ? "true" : undefined}
-            className={cn("relative flex-1 whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-semibold transition-colors", active === s.id ? "text-white" : "text-muted-foreground hover:text-foreground")}>
+            data-active={active === s.id} className={cn("rox-strip-tab flex-1 whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-semibold", active === s.id ? "text-white" : "text-foreground")}>
             {active === s.id && <motion.span layoutId="insights-rail" className="absolute inset-0 rounded-full bg-[#4361EE] shadow-[0_6px_20px_-8px_rgba(67,97,238,0.5)]" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 30 }} />}
             <span className="relative">{s.label}</span>
           </button>

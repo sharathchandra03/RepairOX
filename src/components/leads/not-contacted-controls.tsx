@@ -39,9 +39,10 @@ function RosePills<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(o.value)}
+            data-active={active}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48]/40",
-              active ? "bg-[#E11D48] text-white" : "text-rose-700 hover:bg-white",
+              "rox-strip-tab inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold [--strip-accent:#E11D48] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48]/40",
+              active ? "bg-[#E11D48] text-white" : "text-foreground",
             )}
           >
             {o.label}

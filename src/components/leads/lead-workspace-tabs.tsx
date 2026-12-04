@@ -64,8 +64,10 @@ export function LeadWorkspaceTabs({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(t.value)}
+            data-active={active}
             className={cn(
-              "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2",
+              "rox-strip-tab inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12.5px] font-semibold focus-visible:outline-none focus-visible:ring-2",
+              t.tone === "rose" ? "[--strip-accent:#E11D48]" : t.tone === "teal" ? "[--strip-accent:#0F766E]" : t.tone === "amber" ? "[--strip-accent:#B45309]" : "[--strip-accent:#4361EE]",
               active
                 ? t.tone === "rose"
                   ? "bg-[#E11D48] text-white shadow-[0_6px_16px_-8px_rgba(225,29,72,0.6)] focus-visible:ring-[#E11D48]/40"
@@ -75,12 +77,12 @@ export function LeadWorkspaceTabs({
                   ? "bg-[#F59E0C] text-white shadow-[0_6px_16px_-8px_rgba(245,158,12,0.6)] focus-visible:ring-[#F59E0C]/40"
                   : "bg-[#4361EE] text-white shadow-[0_6px_16px_-8px_rgba(67,97,238,0.6)] focus-visible:ring-[#4361EE]/40"
                 : t.tone === "rose"
-                  ? "text-rose-700 hover:bg-rose-200/80 focus-visible:ring-[#E11D48]/30"
+                  ? "text-foreground focus-visible:ring-[#E11D48]/30"
                   : t.tone === "teal"
-                  ? "text-[#0F766E] hover:bg-[#C4E8E2] focus-visible:ring-[#0F766E]/30"
+                  ? "text-foreground focus-visible:ring-[#0F766E]/30"
                   : t.tone === "amber"
-                  ? "text-zinc-600 hover:bg-[#FDE8C0] hover:text-[#B45309] focus-visible:ring-[#F59E0C]/30"
-                  : "text-zinc-600 hover:bg-[#D5DDFB] hover:text-[#3450D8] focus-visible:ring-[#4361EE]/30",
+                  ? "text-foreground focus-visible:ring-[#F59E0C]/30"
+                  : "text-foreground focus-visible:ring-[#4361EE]/30",
             )}
           >
             <Icon className="h-3.5 w-3.5" aria-hidden />
@@ -142,15 +144,17 @@ export function AssignedSubTabs({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(o.value)}
+            data-active={active}
             className={cn(
-              "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2",
+              "rox-strip-tab inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2",
+              o.rose ? "[--strip-accent:#E11D48]" : "[--strip-accent:#0F766E]",
               active
                 ? o.rose
                   ? "bg-[#E11D48] text-white focus-visible:ring-[#E11D48]/40"
                   : "bg-[#0F766E] text-white focus-visible:ring-[#0F766E]/40"
                 : o.rose
-                  ? "text-rose-700 hover:bg-rose-200/80 focus-visible:ring-[#E11D48]/30"
-                  : "text-zinc-600 hover:bg-[#C4E8E2] hover:text-[#0F766E] focus-visible:ring-[#0F766E]/30",
+                  ? "text-foreground focus-visible:ring-[#E11D48]/30"
+                  : "text-foreground focus-visible:ring-[#0F766E]/30",
             )}
           >
             {o.label}

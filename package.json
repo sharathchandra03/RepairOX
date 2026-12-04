@@ -36,6 +36,8 @@
     "attendance:test": "tsx --test src/lib/work-session.test.ts",
     "stock-audit:verify": "node scripts/stock-audit-verify.mjs",
     "stock-audit:test": "tsx --test src/lib/stock-audit.test.ts",
+    "vendor-return:verify": "node scripts/vendor-return-verify.mjs",
+    "vendor-return:test": "tsx --test src/lib/vendor-return.test.ts",
     "inventory:costing:test": "tsx --test src/lib/inventory-costing.test.ts",
     "inventory:costing:verify": "node scripts/inventory-costing-verify.mjs",
     "ms:migrate": "node scripts/apply-multi-store.mjs"

@@ -327,9 +327,10 @@ export function AssignLeadsDialog({ open, onClose }: { open: boolean; onClose: (
               <button
                 key={t.v} type="button" role="tab" aria-selected={tab === t.v}
                 onClick={() => setTab(t.v)}
+                data-active={tab === t.v}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40",
-                  tab === t.v ? "bg-[#4361EE] text-white" : "text-zinc-600 hover:bg-card",
+                  "rox-strip-tab inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40",
+                  tab === t.v ? "bg-[#4361EE] text-white" : "text-foreground",
                 )}
               >
                 <t.icon className="h-3.5 w-3.5" /> {t.label}

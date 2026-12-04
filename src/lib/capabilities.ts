@@ -451,6 +451,15 @@ export const CAP = {
     // Review / correct a completed or interrupted session (append-only).
     correct: ["work_sessions_correct", "manage_attendance"],
   },
+  /* Purchase Returns (vendor_return v2). Granular key first, then the coarse purchasing keys so existing roles keep access.
+     CAP ↔ DB lockstep: `vr_key_ok()` in migration 0138 must list the same arrays. */
+  vendorReturn: {
+    create: ["vendor_returns_create", "manage_purchases", "manage_inventory"],
+    approve: ["vendor_returns_approve", "approve_inventory", "manage_inventory"],
+    dispatch: ["vendor_returns_dispatch", "manage_purchases", "manage_inventory"],
+    settle: ["vendor_returns_settle", "manage_purchases", "manage_inventory"],
+    cancel: ["vendor_returns_cancel", "manage_purchases", "manage_inventory"],
+  },
   /* Loss & Damage — GRANULAR ONLY (no coarse manage_inventory fallback) so every step can be turned
      off per role in Roles & Permissions. Migration 0126 seeds existing inventory roles so nobody
      loses access today. Money figures stay behind CAP.sensitive.viewCost.

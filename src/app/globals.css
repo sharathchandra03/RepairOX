@@ -1899,3 +1899,23 @@ td[data-empty-pill] > * { margin-left: auto !important; margin-right: auto !impo
 .rox-breathe { animation: rox-breathe 2.8s ease-in-out infinite; }
 .rox-breathe:hover, .rox-breathe[aria-expanded="true"] { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .rox-breathe { animation: none; } }
+
+/* ── Strip tab (connected filter / tab strips) ─────────────────────────────
+   Shared look for every hand-rolled strip option. Inactive = dark text; hover /
+   keyboard focus = brand-coloured text + a soft tinted highlight that grows in
+   behind it (no movement). Colour comes from --strip-accent (default brand blue).
+   Mark the active option with data-active="true". SegmentedTabs does the same in JS. */
+.rox-strip-tab { position: relative; isolation: isolate; transition: color 0.2s ease; }
+.rox-strip-tab::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  opacity: 0; transform: scale(0.75);
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+  background: color-mix(in srgb, var(--strip-accent, #4361EE) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--strip-accent, #4361EE) 35%, transparent),
+              0 4px 14px -6px color-mix(in srgb, var(--strip-accent, #4361EE) 45%, transparent);
+}
+.rox-strip-tab[data-active="false"]:hover,
+.rox-strip-tab[data-active="false"]:focus-visible { color: var(--strip-accent, #4361EE); }
+.rox-strip-tab[data-active="false"]:hover::before,
+.rox-strip-tab[data-active="false"]:focus-visible::before { opacity: 1; transform: scale(1); }
+@media (prefers-reduced-motion: reduce) { .rox-strip-tab, .rox-strip-tab::before { transition: none; } }

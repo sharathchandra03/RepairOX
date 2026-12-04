@@ -14,6 +14,8 @@ import { PinnedRail } from "@/components/common/pinned-rail";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
+import { ReturnDetail } from "@/components/inventory/vendor-return/return-detail";
+import { isV2 } from "@/lib/vendor-return";
 import { StockTransferDialog } from "@/components/inventory/stock-transfer-dialog";
 import { toast } from "@/components/ui/toaster";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
@@ -61,6 +63,9 @@ export default function InventoryDocPage() {
       </div>
     );
   }
+
+  // Purchase Returns created with the guided workflow have their own lifecycle page; legacy returns keep this generic one.
+  if (doc.type === "vendor_return" && isV2(doc)) return <ReturnDetail doc={doc} />;
 
   const status = meta.statuses[doc.status];
   const counting = doc.type === "stock_count" && doc.status === "draft" && allow(can, CAP.inventory.adjust);

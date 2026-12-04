@@ -215,9 +215,10 @@ function AddStaffInner() {
                     key={String(opt.v)}
                     type="button"
                     onClick={() => setHasLogin(opt.v)}
+                    data-active={hasLogin === opt.v}
                     className={cn(
-                      "rounded-full px-3.5 py-1 text-xs font-semibold transition-colors",
-                      hasLogin === opt.v ? "bg-[#4361EE] text-white shadow-sm" : "text-zinc-500 hover:text-zinc-800"
+                      "rox-strip-tab rounded-full px-3.5 py-1 text-xs font-semibold",
+                      hasLogin === opt.v ? "bg-[#4361EE] text-white shadow-sm" : "text-foreground"
                     )}
                   >
                     {opt.label}

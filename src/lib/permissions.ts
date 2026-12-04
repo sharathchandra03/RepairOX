@@ -174,6 +174,12 @@ export type PermissionKey =
   | "transfer_inventory"
   /* Loss & Damage (inventory incidents). Granular ONLY (no coarse fallback) so each step can be
      switched off per role; seeded onto existing inventory roles by migration 0126. */
+  /* Purchase Returns (vendor returns v2). Coarse purchasing keys remain fallbacks in CAP.vendorReturn; migration 0138. */
+  | "vendor_returns_create"
+  | "vendor_returns_approve"
+  | "vendor_returns_dispatch"
+  | "vendor_returns_settle"
+  | "vendor_returns_cancel"
   | "loss_damage_view"
   | "loss_damage_reports"
   | "loss_damage_report"
@@ -683,6 +689,18 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "stock_audit_approve", label: "Approve Stock Correction" },
       { key: "stock_audit_approve_high", label: "Approve High-Variance Audits" },
       { key: "stock_audit_cancel", label: "Cancel Stock Audits" },
+    ],
+  },
+  {
+    id: "vendor_returns",
+    label: "Purchase Returns",
+    description: "Return stock to vendors: create, approve, dispatch, vendor acknowledgement and settlement",
+    permissions: [
+      { key: "vendor_returns_create", label: "Create / Submit Purchase Returns" },
+      { key: "vendor_returns_approve", label: "Approve / Reject Purchase Returns" },
+      { key: "vendor_returns_dispatch", label: "Dispatch Returns & Record Vendor Acknowledgement" },
+      { key: "vendor_returns_settle", label: "Record Settlement, Receive Items Back & Complete" },
+      { key: "vendor_returns_cancel", label: "Cancel Purchase Returns" },
     ],
   },
   {

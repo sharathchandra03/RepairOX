@@ -652,9 +652,10 @@ function FeatureVisibilityTab({
             <button
               key={r.id}
               onClick={() => setActiveRoleId(r.id)}
+              data-active={r.id === activeRoleId}
               className={cn(
-                "relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors",
-                r.id === activeRoleId ? "bg-[#4361EE] text-white shadow-[0_6px_20px_-8px_rgba(67,97,238,0.5)]" : "text-zinc-500 hover:text-zinc-800"
+                "rox-strip-tab whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold",
+                r.id === activeRoleId ? "bg-[#4361EE] text-white shadow-[0_6px_20px_-8px_rgba(67,97,238,0.5)]" : "text-foreground"
               )}
             >
               {r.label}

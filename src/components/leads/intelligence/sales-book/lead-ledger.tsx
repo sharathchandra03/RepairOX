@@ -87,9 +87,10 @@ export function LeadLedger({
                   key={v.key}
                   type="button"
                   onClick={() => { onViewChange(v.key); resetPage(); }}
+                  data-active={active}
                   className={cn(
-                    "whitespace-nowrap rounded-lg px-3 py-1.5 text-[12px] font-semibold transition",
-                    active ? "bg-[#4361EE] text-white shadow-sm" : "text-muted-foreground hover:text-foreground",
+                    "rox-strip-tab whitespace-nowrap rounded-lg px-3 py-1.5 text-[12px] font-semibold",
+                    active ? "bg-[#4361EE] text-white shadow-sm" : "text-foreground",
                   )}
                 >
                   {v.label} <span className={cn("tabular-nums", active ? "text-white/80" : "text-muted-foreground/70")}>{count}</span>

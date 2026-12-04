@@ -28,6 +28,10 @@ type Ctx = {
   newVendorId: () => string;
   saveVendor: (v: Vendor) => Promise<boolean>;
   saveDoc: (d: InvDoc) => Promise<boolean>;
+  /** Put a document the server just returned (workflow RPC) into local state, then re-read units and documents. */
+  applyDoc: (d: InvDoc) => void;
+  /** Re-read documents, units and vendors from the server (no-op in local mode). */
+  refresh: () => Promise<void>;
   removeDoc: (id: string) => Promise<void>;
   saveSerials: (list: Serial[]) => Promise<boolean>;
   removeSerial: (id: string) => Promise<void>;
@@ -133,6 +137,9 @@ export function InventoryOpsProvider({ children }: { children: ReactNode }) {
     return true;
   }, [useDb]);
 
+  const applyDoc = useCallback((d: InvDoc) => {
+    setDocs((p) => (p.some((x) => x.id === d.id) ? p.map((x) => (x.id === d.id ? d : x)) : [d, ...p]));
+  }, []);
   const removeDoc = useCallback(async (id: string) => {
     if (useDb && supabase) {
       const { error } = await supabase.from("inventory_docs").delete().eq("id", id);
@@ -227,8 +234,8 @@ export function InventoryOpsProvider({ children }: { children: ReactNode }) {
     getDoc: (id) => docs.find((d) => d.id === id),
     nextDocId: (t) => computeNextDocId(t, docsRef.current),
     newVendorId: () => nextVendorId(vendorsRef.current),
-    saveVendor, saveDoc, removeDoc, saveSerials, removeSerial,
-  }), [ready, vendors, docs, serials, itemSuppliers, saveVendor, saveDoc, removeDoc, saveSerials, removeSerial, saveItemSuppliers, noteSupplierPurchase, issueUnits]);
+    saveVendor, saveDoc, removeDoc, saveSerials, removeSerial, applyDoc, refresh: refetch,
+  }), [ready, applyDoc, refetch, vendors, docs, serials, itemSuppliers, saveVendor, saveDoc, removeDoc, saveSerials, removeSerial, saveItemSuppliers, noteSupplierPurchase, issueUnits]);
 
   return <InvOpsCtx.Provider value={value}>{children}</InvOpsCtx.Provider>;
 }

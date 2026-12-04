@@ -252,6 +252,17 @@ export const PERMISSION_MODULES: ModuleDef[] = [
     },
   },
   {
+    // Purchase Returns (vendor returns). Keys have coarse fallbacks in CAP.vendorReturn so existing purchasing roles keep working.
+    id: "vendor_returns",
+    label: "Purchase Returns",
+    blurb: "Return stock to vendors: who creates, approves, dispatches and settles.",
+    icon: "Undo2",
+    levels: {
+      work: ["vendor_returns_create"],
+      manage: ["vendor_returns_approve", "vendor_returns_dispatch", "vendor_returns_settle", "vendor_returns_cancel"],
+    },
+  },
+  {
     // Loss & Damage is its OWN module so a store can let warehouse staff REPORT without letting
     // them verify/approve, and split verifier from approver. Every key here is granular-only
     // (no coarse fallback in CAP.lossDamage), so switching one off really removes that step.
