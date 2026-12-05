@@ -7,6 +7,8 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { usePermissions } from "@/lib/permissions-context";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { useInventoryActions } from "@/lib/use-inventory-actions";
+import { usePayables } from "@/lib/payables-context";
+import { creditNoteDue } from "@/lib/supplier-payables";
 import { toast } from "@/components/ui/toaster";
 import { CAP, allow } from "@/lib/capabilities";
 import type { PermissionKey } from "@/lib/permissions";
@@ -41,8 +43,27 @@ export function useVendorReturn() {
   const ops = useInventoryOps();
   const { can, isDemoMode } = usePermissions();
   const { receiveReplacementUnits } = useInventoryActions();
+  const pay = usePayables();
   const useDb = isSupabaseConfigured && !!supabase && !isDemoMode;
   const inflight = useRef(new Set<string>());
+
+  /** The vendor agreed a credit note: record it in Accounts & Finance so it reduces what we owe (once, never twice). */
+  const bookCreditNote = useCallback(async (doc: InvDoc) => {
+    if (!allow(can, CAP.payables.record)) { if (creditNoteDue(doc, pay.bills) + creditNoteDue(doc, pay.bills, "refund") > 0) toast.info("A credit note or refund was agreed. Ask Accounts to record it from this return's page."); return; }
+    const vendor = ops.vendors.find((v) => v.name === doc.party);
+    for (const settleAs of ["offset", "refund"] as const) {
+      const amount = creditNoteDue(doc, pay.bills, settleAs);
+      if (amount <= 0) continue;
+      const wanted = settleAs === "refund" ? "refund" : "credit_note";
+      const refs = [...new Set(doc.lines.map((l) => (l.settlement?.resolution === wanted ? l.settlement.ref : "")).filter(Boolean))];
+      const bill = await pay.recordBill({
+        kind: "credit_note", settleAs, vendorId: vendor?.id ?? "", vendorName: doc.party, supplierRef: "", billDate: new Date().toISOString().slice(0, 10), dueDate: "", poRef: "",
+        grnRefs: [], returnRef: doc.id, proformaId: "", subtotal: amount, tax: 0, total: amount, fileUrl: "",
+        notes: `${settleAs === "refund" ? "Refund due" : "Credit note"} from purchase return ${doc.id}${refs.length ? ` (supplier ref ${refs.join(", ")})` : ""}`,
+      });
+      if (bill) toast.success(`${settleAs === "refund" ? "Refund due" : "Credit note"} ${bill.id} for ₹${amount.toLocaleString("en-IN")} recorded in Accounts`);
+    }
+  }, [can, pay, ops.vendors]);
 
   const canDo = useCallback((action: VrAction) => allow(can, KEY_CAP[ACTION_KEY[action]]), [can]);
 
@@ -59,9 +80,10 @@ export function useVendorReturn() {
       const doc = rowToDoc(data);
       ops.applyDoc(doc);
       void ops.refresh();             // units + stock changed on the server
+      if (action === "settle") await bookCreditNote(doc);
       return doc;
     } finally { inflight.current.delete(k); }
-  }, [canDo, useDb, ops]);
+  }, [canDo, useDb, ops, bookCreditNote]);
 
   /** Replacement arrived: stock in + new Unit IDs through the normal receiving path, then link them to the returned unit. */
   const receiveReplacement = useCallback(async (doc: InvDoc, keys: string[]): Promise<InvDoc | null> => {

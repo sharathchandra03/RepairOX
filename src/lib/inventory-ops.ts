@@ -104,6 +104,8 @@ export type Vendor = {
   leadTimeDays?: number;
   notes: string;
   active: boolean;
+  /** When the supplier was added (for the date filter). */
+  createdAt?: string;
 };
 
 export type SerialStatus = "in_stock" | "installed" | "sold" | "returned" | "rma" | "scrapped" | "removed" | "return_reserved";
@@ -179,19 +181,23 @@ export const DOC_META: Record<DocType, DocMeta> = {
     type: "purchase_order", prefix: "PO", label: "Purchase Order", plural: "Purchase Orders", route: "/inventory/purchase-orders",
     partyLabel: "Vendor", initial: "draft", hasCost: true,
     statuses: {
-      draft: { label: "Draft", tone: "neutral" }, sent: { label: "Sent to vendor", tone: "info" },
+      draft: { label: "Draft", tone: "neutral" }, pending_approval: { label: "Awaiting approval", tone: "warning" }, approved: { label: "Approved", tone: "violet" }, sent: { label: "Sent to vendor", tone: "info" },
       partial: { label: "Partially received", tone: "warning" }, received: { label: "Received", tone: "success" },
       closed: { label: "Closed", tone: "neutral" }, cancelled: { label: "Cancelled", tone: "danger" },
     },
+    // Above the approval limit (Settings) a draft goes to "Awaiting approval" instead of straight to "sent" (the page swaps the action;
+    // migration 0141 enforces it). Approval needs a DIFFERENT approver (owners may approve their own).
     actions: (s) => s === "draft" ? [{ label: "Mark as sent", to: "sent", needs: "purchase" }, { label: "Cancel PO", to: "cancelled", tone: "danger", needs: "purchase" }]
+      : s === "pending_approval" ? [{ label: "Approve", to: "approved", needs: "approve" }, { label: "Send back to draft", to: "draft", tone: "outline", needs: "approve" }, { label: "Cancel PO", to: "cancelled", tone: "danger", needs: "purchase" }]
+      : s === "approved" ? [{ label: "Mark as sent", to: "sent", needs: "purchase" }, { label: "Cancel PO", to: "cancelled", tone: "danger", needs: "purchase" }]
       : s === "sent" || s === "partial" ? [{ label: "Close PO", to: "closed", tone: "outline", needs: "purchase" }, { label: "Cancel PO", to: "cancelled", tone: "danger", needs: "purchase" }]
       : [],
   },
   grn: {
     type: "grn", prefix: "GRN", label: "Goods Received Note", plural: "Receive Stock (GRN)", route: "/inventory/receive-stock",
     partyLabel: "Vendor", initial: "draft", hasCost: true,
-    statuses: { draft: { label: "Draft", tone: "neutral" }, posted: { label: "Posted to stock", tone: "success" } },
-    actions: (s) => s === "draft" ? [{ label: "Post to stock", to: "posted", effect: "grn_in", needs: "purchase" }] : [],
+    statuses: { draft: { label: "Draft", tone: "neutral" }, posted: { label: "Pushed to inventory", tone: "success" } },
+    actions: (s) => s === "draft" ? [{ label: "Push to inventory", to: "posted", effect: "grn_in", needs: "purchase" }] : [],
   },
   vendor_return: {
     type: "vendor_return", prefix: "RMA", label: "Purchase Return", plural: "Purchase Returns", route: "/inventory/vendor-returns",
@@ -288,8 +294,8 @@ export const DOC_META: Record<DocType, DocMeta> = {
 };
 
 /** Next display number for a doc type: PO-0007. */
-export function nextDocId(type: DocType, existing: { id: string; type: DocType }[]): string {
-  const { prefix } = DOC_META[type];
+export function nextDocId(type: DocType, existing: { id: string; type: DocType }[], prefixOverride?: string): string {
+  const prefix = prefixOverride ?? DOC_META[type].prefix;
   let max = 0;
   for (const d of existing) {
     if (d.type !== type) continue;
@@ -327,7 +333,7 @@ export const docToRow = (d: InvDoc) => ({
 export const rowToVendor = (r: any): Vendor => ({
   id: r.id, name: r.name ?? "", contactPerson: r.contact_person ?? "", phone: r.phone ?? "", email: r.email ?? "",
   gstNumber: r.gst_number ?? "", address: r.address ?? "", paymentTerms: r.payment_terms ?? "",
-  leadTimeDays: r.lead_time_days ?? undefined, notes: r.notes ?? "", active: r.active ?? true,
+  leadTimeDays: r.lead_time_days ?? undefined, notes: r.notes ?? "", active: r.active ?? true, createdAt: r.created_at ?? undefined,
 });
 export const vendorToRow = (v: Vendor) => ({
   id: v.id, name: v.name, contact_person: v.contactPerson || null, phone: v.phone || null, email: v.email || null,

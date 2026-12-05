@@ -12,6 +12,7 @@ import { Label, Select } from "@/components/ui/input";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { TableSearch } from "@/components/common/table-utility-bar";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
+import { BulkBar } from "@/components/inventory/bulk-bar";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
 import { InvPageHeader, StatusTabs, useInventoryScope } from "@/components/inventory/inv-ui";
 import { toast } from "@/components/ui/toaster";
@@ -31,6 +32,7 @@ export default function SerialsPage() {
   const canEdit = allow(can, CAP.inventory.adjust);
   const [tab, setTab] = useState<"all" | SerialStatus>("all");
   const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
   const [item, setItem] = useState<InventoryItem | null>(null);
   const [text, setText] = useState("");
@@ -93,7 +95,15 @@ export default function SerialsPage() {
         <StatusTabs value={tab} onChange={setTab} options={[{ value: "all", label: `All (${serials.length})` }, ...STATUSES.map((k) => ({ value: k, label: `${SERIAL_STATUS_LABEL[k]} (${count(k)})` }))]} />
         <TableSearch value={query} onChange={setQuery} placeholder="Search units by unit ID, serial, item, ticket or vendor…" animatedPrefix="Search by " animatedWords={["unit ID", "serial / IMEI", "item name", "ticket", "vendor"]} className="w-full sm:w-64" />
       </div>
-      <InvTable columns={columns} rows={rows} rowKey={(s) => s.id} resetKey={`${tab}|${query}`} itemLabel="unit" emptyTitle="No serial units yet" emptyHint="Add the serial numbers or IMEIs of high-value parts as they arrive." />
+      {canEdit && (() => {
+        const chosen = serials.filter((u) => selected.has(u.id));
+        // Only units still in stock can go; sold / installed / at-vendor units are part of a record.
+        const free = chosen.filter((u) => u.status === "in_stock");
+        return <BulkBar count={chosen.length} deletable={free.length} noun={free.length === 1 ? "unit" : "units"}
+          note="only units still in stock can be deleted" onClear={() => setSelected(new Set())}
+          onDelete={async () => { for (const u of free) await removeSerial(u.id); setSelected(new Set()); }} />;
+      })()}
+      <InvTable selectable={canEdit} selected={selected} onSelectedChange={setSelected} selectLabel="Select all units" columns={columns} rows={rows} rowKey={(s) => s.id} resetKey={`${tab}|${query}`} itemLabel="unit" emptyTitle="No serial units yet" emptyHint="Add the serial numbers or IMEIs of high-value parts as they arrive." />
 
       <RoxCenteredForm
         open={open}

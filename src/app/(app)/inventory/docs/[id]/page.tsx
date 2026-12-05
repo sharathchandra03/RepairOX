@@ -26,7 +26,11 @@ import { CAP, allow } from "@/lib/capabilities";
 import { DOC_META, docUnits, docValue, type DocAction } from "@/lib/inventory-ops";
 import { cn, formatINR } from "@/lib/utils";
 import { docIsPlainDirect, isDirectPurchase, printUrlFor } from "@/lib/direct-purchase";
-import { grnBalance, grnDueDate, grnPaid } from "@/lib/vendor-payables";
+import { overReceipts, poNeedsApproval } from "@/lib/purchase-controls";
+import { useStoreSettings } from "@/lib/store-settings";
+import { Input } from "@/components/ui/input";
+import { AlertTriangle, ShieldCheck } from "lucide-react";
+import { DocPayablesCard } from "@/components/accounts/payables/doc-payables-card";
 
 const TH = "px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]";
 
@@ -34,7 +38,9 @@ export default function InventoryDocPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { can } = usePermissions();
-  const { getDoc, saveDoc, removeDoc, ready, vendors } = useInventoryOps();
+  const { getDoc, saveDoc, removeDoc, ready, vendors, docs } = useInventoryOps();
+  const { settings } = useStoreSettings();
+  const [overReason, setOverReason] = useState("");
   const { runAction, createDoc } = useInventoryActions();
   const { inventory } = useInventoryScope();
   const doc = getDoc(decodeURIComponent(id));
@@ -42,8 +48,6 @@ export default function InventoryDocPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editTransfer, setEditTransfer] = useState(false);
   const [pending, setPending] = useState<DocAction | null>(null);
-  const [payAmt, setPayAmt] = useState("");
-  const [payNote, setPayNote] = useState("");
   const [counts, setCounts] = useState<Record<string, string>>({});
 
   const meta = doc ? DOC_META[doc.type] : null;
@@ -53,7 +57,14 @@ export default function InventoryDocPage() {
   useEffect(() => { if (doc?.type === "stock_count") router.replace(`/inventory/stock-count/${doc.id}`); }, [doc?.type, doc?.id, router]);
   const gate = (needs?: DocAction["needs"]) =>
     !needs ? true : allow(can, needs === "approve" ? CAP.inventory.approve : needs === "adjust" ? CAP.inventory.adjust : needs === "transfer" ? CAP.inventory.transfer : CAP.inventory.purchase);
-  const actions = useMemo(() => (doc && meta ? meta.actions(doc.status).filter((a) => gate(a.needs)) : []), [doc, meta]); // eslint-disable-line react-hooks/exhaustive-deps
+  const limit = settings.poApprovalLimit;
+  const actions = useMemo(() => {
+    if (!doc || !meta) return [];
+    let list = meta.actions(doc.status);
+    // Above the approval limit a draft PO is submitted for approval instead of being sent straight away.
+    if (doc.type === "purchase_order" && doc.status === "draft" && poNeedsApproval(doc, limit)) list = list.map((a) => (a.to === "sent" ? { ...a, label: "Submit for approval", to: "pending_approval" } : a));
+    return list.filter((a) => gate(a.needs));
+  }, [doc, meta, limit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!doc || !meta) {
     return (
@@ -106,19 +117,8 @@ export default function InventoryDocPage() {
     if (grn) router.push(`/inventory/docs/${grn.id}`);
   }
 
-  async function recordPayment() {
-    if (!doc || busy) return;
-    const amt = Math.round(Number(payAmt) * 100) / 100;
-    const bal = grnBalance(doc);
-    if (!(amt > 0)) { toast.error("Enter the amount paid"); return; }
-    if (amt > bal + 0.001) { toast.error(`Only ${formatINR(bal)} is outstanding on this bill`); return; }
-    setBusy(true);
-    const ok = await saveDoc({ ...doc, data: { ...doc.data, paidAmount: grnPaid(doc) + amt, lastPaymentAt: new Date().toISOString(), lastPaymentNote: payNote.trim() || null } });
-    setBusy(false);
-    if (ok) { toast.success(`${formatINR(amt)} recorded against ${doc.id}`); setPayAmt(""); setPayNote(""); }
-  }
   const itemById = (itemId: string) => inventory.find((i) => i.id === itemId);
-  const linkedRef = doc.ref && /^(PO|GRN|RMA|TRF|CNT|WO|OLD|WCL)-/.test(doc.ref) ? (doc.ref.startsWith("WO-") ? `/inventory/loss-damage/${doc.ref}` : `/inventory/docs/${doc.ref}`) : undefined;
+  const linkedRef = doc.ref && /^(PO|GRN|DP|RMA|TRF|CNT|WO|OLD|WCL)-/.test(doc.ref) ? (doc.ref.startsWith("WO-") ? `/inventory/loss-damage/${doc.ref}` : `/inventory/docs/${doc.ref}`) : undefined;
   const notes = typeof doc.data.notes === "string" ? doc.data.notes : "";
 
   return (
@@ -166,6 +166,31 @@ export default function InventoryDocPage() {
           <SummaryCard label="Created" value={fmtDate(doc.createdAt)} />
         </div>
       </DetailHero>
+
+      {doc.type === "purchase_order" && doc.status === "pending_approval" && (
+        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />This order is {formatINR(docValue(doc))}, above the {limit ? formatINR(limit) : ""} approval limit. It cannot be sent until someone else approves it. It is locked while it waits: send it back to draft to change it.</p>
+      )}
+      {doc.type === "purchase_order" && doc.status === "approved" && (
+        <p className="flex items-start gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-[13px] text-violet-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />Approved{typeof doc.data.approvedBy === "string" ? ` by ${doc.data.approvedBy}` : ""}{doc.data.selfApproved ? " (the owner approved their own order)" : ""}. It can now be sent to the supplier.</p>
+      )}
+      {doc.type === "grn" && doc.status === "draft" && (() => {
+        const over = overReceipts(doc, docs);
+        if (over.length === 0) return null;
+        const canOverride = allow(can, CAP.inventory.approve);
+        const reasonSaved = typeof doc.data.overReceiveReason === "string" ? doc.data.overReceiveReason : "";
+        return (
+          <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-900">
+            <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />This receipt is more than {doc.ref} ordered, so it cannot be pushed to inventory yet.</p>
+            <ul className="ml-6 list-disc">{over.map((o) => <li key={o.itemId}>{o.name}: ordered {o.ordered}, already received {o.before}, this receipt {o.thisReceipt} ({o.over} too many)</li>)}</ul>
+            {reasonSaved ? <p className="ml-6">Allowed by an approver: “{reasonSaved}”.</p> : canOverride ? (
+              <div className="ml-6 flex flex-wrap items-center gap-2">
+                <Input className="h-[34px] max-w-md flex-1 bg-white" value={overReason} onChange={(e) => setOverReason(e.target.value)} placeholder="Reason, e.g. supplier sent a free spare" aria-label="Reason for receiving more than ordered" />
+                <Button size="sm" disabled={!overReason.trim() || busy} onClick={async () => { setBusy(true); await saveDoc({ ...doc, data: { ...doc.data, overReceiveReason: overReason.trim() } }); setBusy(false); }}>Allow over-receipt</Button>
+              </div>
+            ) : <p className="ml-6">Delete this draft and receive only what is still due, or ask an approver to allow it.</p>}
+          </div>
+        );
+      })()}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -262,33 +287,7 @@ export default function InventoryDocPage() {
               {actions.length === 0 && doc.status !== "draft" && <li className="text-muted-foreground">No further actions for this status.</li>}
             </ul>
           </div>
-          {doc.type === "grn" && doc.status === "posted" && (() => {
-            const bal = grnBalance(doc), due = grnDueDate(doc, vendors), late = bal > 0 && due.getTime() < Date.now();
-            return (
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Vendor payment</h3>
-                <div className="mt-3 space-y-1.5 text-[13px]">
-                  <div className="flex justify-between"><span className="text-muted-foreground">Bill value</span><b className="tabular-nums">{formatINR(docValue(doc))}</b></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Paid</span><b className="tabular-nums text-emerald-600">{formatINR(grnPaid(doc))}</b></div>
-                  <div className="flex justify-between border-t border-border pt-1.5"><span className="font-semibold">Outstanding</span><b className={cn("tabular-nums", bal > 0 ? (late ? "text-rose-600" : "text-foreground") : "text-emerald-600")}>{bal > 0 ? formatINR(bal) : "Paid in full"}</b></div>
-                  {bal > 0 && <p className={cn("text-[12px]", late ? "font-semibold text-rose-600" : "text-muted-foreground")}>{late ? "Past due since " : "Due "}{fmtDate(due.toISOString())}</p>}
-                  {typeof doc.data.lastPaymentAt === "string" && <p className="text-[12px] text-muted-foreground">Last payment {fmtDate(doc.data.lastPaymentAt)}{typeof doc.data.lastPaymentNote === "string" ? ` · ${doc.data.lastPaymentNote}` : ""}</p>}
-                </div>
-                {bal > 0 && allow(can, CAP.inventory.purchase) && (
-                  <div className="mt-4 space-y-2">
-                    <input type="number" min={0} step="0.01" value={payAmt} onChange={(e) => setPayAmt(e.target.value)} placeholder={`Amount paid (max ${formatINR(bal)})`} aria-label="Amount paid"
-                      className="h-[36px] w-full rounded-xl border border-input bg-card px-3 text-[13px] tabular-nums outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
-                    <input value={payNote} onChange={(e) => setPayNote(e.target.value)} placeholder="Reference, e.g. UPI / cheque no. (optional)" aria-label="Payment reference"
-                      className="h-[36px] w-full rounded-xl border border-input bg-card px-3 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
-                    <div className="flex gap-2">
-                      <Button className="flex-1" onClick={recordPayment} disabled={busy}>Record payment</Button>
-                      <Button variant="outline" onClick={() => setPayAmt(String(bal))} disabled={busy}>Full</Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
+          {((doc.type === "grn" && doc.status === "posted") || (doc.type === "purchase_order" && doc.status !== "draft" && doc.status !== "cancelled")) && <DocPayablesCard doc={doc} />}
           {notes && (
             <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notes</h3>

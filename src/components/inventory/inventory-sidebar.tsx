@@ -70,7 +70,7 @@ export function InventorySidebar() {
   }, [inventory]);
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(() => sectionForPath(pathname) ?? "dashboard");
+  const [openId, setOpenId] = useState<string | null>(() => sectionForPath(pathname));
 
   // Remember the user's collapsed preference.
   useEffect(() => {
@@ -87,7 +87,7 @@ export function InventorySidebar() {
     if (id) setOpenId(id);
   }, [pathname]);
 
-  const visible = (it: InvNavItem) => !it.permission || it.permission.some((k) => can(k as never));
+  const visible = (it: { permission?: readonly string[] }) => !it.permission || it.permission.some((k) => can(k as never));
 
   const q = query.trim().toLowerCase();
   const sections = useMemo(
@@ -95,7 +95,7 @@ export function InventorySidebar() {
       INVENTORY_NAV.map((s) => ({
         ...s,
         items: s.items.filter((it) => visible(it) && (!q || it.label.toLowerCase().includes(q) || s.label.toLowerCase().includes(q))),
-      })).filter((s) => s.items.length > 0),
+      })).filter((s) => (s.href ? visible(s) && (!q || s.label.toLowerCase().includes(q)) : s.items.length > 0)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [q, can]
   );
@@ -182,7 +182,35 @@ export function InventorySidebar() {
         <ul className={collapsed ? "space-y-3" : "space-y-2.5"}>
           {sections.map((s) => {
             const SecIcon = s.icon;
-            const hasActive = s.items.some((it) => itemActive(pathname, it.href));
+            const hasActive = s.href ? itemActive(pathname, s.href) : s.items.some((it) => itemActive(pathname, it.href));
+            if (s.href) {
+              // Direct link: one page, no sub-menu.
+              const href = s.href;
+              if (collapsed) {
+                return (
+                  <li key={s.id}>
+                    <SidebarTooltip label={s.label} enabled>
+                      <Link href={href} aria-label={s.label}
+                        className={cn(ROW_BASE, "mx-auto grid h-12 w-12 place-items-center rounded-full",
+                          hasActive ? "rox-nav-active bg-gradient-to-r from-[color:var(--chrome-pill-from)] to-[color:var(--chrome-pill-to)] text-white shadow-[0_8px_20px_-8px_rgba(67,97,238,0.7)]" : ROW_HOVER)}>
+                        <SecIcon className={cn(ICON_ANIM, "h-[18px] w-[18px]")} />
+                      </Link>
+                    </SidebarTooltip>
+                  </li>
+                );
+              }
+              return (
+                <li key={s.id}>
+                  <Link href={href} onClick={() => setOpenId(null)}
+                    className={cn(ROW_BASE, "flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left text-sm font-medium",
+                      hasActive ? "rox-nav-active bg-gradient-to-r from-[color:var(--chrome-pill-from)] to-[color:var(--chrome-pill-to)] text-white shadow-[0_8px_20px_-8px_rgba(67,97,238,0.7)]" : ROW_HOVER)}>
+                    {!hasActive && <span className={cn(HOVER_LINE, "bottom-1 left-3 right-3 h-0.5")} />}
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center"><SecIcon className={cn(ICON_ANIM, "h-[18px] w-[18px]")} /></span>
+                    <span className={cn("flex-1 truncate", LABEL)}>{s.label}</span>
+                  </Link>
+                </li>
+              );
+            }
             const open = !collapsed && (!!q || openId === s.id);
 
             if (collapsed) {

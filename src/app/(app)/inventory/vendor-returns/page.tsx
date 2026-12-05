@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { TableSearch } from "@/components/common/table-utility-bar";
 import { ScrollHint } from "@/components/common/scroll-hint";
+import { ItemsBox, VendorBox } from "@/components/inventory/party-cells";
+import { BulkBar } from "@/components/inventory/bulk-bar";
+import { toast } from "@/components/ui/toaster";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
 import { useInvDateFilter } from "@/components/inventory/inv-date-strip";
 import { InvPageHeader, StatusTabs, useInventoryScope } from "@/components/inventory/inv-ui";
@@ -25,7 +28,8 @@ const meta = DOC_META.vendor_return;
 export default function PurchaseReturnsPage() {
   const router = useRouter();
   const { can } = usePermissions();
-  const { docsOfType, ready } = useInventoryOps();
+  const { docsOfType, ready, removeDoc } = useInventoryOps();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const { inventory } = useInventoryScope();
   const dateF = useInvDateFilter();
   const [tab, setTab] = useState("all");
@@ -55,10 +59,9 @@ export default function PurchaseReturnsPage() {
   const columns: InvColumn<InvDoc>[] = [
     { key: "id", pct: 9, header: "Return ID", render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="whitespace-nowrap font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
     { key: "date", pct: 9, header: "Created", render: (d) => <span className="whitespace-nowrap font-medium text-foreground/80">{fmtDate(d.createdAt)}</span> },
-    { key: "vendor", pct: 15, header: "Vendor", render: (d) => <span className="block truncate font-semibold" title={d.party}>{d.party || "—"}</span> },
+    { key: "vendor", pct: 15, align: "center", header: "Vendor", render: (d) => <VendorBox name={d.party} /> },
     { key: "store", pct: 10, header: "Store", render: (d) => <span className="block truncate font-medium text-foreground/80" title={storeOf(d)}>{storeOf(d) || "—"}</span> },
-    { key: "skus", pct: 5, header: "SKUs", align: "center", render: (d) => <span className="tabular-nums">{new Set(d.lines.map((l) => l.itemId)).size}</span> },
-    { key: "items", pct: 5, header: "Items", align: "center", render: (d) => <span className="tabular-nums">{d.lines.reduce((n, l) => n + (l.unit ? 1 : l.qty || 0), 0)}</span> },
+    { key: "items", pct: 15, align: "center", header: "Items", render: (d) => <ItemsBox lines={d.lines} units={d.lines.reduce((n, l) => n + (l.unit ? 1 : l.qty || 0), 0)} docId={d.id} showCost /> },
     { key: "reason", pct: 13, header: "Reason", render: (d) => { const r = reasonOf(d); return <span className="block truncate" title={reasonLabel(r)}>{reasonLabel(r) || "—"}</span>; } },
     { key: "res", pct: 12, header: "Resolution", render: (d) => <span className="block truncate font-medium text-foreground/80">{d.data.resolution ? resolutionLabel(String(d.data.resolution)) : "—"}</span> },
     { key: "est", pct: 9, header: "Est. value", align: "right", render: (d) => { const t = returnTotals(d.lines); return <span className="whitespace-nowrap font-semibold tabular-nums">{t.total > 0 ? formatINR(t.total) : "—"}</span>; } },
@@ -90,7 +93,14 @@ export default function PurchaseReturnsPage() {
           {stores.length > 1 && <Select className="h-[34px] w-44" value={store} onChange={(e) => setStore(e.target.value)} options={[{ label: "All stores", value: "all" }, ...stores.map((s) => ({ label: s, value: s }))]} />}
         </div>
       </div>
-      <InvTable fill minWidth={1560} columns={columns} rows={rows} rowKey={(d) => d.id} onRowClick={(d) => router.push(`/inventory/docs/${d.id}`)}
+      {canCreate && (() => {
+        const chosen = base.filter((d) => selected.has(d.id));
+        const drafts = chosen.filter((d) => d.status === "draft");
+        return <BulkBar count={chosen.length} deletable={drafts.length} noun={drafts.length === 1 ? "draft purchase return" : "draft purchase returns"}
+          note="only drafts can be deleted; submitted returns are cancelled from their page" onClear={() => setSelected(new Set())}
+          onDelete={async () => { for (const d of drafts) await removeDoc(d.id); setSelected(new Set()); toast.success(`${drafts.length} deleted`); }} />;
+      })()}
+      <InvTable fill minWidth={1560} columns={columns} rows={rows} rowKey={(d) => d.id} selectable={canCreate} selected={selected} onSelectedChange={setSelected} selectLabel="Select all purchase returns" onRowClick={(d) => router.push(`/inventory/docs/${d.id}`)}
         resetKey={`${tab}|${query}|${reason}|${store}|${settle}|${dateF.key}`} emptyTitle={ready ? "No purchase returns yet" : "Loading…"}
         emptyHint={ready ? "Use “New Purchase Return” to send stock back to a vendor." : undefined} itemLabel="purchase return" />
       {dateF.picker}

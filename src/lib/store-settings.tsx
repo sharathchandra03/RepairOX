@@ -221,6 +221,8 @@ export type StoreSettings = {
    *  null = no SLA configured (nothing is flagged). Flag only — a lead is
    *  never silently removed from the inbox. */
   leadFirstResponseSlaMinutes: number | null;
+  /** Purchase orders above this total (₹) need approval before they are sent. null = no approval step. */
+  poApprovalLimit: number | null;
   /** Minutes a Ninja has to accept/reject a new assignment (Settings → Field). null = default (15). Display-only. */
   fieldAcceptWindowMinutes: number | null;
 
@@ -422,6 +424,7 @@ CLAIM PROCEDURE:
   chromeTheme: null,
   defaultLeadStoreId: "",
   leadFirstResponseSlaMinutes: null,
+  poApprovalLimit: null,
   fieldAcceptWindowMinutes: null,
 
   // Remind an agent to resume work after 5 minutes on break by default.
@@ -535,6 +538,7 @@ function dbRowToSettings(row: Record<string, unknown>): StoreSettings {
     })(),
     chromeTheme: normalizeChoice(typeof row.chrome_theme === "string" ? (() => { try { return JSON.parse(row.chrome_theme as string); } catch { return null; } })() : row.chrome_theme),
     defaultLeadStoreId: (row.default_lead_store_id as string) ?? DEFAULT_STORE_SETTINGS.defaultLeadStoreId,
+    poApprovalLimit: typeof row.po_approval_limit === "number" ? (row.po_approval_limit as number) : typeof row.po_approval_limit === "string" && Number(row.po_approval_limit) > 0 ? Number(row.po_approval_limit) : null,
     leadFirstResponseSlaMinutes: typeof row.lead_first_response_sla_minutes === "number" && row.lead_first_response_sla_minutes > 0
       ? (row.lead_first_response_sla_minutes as number)
       : null,
@@ -642,6 +646,7 @@ function settingsToDbPayload(updates: Partial<StoreSettings>): Record<string, un
     chromeTheme: "chrome_theme",
     defaultLeadStoreId: "default_lead_store_id",
     leadFirstResponseSlaMinutes: "lead_first_response_sla_minutes",
+    poApprovalLimit: "po_approval_limit",
     fieldAcceptWindowMinutes: "field_accept_window_minutes",
     productivityConfig: "productivity_config",
     loyaltyConfig: "loyalty_config",

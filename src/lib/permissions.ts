@@ -175,6 +175,11 @@ export type PermissionKey =
   /* Loss & Damage (inventory incidents). Granular ONLY (no coarse fallback) so each step can be
      switched off per role; seeded onto existing inventory roles by migration 0126. */
   /* Purchase Returns (vendor returns v2). Coarse purchasing keys remain fallbacks in CAP.vendorReturn; migration 0138. */
+  /* Supplier payables (Accounts & Finance). Coarse manage_purchases / manage_payments remain fallbacks in CAP.payables; migration 0139. */
+  | "payables_view"
+  | "payables_record"
+  | "payables_pay"
+  | "payables_void"
   | "vendor_returns_create"
   | "vendor_returns_approve"
   | "vendor_returns_dispatch"
@@ -689,6 +694,17 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "stock_audit_approve", label: "Approve Stock Correction" },
       { key: "stock_audit_approve_high", label: "Approve High-Variance Audits" },
       { key: "stock_audit_cancel", label: "Cancel Stock Audits" },
+    ],
+  },
+  {
+    id: "payables",
+    label: "Supplier Payables",
+    description: "Supplier proformas, invoices and payments in Accounts & Finance",
+    permissions: [
+      { key: "payables_view", label: "View Payables" },
+      { key: "payables_record", label: "Record Supplier Proformas, Invoices & Credit Notes" },
+      { key: "payables_pay", label: "Record Supplier Payments" },
+      { key: "payables_void", label: "Void Payments & Bills" },
     ],
   },
   {

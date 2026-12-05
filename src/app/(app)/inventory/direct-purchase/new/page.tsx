@@ -5,15 +5,15 @@
      supplier · receiving details · items (search, or create a new inventory item
      on the spot and it is added to the list) · shipping / discount / totals.
    Two ways to save:
-     Create                    → a plain direct purchase (Direct Purchase list only)
+     Create                    → a plain direct purchase, numbered DP-0001 (Direct Purchase list only)
      Create with GRN note      → also a GRN: shows in Receive Stock (GRN) and can be printed to share
    Both are `inventory_docs` rows of type "grn" with no PO reference (lib/direct-purchase.ts).
-   Stock only moves when the purchase is posted. Create: /inventory/direct-purchase/new  Edit a draft: ?edit=GRN-0007
+   Stock only moves when the purchase is pushed to inventory (a dialog asks on Create; drafts can be pushed later from the list). Create: /inventory/direct-purchase/new  Edit a draft: ?edit=GRN-0007
    ────────────────────────────────────────────────────────────────────────── */
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calculator, FileCheck2, Plus, PackagePlus, Save, ShoppingCart, Trash2, Truck } from "lucide-react";
+import { Calculator, FileCheck2, Plus, PackagePlus, PackageCheck, Save, ShoppingCart, Trash2, Truck } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
 import { DetailHero, SummaryCard, ACCENT } from "@/components/common/detail-page";
 import { NoPermission } from "@/components/common/no-permission";
@@ -36,7 +36,12 @@ import { CAP, allow } from "@/lib/capabilities";
 import { availableStock } from "@/lib/inventory-analytics";
 import { computePoTotals, isIntraState, GST_RATES, type PoCharge, type PoDiscount } from "@/lib/purchase-order";
 import type { DocLine, InvDoc } from "@/lib/inventory-ops";
-import type { PurchaseKind } from "@/lib/direct-purchase";
+import { prefixForKind, type PurchaseKind } from "@/lib/direct-purchase";
+import { DOC_META } from "@/lib/inventory-ops";
+import { SupplierSummary } from "@/components/inventory/supplier-summary";
+import { LogisticsPicker } from "@/components/inventory/logistics-picker";
+import { cleanLogistics, emptyLogistics, readLogistics, type Logistics } from "@/lib/logistics";
+import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import type { InventoryItem } from "@/lib/inventory-data";
 import { cn, formatINR } from "@/lib/utils";
 
@@ -76,7 +81,8 @@ export default function DirectPurchaseEditorPage() {
   const { settings } = useStoreSettings();
   const { stores } = useStoreContext();
   const { vendors, getDoc, saveDoc, nextDocId, ready } = useInventoryOps();
-  const { createDoc } = useInventoryActions();
+  const { createDoc, runAction } = useInventoryActions();
+  const [askPush, setAskPush] = useState<PurchaseKind | null>(null);
   const { inventory } = useInventoryScope();
 
   const [editId, setEditId] = useState<string | null>(null);
@@ -86,6 +92,8 @@ export default function DirectPurchaseEditorPage() {
   const [receivedBy, setReceivedBy] = useState("");
   const [receivedAt, setReceivedAt] = useState(() => new Date().toISOString());
   const [location, setLocation] = useState("");
+  const [supplierAddress, setSupplierAddress] = useState("");
+  const [logistics, setLogistics] = useState<Logistics>(emptyLogistics);
   const [lines, setLines] = useState<Line[]>([]);
   const [shipping, setShipping] = useState("");
   const [discount, setDiscount] = useState<PoDiscount>({ type: "amount", value: 0 });
@@ -107,6 +115,7 @@ export default function DirectPurchaseEditorPage() {
       const str = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : "");
       setVendorName(editing.party); setBillNo(str("billNo")); setReceivedBy(str("receivedBy"));
       if (str("receivedAt")) setReceivedAt(str("receivedAt"));
+      setLogistics(readLogistics(editing.data)); setSupplierAddress(str("supplierAddress"));
       setLocation(str("deliveryLocation")); setNotes(str("notes"));
       let ch: PoCharge[] = [];
       try { ch = JSON.parse(str("extraCharges") || "[]"); } catch { ch = []; }
@@ -125,7 +134,7 @@ export default function DirectPurchaseEditorPage() {
   const intra = isIntraState({ gstin: settings.registrationNumber, state: settings.state }, { gstin: vendor?.gstNumber, state: settings.state });
   const charges: PoCharge[] = useMemo(() => (Number(shipping) > 0 ? [{ label: "Shipping", amount: Number(shipping) }] : []), [shipping]);
   const totals = useMemo(() => computePoTotals(lines, { discount, charges, roundOff, intraState: intra }), [lines, discount, charges, roundOff, intra]);
-  const docNo = editing?.id ?? nextDocId("grn");
+  const docNo = editing?.id ?? nextDocId("grn", prefixForKind("direct"));
   const locations = useMemo(() => [...new Set([settings.storeName, ...stores.map((s) => s.name), ...inventory.map((i) => i.store)].filter(Boolean))].sort(), [settings.storeName, stores, inventory]);
 
   function lineFrom(it: InventoryItem, qty = 1): Line {
@@ -144,7 +153,12 @@ export default function DirectPurchaseEditorPage() {
   const invalidLine = lines.find((l) => !(Number.isInteger(l.qty) && l.qty > 0) || l.unitCost < 0);
   const canSave = !!vendorName && lines.length > 0 && !invalidLine && !saving;
 
-  async function save(kind: PurchaseKind) {
+  /** Validate first, then ask whether to add the stock now. */
+  function ask(kind: PurchaseKind) {
+    if (!canSave) { void save(kind); return; }   // save() shows the right validation message
+    setAskPush(kind);
+  }
+  async function save(kind: PurchaseKind, push = false) {
     if (!canSave) {
       toast.error(!vendorName ? "Choose a supplier" : lines.length === 0 ? "Add at least one item" : "Each line needs a whole quantity above 0");
       return;
@@ -153,7 +167,7 @@ export default function DirectPurchaseEditorPage() {
     try {
       const data: InvDoc["data"] = {
         ...(editing?.data ?? {}),
-        purchaseKind: kind, billNo, receivedBy, receivedAt, deliveryLocation: location, notes,
+        purchaseKind: kind, billNo, receivedBy, receivedAt, deliveryLocation: location, notes, logistics: cleanLogistics(logistics), supplierAddress,
         extraCharges: JSON.stringify(charges), discountType: discount.type, discountValue: discount.value || 0, roundOff,
         subtotal: totals.subtotal, taxTotal: totals.tax, grandTotal: totals.grandTotal, taxMode: intra ? "CGST+SGST" : "IGST",
       };
@@ -162,10 +176,14 @@ export default function DirectPurchaseEditorPage() {
         doc = { ...editing, party: vendorName, ref: "", lines, data };
         if (!(await saveDoc(doc))) doc = null;
       } else {
-        doc = await createDoc("grn", { party: vendorName, ref: "", lines, data });
+        doc = await createDoc("grn", { party: vendorName, ref: "", lines, data }, prefixForKind(kind));
       }
       if (doc) {
-        toast.success(`${doc.id} saved${kind === "direct_grn" ? " with GRN note" : ""}`);
+        if (push) {
+          const act = DOC_META.grn.actions("draft").find((a) => a.effect);
+          // runAction posts the stock and shows its own success / error message; on failure the draft is kept.
+          if (act && !(await runAction(doc, act))) toast.error(`${doc.id} was saved as a draft but could not be pushed to inventory. Push it from the list.`);
+        } else toast.success(`${doc.id} saved as draft`);
         router.push(`/inventory/docs/${doc.id}`);
       }
     } finally { setSaving(false); }
@@ -204,24 +222,19 @@ export default function DirectPurchaseEditorPage() {
             <p className="rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No vendors yet. <button type="button" onClick={() => setVendorOpen(true)} className="font-semibold text-[#4361EE] hover:underline">Add a supplier</button> first.</p>
           )}
           {!vendor && vendors.length > 0 && <p className="rounded-xl border border-dashed border-input px-3 py-3 text-[12.5px] text-muted-foreground">Pick a supplier to see their contact and GST details here.</p>}
-          {vendor && (
-            <div className="space-y-0.5 rounded-xl bg-muted/30 px-3 py-2.5 text-muted-foreground">
-              <p className="font-semibold text-foreground">{vendor.contactPerson || vendor.name}</p>
-              <p>{[vendor.phone, vendor.email].filter(Boolean).join(" · ") || "No contact details"}</p>
-              <p>GSTIN {vendor.gstNumber || "—"}</p>
-            </div>
-          )}
+          {vendor && <SupplierSummary vendor={vendor} address={supplierAddress} onAddress={setSupplierAddress} />}
         </Card>
-        <Card title="Receiving details" icon={FileCheck2} accent="teal">
+        <Card title="Receiving details" icon={FileCheck2} accent="teal"
+          action={<div className="w-[250px] max-w-full"><DateTimeField value={receivedAt} onChange={setReceivedAt} title="Receiving date" /></div>}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Supplier bill / challan no.</Label>
               <Input value={billNo} onChange={(e) => setBillNo(e.target.value)} placeholder="Optional" />
             </div>
-            <div className="space-y-1.5"><Label>Receiving date</Label><DateTimeField value={receivedAt} onChange={setReceivedAt} title="Receiving date" /></div>
             <div className="space-y-1.5"><Label>Received by</Label><Input value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} placeholder="Name" /></div>
-            <div className="space-y-1.5"><Label>Received at</Label><Select className="h-[34px]" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Select store" options={locations.map((l) => ({ label: l, value: l }))} /></div>
+            <div className="space-y-1.5 sm:col-span-2"><Label>Received at</Label><Select className="h-[34px]" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Select store" options={locations.map((l) => ({ label: l, value: l }))} /></div>
           </div>
+          <LogisticsPicker value={logistics} onChange={setLogistics} />
         </Card>
       </div>
 
@@ -322,12 +335,21 @@ export default function DirectPurchaseEditorPage() {
           {!canSave && !saving && <span className="hidden text-[12px] text-amber-600 sm:inline">{!vendorName ? "Choose a supplier to continue" : lines.length === 0 ? "Add at least one item" : "Fix the highlighted quantities"}</span>}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" className="gap-2" onClick={() => save("direct")} disabled={saving}><Save className="h-4 w-4" />Create</Button>
-          <Button className="gap-2" onClick={() => save("direct_grn")} disabled={saving}><FileCheck2 className="h-4 w-4" />{saving ? "Saving…" : "Create with GRN note"}</Button>
+          <Button variant="outline" className="gap-2" onClick={() => ask("direct")} disabled={saving}><Save className="h-4 w-4" />Create</Button>
+          <Button className="gap-2" onClick={() => ask("direct_grn")} disabled={saving}><FileCheck2 className="h-4 w-4" />{saving ? "Saving…" : "Create with GRN note"}</Button>
           <InfoHint label="Create with GRN note">A GRN note is the receiving record you can print and share. It is also listed under Receive Stock (GRN). A plain Create keeps the purchase only in Direct Purchase.</InfoHint>
         </div>
       </div>
 
+      <RoxCenteredForm open={!!askPush} onClose={() => setAskPush(null)} icon={PackageCheck} width="max-w-md"
+        title="Push this purchase to inventory?" subtitle={`${lines.length} item${lines.length === 1 ? "" : "s"} · ${lines.reduce((n, l) => n + (l.qty || 0), 0)} units · ${formatINR(totals.grandTotal)}`}
+        footer={<div className="flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={() => setAskPush(null)} disabled={saving}>Cancel</Button>
+          <Button variant="outline" disabled={saving} onClick={() => { const k = askPush; setAskPush(null); if (k) void save(k, false); }}>Save as draft</Button>
+          <Button disabled={saving} loading={saving} className="gap-2" onClick={() => { const k = askPush; setAskPush(null); if (k) void save(k, true); }}><PackageCheck className="h-4 w-4" />Push to inventory</Button>
+        </div>}>
+        <p className="text-[13px] text-muted-foreground"><b className="text-foreground">Push to inventory</b> adds these quantities to your stock now at the purchase cost, and logs the movement. <b className="text-foreground">Save as draft</b> keeps it for later; no stock changes until you push it from the Direct Purchase list.</p>
+      </RoxCenteredForm>
       <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => setVendorName(v.name)} />
       <AddInventoryModal
         open={addOpen}

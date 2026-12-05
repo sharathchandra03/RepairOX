@@ -14,3 +14,7 @@ export const docIsGrnNote = (d: InvDoc) => d.type === "grn" && d.data.purchaseKi
 /** Receive Stock (GRN) list: everything except plain direct purchases. */
 export const showInGrnList = (d: InvDoc) => !docIsPlainDirect(d);
 export const printUrlFor = (id: string) => `/print/inventory/${encodeURIComponent(id)}`;
+
+/** Number series: a plain direct purchase is DP-0001 (it is not a GRN). A purchase created WITH a GRN note keeps GRN-0001. */
+export const DIRECT_PREFIX = "DP";
+export const prefixForKind = (kind: PurchaseKind): string | undefined => (kind === "direct" ? DIRECT_PREFIX : undefined);

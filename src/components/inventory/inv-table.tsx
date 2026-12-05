@@ -111,12 +111,12 @@ export function InvTable<T>({
             <RoxTableHead top={flow ? theadTop : 0}>
               <RoxHeadRow>
                 {selectable && (
-                  <th className="w-[1%] whitespace-nowrap py-4 pl-4 pr-1">
+                  <th className="w-[1%] whitespace-nowrap py-4 pl-4 pr-1 align-middle">
                     <Checkbox checked={allSelected} indeterminate={inView > 0 && !allSelected} onChange={toggleAll} aria-label={selectLabel} />
                   </th>
                 )}
                 {cols.map((c) => (
-                  <th key={c.key} style={fixed ? undefined : sizeStyle(c)} className={cn("rox-table-cell whitespace-nowrap py-4 font-bold", align(c.align))}>{c.header}</th>
+                  <th key={c.key} style={fixed ? undefined : sizeStyle(c)} className={cn("rox-table-cell py-4 align-middle font-bold", fixed ? "whitespace-normal break-words leading-tight" : "whitespace-nowrap", align(c.align))}>{c.header}</th>
                 ))}
               </RoxHeadRow>
             </RoxTableHead>

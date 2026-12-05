@@ -453,7 +453,15 @@ export const CAP = {
   },
   /* Purchase Returns (vendor_return v2). Granular key first, then the coarse purchasing keys so existing roles keep access.
      CAP ↔ DB lockstep: `vr_key_ok()` in migration 0138 must list the same arrays. */
+  /* Supplier payables. CAP ↔ DB lockstep: pay_key_ok() in migration 0139 lists the same arrays. */
+  payables: {
+    view: ["payables_view", "payables_record", "payables_pay", "payables_void", "view_financial_reports", "manage_purchases", "manage_inventory", "manage_payments"],
+    record: ["payables_record", "manage_purchases", "manage_inventory", "manage_payments"],
+    pay: ["payables_pay", "manage_payments", "manage_inventory"],
+    void: ["payables_void", "manage_inventory", "manage_payments"],
+  },
   vendorReturn: {
+    view: ["vendor_returns_create", "vendor_returns_approve", "vendor_returns_dispatch", "vendor_returns_settle", "vendor_returns_cancel", "manage_purchases", "manage_inventory"],
     create: ["vendor_returns_create", "manage_purchases", "manage_inventory"],
     approve: ["vendor_returns_approve", "approve_inventory", "manage_inventory"],
     dispatch: ["vendor_returns_dispatch", "manage_purchases", "manage_inventory"],

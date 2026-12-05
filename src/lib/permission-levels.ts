@@ -350,10 +350,10 @@ export const PERMISSION_MODULES: ModuleDef[] = [
     blurb: "Expenses, ledger, banking and settlements.",
     icon: "IndianRupee",
     levels: {
-      view: ["view_expenses", "view_ledger", "view_transaction_details", "view_financial_reports"],
-      work: ["create_expense", "edit_expense", "post_to_ledger", "manual_ledger_entry"],
+      view: ["view_expenses", "view_ledger", "view_transaction_details", "view_financial_reports", "payables_view"],
+      work: ["create_expense", "edit_expense", "post_to_ledger", "manual_ledger_entry", "payables_record"],
       manage: [
-        "delete_expense", "close_day", "reopen_day", "bank_transfer", "cash_settlement",
+        "delete_expense", "close_day", "reopen_day", "bank_transfer", "cash_settlement", "payables_pay", "payables_void",
       ],
     },
   },

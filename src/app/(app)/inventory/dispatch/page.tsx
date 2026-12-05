@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PackageOpen } from "lucide-react";
+import { ItemsBox, VendorBox } from "@/components/inventory/party-cells";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
 import { InvKpi, InvPageHeader } from "@/components/inventory/inv-ui";
 import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
@@ -25,13 +26,13 @@ export default function DispatchPage() {
   }, [onTheWay, query]);
   const units = onTheWay.reduce((n, d) => n + docUnits(d), 0);
   const columns: InvColumn<InvDoc>[] = [
-    { key: "id", min: 110, header: "Document", render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
-    { key: "type", min: 140, header: "Type", render: (d) => <span className="font-medium">{DOC_META[d.type].label}</span> },
-    { key: "party", grow: true, header: "Going to", render: (d) => <span className="block truncate" title={d.party}>{d.party || "—"}</span> },
-    { key: "items", min: 200, max: 280, header: "Items", render: (d) => <span className="block truncate" title={d.lines.map((l) => l.name).join(", ")}>{d.lines[0]?.name ?? "—"}{d.lines.length > 1 ? ` +${d.lines.length - 1}` : ""}</span> },
-    { key: "units", min: 80, header: "Units", align: "right", render: (d) => <span className="tabular-nums">{docUnits(d)}</span> },
-    { key: "date", min: 110, header: "Dispatched", render: (d) => <span className="text-muted-foreground">{fmtDate(d.updatedAt)}</span> },
-    { key: "status", min: 130, header: "Status", align: "center", render: (d) => { const s = DOC_META[d.type].statuses[d.status]; return <ToneChip tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
+    { key: "id", pct: 11, align: "center", header: "Document", render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
+    { key: "type", pct: 13, align: "center", header: "Type", render: (d) => <span className="font-medium">{DOC_META[d.type].label}</span> },
+    { key: "party", pct: 21, align: "center", header: "Going to", render: (d) => <VendorBox name={d.party} /> },
+    { key: "items", pct: 25, align: "center", header: "Items", render: (d) => <ItemsBox lines={d.lines} units={docUnits(d)} docId={d.id} /> },
+    { key: "units", pct: 8, header: "Units", align: "center", render: (d) => <span className="tabular-nums">{docUnits(d)}</span> },
+    { key: "date", pct: 11, header: "Dispatched", align: "center", render: (d) => <span className="text-muted-foreground">{fmtDate(d.updatedAt)}</span> },
+    { key: "status", pct: 11, header: "Status", align: "center", render: (d) => { const s = DOC_META[d.type].statuses[d.status]; return <ToneChip tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
   ];
   return (
     <div className="rox-lock-root space-y-4">

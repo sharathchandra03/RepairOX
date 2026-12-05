@@ -22,6 +22,8 @@ import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { useVendorReturn } from "@/lib/use-vendor-return";
+import { usePayables } from "@/lib/payables-context";
+import { creditNoteDue } from "@/lib/supplier-payables";
 import { DOC_META, type DocLine, type InvDoc } from "@/lib/inventory-ops";
 import {
   DISPATCH_METHODS, OUTCOME_META, SETTLEMENT_RESOLUTIONS, availableActions, dispatchMethodLabel, lineTax, lineValue, linePurchaseRef, mapLegacyReason,
@@ -44,6 +46,7 @@ export function ReturnDetail({ doc }: { doc: InvDoc }) {
   const router = useRouter();
   const ops = useInventoryOps();
   const { run, canDo, receiveReplacement } = useVendorReturn();
+  const payables = usePayables();
   const [busy, setBusy] = useState(false);
   const [dlg, setDlg] = useState<VrAction | null>(null);
   const [confirm, setConfirm] = useState<VrAction | null>(null);
@@ -173,6 +176,21 @@ export function ReturnDetail({ doc }: { doc: InvDoc }) {
                 ))}
               </ul>
             )}
+            {(() => {
+              const sumBy = (r: string) => doc.lines.reduce((n, l) => n + (l.settlement?.resolution === r ? l.settlement.amount ?? 0 : 0), 0);
+              const kinds = [{ r: "credit_note", as: "offset" as const, label: "Credit note", q: "credit" }, { r: "refund", as: "refund" as const, label: "Refund due from supplier", q: "credit&settle=refund" }];
+              const rows = kinds.map((k) => ({ ...k, agreed: sumBy(k.r), todo: creditNoteDue(doc, payables.bills, k.as), booked: payables.bills.filter((b) => b.kind === "credit_note" && b.status !== "void" && b.returnRef === doc.id && b.settleAs === k.as) })).filter((k) => k.agreed > 0);
+              if (rows.length === 0) return null;
+              return (
+                <div className="mt-3 space-y-1.5">{rows.map((k) => (
+                  <p key={k.r} className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12.5px] text-emerald-800">
+                    {k.label} agreed: <b>{formatINR(k.agreed)}</b>.{" "}
+                    {k.booked.map((b, i) => <span key={b.id}>{i > 0 && ", "}<Link className="font-semibold underline" href={`/accounts/payables/${b.id}`}>{b.id}</Link></span>)}
+                    {k.booked.length > 0 && " recorded in Accounts."}
+                    {k.todo > 0 && <> {formatINR(k.todo)} not recorded yet. <Link className="font-semibold underline" href={`/accounts/payables?new=${k.q}&vendor=${encodeURIComponent(doc.party)}&return=${encodeURIComponent(doc.id)}&total=${k.todo}`}>Record it</Link>.</>}
+                  </p>))}</div>
+              );
+            })()}
             <div className="mt-4 grid gap-1.5 border-t border-border pt-3 text-[13px] sm:max-w-sm">
               <div className="flex justify-between"><span className="text-muted-foreground">Estimated (original cost + GST)</span><b className="tabular-nums">{formatINR(totals.total)}</b></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Settled (received)</span><b className="tabular-nums">{formatINR(totals.settled)}</b></div>

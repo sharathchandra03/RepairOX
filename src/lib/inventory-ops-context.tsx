@@ -24,9 +24,11 @@ type Ctx = {
   serials: Serial[];
   docsOfType: (t: DocType) => InvDoc[];
   getDoc: (id: string) => InvDoc | undefined;
-  nextDocId: (t: DocType) => string;
+  nextDocId: (t: DocType, prefix?: string) => string;
   newVendorId: () => string;
   saveVendor: (v: Vendor) => Promise<boolean>;
+  /** Delete suppliers (needs the supplier permission; history documents keep the supplier name). Returns how many were deleted. */
+  removeVendors: (ids: string[]) => Promise<number>;
   saveDoc: (d: InvDoc) => Promise<boolean>;
   /** Put a document the server just returned (workflow RPC) into local state, then re-read units and documents. */
   applyDoc: (d: InvDoc) => void;
@@ -122,7 +124,7 @@ export function InventoryOpsProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.from("inventory_vendors").upsert(vendorToRow(v));
       if (error) return fail("Saving vendor", error.message);
     }
-    setVendors((p) => (p.some((x) => x.id === v.id) ? p.map((x) => (x.id === v.id ? v : x)) : [...p, v].sort((a, b) => a.name.localeCompare(b.name))));
+    setVendors((p) => (p.some((x) => x.id === v.id) ? p.map((x) => (x.id === v.id ? { ...v, createdAt: x.createdAt ?? v.createdAt } : x)) : [...p, { ...v, createdAt: v.createdAt ?? new Date().toISOString() }].sort((a, b) => a.name.localeCompare(b.name))));
     return true;
   }, [useDb]);
 
@@ -137,6 +139,15 @@ export function InventoryOpsProvider({ children }: { children: ReactNode }) {
     return true;
   }, [useDb]);
 
+  const removeVendors = useCallback(async (ids: string[]) => {
+    if (ids.length === 0) return 0;
+    if (useDb && supabase) {
+      const { error } = await supabase.from("inventory_vendors").delete().in("id", ids);
+      if (error) { fail("Deleting suppliers", error.message); return 0; }
+    }
+    setVendors((p) => p.filter((x) => !ids.includes(x.id)));
+    return ids.length;
+  }, [useDb]);
   const applyDoc = useCallback((d: InvDoc) => {
     setDocs((p) => (p.some((x) => x.id === d.id) ? p.map((x) => (x.id === d.id ? d : x)) : [d, ...p]));
   }, []);
@@ -232,10 +243,10 @@ export function InventoryOpsProvider({ children }: { children: ReactNode }) {
     saveItemSuppliers, noteSupplierPurchase, issueUnits,
     docsOfType: (t) => docs.filter((d) => d.type === t),
     getDoc: (id) => docs.find((d) => d.id === id),
-    nextDocId: (t) => computeNextDocId(t, docsRef.current),
+    nextDocId: (t, prefix) => computeNextDocId(t, docsRef.current, prefix),
     newVendorId: () => nextVendorId(vendorsRef.current),
-    saveVendor, saveDoc, removeDoc, saveSerials, removeSerial, applyDoc, refresh: refetch,
-  }), [ready, applyDoc, refetch, vendors, docs, serials, itemSuppliers, saveVendor, saveDoc, removeDoc, saveSerials, removeSerial, saveItemSuppliers, noteSupplierPurchase, issueUnits]);
+    saveVendor, removeVendors, saveDoc, removeDoc, saveSerials, removeSerial, applyDoc, refresh: refetch,
+  }), [ready, applyDoc, removeVendors, refetch, vendors, docs, serials, itemSuppliers, saveVendor, saveDoc, removeDoc, saveSerials, removeSerial, saveItemSuppliers, noteSupplierPurchase, issueUnits]);
 
   return <InvOpsCtx.Provider value={value}>{children}</InvOpsCtx.Provider>;
 }

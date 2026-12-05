@@ -667,6 +667,11 @@ export function getTransactionByExpenseId(expenseId: string): LedgerTransaction 
 
 /** Update an existing transaction — used when its source record (e.g. an
  *  expense) is edited. Recomputes the colour code and appends an audit entry. */
+/** Find a ledger line by the reference it was posted under (e.g. a supplier payment SP-0001). */
+export function getTransactionByReference(referenceId: string): LedgerTransaction | undefined {
+  ensureHydrated();
+  return transactions.find((t) => t.referenceId === referenceId);
+}
 export function updateTransaction(
   id: string,
   patch: Partial<Omit<LedgerTransaction, "id" | "auditHistory">>,

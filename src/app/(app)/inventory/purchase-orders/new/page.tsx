@@ -23,6 +23,8 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { DateTimeField } from "@/components/ui/date-time-picker";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LogisticsPicker } from "@/components/inventory/logistics-picker";
+import { cleanLogistics, emptyLogistics, readLogistics, type Logistics } from "@/lib/logistics";
 import { AddVendorModal } from "@/components/inventory/add-vendor-modal";
 import { AddInventoryModal } from "@/components/inventory/add-inventory-modal";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
@@ -31,6 +33,7 @@ import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { useInventoryActions } from "@/lib/use-inventory-actions";
 import { useInventoryScope } from "@/components/inventory/inv-ui";
 import { useStoreSettings } from "@/lib/store-settings";
+import { poNeedsApproval } from "@/lib/purchase-controls";
 import { useStoreContext } from "@/lib/store-context";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
@@ -89,6 +92,7 @@ export default function PurchaseOrderEditorPage() {
   const [state, setState] = useState("");
   const [title, setTitle] = useState(`Purchase Order dated ${today()}`);
   const [deliveryAt, setDeliveryAt] = useState("");
+  const [logistics, setLogistics] = useState<Logistics>(emptyLogistics);
   const [reference, setReference] = useState("");
   const [paymentTerms, setPaymentTerms] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
@@ -121,7 +125,7 @@ export default function PurchaseOrderEditorPage() {
       setDelivery(str("deliveryLocation"));
       setCity(str("placeCity")); setState(str("placeState"));
       setTitle(str("title") || `Purchase Order ${editing.id}`);
-      setDeliveryAt(str("deliveryAt")); setReference(editing.ref);
+      setDeliveryAt(str("deliveryAt")); setReference(editing.ref); setLogistics(readLogistics(editing.data));
       setPaymentTerms(str("paymentTerms")); setTerms(str("terms")); setComment(str("notes"));
       try { setCharges(JSON.parse(str("extraCharges") || "[]")); } catch { setCharges([]); }
       setDiscount({ type: d.discountType === "percent" ? "percent" : "amount", value: Number(d.discountValue ?? 0) });
@@ -203,6 +207,8 @@ export default function PurchaseOrderEditorPage() {
   const invalidLine = lines.find((l) => !(Number.isInteger(l.qty) && l.qty > 0) || l.unitCost < 0);
   const canSave = !!vendorName && lines.length > 0 && !invalidLine && !saving;
 
+  // Above the approval limit "send" means "submit for approval" (the database refuses a direct send).
+  const needsApproval = poNeedsApproval({ lines, data: { grandTotal: totals.grandTotal } }, settings.poApprovalLimit);
   async function save(send: boolean) {
     if (!canSave) {
       toast.error(!vendorName ? "Choose a supplier" : lines.length === 0 ? "Add at least one item" : "Each line needs a whole quantity above 0");
@@ -212,7 +218,7 @@ export default function PurchaseOrderEditorPage() {
     try {
       const data: InvDoc["data"] = {
         ...(editing?.data ?? {}),
-        title, deliveryLocation: delivery, placeCity: city, placeState: state, deliveryAt, paymentTerms, terms, notes: comment,
+        title, deliveryLocation: delivery, placeCity: city, placeState: state, deliveryAt, logistics: cleanLogistics(logistics), paymentTerms, terms, notes: comment,
         extraCharges: JSON.stringify(charges.filter((c) => c.label.trim() || c.amount)),
         discountType: discount.type, discountValue: discount.value || 0, roundOff,
         advance: Number(advance) || 0, subtotal: totals.subtotal, taxTotal: totals.tax, grandTotal: totals.grandTotal,
@@ -221,14 +227,14 @@ export default function PurchaseOrderEditorPage() {
       const cleanLines: DocLine[] = lines.map((l) => ({ ...l, received: l.received ?? 0 }));
       let doc: InvDoc | null;
       if (editing) {
-        doc = { ...editing, party: vendorName, ref: reference, lines: cleanLines, data, status: send ? "sent" : editing.status };
+        doc = { ...editing, party: vendorName, ref: reference, lines: cleanLines, data, status: send ? (needsApproval ? "pending_approval" : "sent") : editing.status };
         if (!(await saveDoc(doc))) doc = null;
       } else {
         doc = await createDoc("purchase_order", { party: vendorName, ref: reference, lines: cleanLines, data });
-        if (doc && send) { doc = { ...doc, status: "sent" }; if (!(await saveDoc(doc))) doc = null; }
+        if (doc && send) { doc = { ...doc, status: needsApproval ? "pending_approval" : "sent" }; if (!(await saveDoc(doc))) doc = null; }
       }
       if (doc) {
-        toast.success(`${doc.id} ${send ? "saved and marked as sent" : "saved as draft"}`);
+        toast.success(`${doc.id} ${send ? (needsApproval ? "saved and sent for approval" : "saved and marked as sent") : "saved as draft"}`);
         router.push(`/inventory/docs/${doc.id}`);
       }
     } finally {
@@ -319,6 +325,7 @@ export default function PurchaseOrderEditorPage() {
               <Chip tone={intra ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}>{intra ? "CGST + SGST · same state" : "IGST · different state"}</Chip>
               <span>Worked out from the buyer and supplier GSTIN.</span>
             </div>
+            <LogisticsPicker value={logistics} onChange={setLogistics} label="How will the goods be delivered?" />
           </HeadCard>
         </div>
 
@@ -470,7 +477,7 @@ export default function PurchaseOrderEditorPage() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" className="gap-2" onClick={() => save(false)} disabled={saving}><Save className="h-4 w-4" />Save draft</Button>
-          <Button className="gap-2" onClick={() => save(true)} disabled={saving}><Send className="h-4 w-4" />{saving ? "Saving…" : "Save & mark sent"}</Button>
+          <Button className="gap-2" onClick={() => save(true)} disabled={saving}><Send className="h-4 w-4" />{saving ? "Saving…" : needsApproval ? "Save & submit for approval" : "Save & mark sent"}</Button>
         </div>
       </div>
     </div>

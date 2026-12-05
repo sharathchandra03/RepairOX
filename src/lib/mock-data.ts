@@ -778,6 +778,8 @@ export const navItems: NavItem[] = [
 
   // Accounts sub-pages
   { href: "/accounts/ledger",          label: "Daily Ledger",        icon: "BookOpen", permission: "view_financial_reports" },
+  { href: "/accounts/payables",        label: "Payables (Suppliers)", icon: "Landmark", permission: ["payables_view", "view_financial_reports", "manage_purchases", "manage_payments"] },
+  { href: "/accounts/receivables",     label: "Receivables (Customers)", icon: "BookOpen", permission: ["view_financial_reports", "manage_payments", "manage_invoices"] },
   { href: "/accounts/banking",         label: "Banking & Transfers", icon: "Landmark", permission: "manage_payments" },
   { href: "/accounts/management",      label: "Account Management",  icon: "FolderTree", permission: "manage_payments" },
 
@@ -867,6 +869,8 @@ export const expandableNavGroups: Record<WorkspaceId, ExpandableNavGroup[]> = {
       permission: ["manage_payments", "view_financial_reports"],
       children: [
         { href: "/accounts/ledger",          label: "Daily Ledger",        icon: "BookOpen", permission: "view_financial_reports" },
+        { href: "/accounts/payables",        label: "Payables (Suppliers)", icon: "Landmark", permission: ["payables_view", "view_financial_reports", "manage_purchases", "manage_payments"] },
+        { href: "/accounts/receivables",     label: "Receivables (Customers)", icon: "BookOpen", permission: ["view_financial_reports", "manage_payments", "manage_invoices"] },
         { href: "/accounts/banking",         label: "Banking & Transfers", icon: "Landmark", permission: "manage_payments" },
         { href: "/accounts/management",      label: "Account Management",  icon: "FolderTree", permission: "manage_payments" },
         // Payments + Expenses live under Accounts (moved out of the flat

@@ -7,16 +7,19 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlarmClock, FileEdit, Package, Pencil, Plus, Printer, Trash2, Truck, Wallet } from "lucide-react";
+import { AlarmClock, FileEdit, Package, PackagePlus, Pencil, Plus, Printer, Trash2, Truck, Wallet } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { docIsPlainDirect, printUrlFor } from "@/lib/direct-purchase";
 import { Button } from "@/components/ui/button";
 import { Label, Select } from "@/components/ui/input";
+import { InfoHint } from "@/components/ui/info-hint";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { TableSearch } from "@/components/common/table-utility-bar";
 import { AddVendorLink, AddVendorModal } from "@/components/inventory/add-vendor-modal";
 import { AddInventoryModal } from "@/components/inventory/add-inventory-modal";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
+import { ItemsBox, VendorBox } from "@/components/inventory/party-cells";
+import { BulkBar } from "@/components/inventory/bulk-bar";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
 import { ScrollHint } from "@/components/common/scroll-hint";
 import { useInvDateFilter } from "@/components/inventory/inv-date-strip";
@@ -42,8 +45,8 @@ const TONE: Record<Tone, string> = {
 
 export function ToneChip({ tone, label }: { tone: Tone; label: string }) {
   return (
-    <span title={label} className={cn("flex h-7 w-full min-w-0 items-center justify-center rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-inset", TONE[tone])}>
-      <span className="truncate">{label}</span>
+    <span title={label} className={cn("flex min-h-7 w-full min-w-0 items-center justify-center rounded-full px-3 py-1 text-center text-[11px] font-semibold leading-tight ring-1 ring-inset", TONE[tone])}>
+      <span className="line-clamp-2 break-words">{label}</span>
     </span>
   );
 }
@@ -62,8 +65,10 @@ function canCreateType(can: ReturnType<typeof usePermissions>["can"], type: DocT
 
 /* ── List page ──────────────────────────────────────────────────────────── */
 export function DocListPage({
-  type, icon, subtitle, createLabel, createHref, filter, title, rowActions = false, idHeader, editHref,
+  type, icon, subtitle, createLabel, createHref, filter, title, rowActions = false, idHeader, editHref, extraActions,
 }: {
+  /** Extra buttons next to the create button. */
+  extraActions?: React.ReactNode;
   /** Adds the Type + Actions columns (post to stock, edit, print, delete from the row). Used by Direct Purchase. */
   rowActions?: boolean;
   /** Heading of the document-number column (defaults to the document type's name). */
@@ -89,6 +94,7 @@ export function DocListPage({
   const [busyId, setBusyId] = useState("");
   const [postDoc, setPostDoc] = useState<{ doc: InvDoc; action: DocAction } | null>(null);
   const [deleteDoc, setDeleteDoc] = useState<InvDoc | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const canAct = canCreateType(can, type);
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
@@ -119,30 +125,17 @@ export function DocListPage({
     return q > 0 ? Math.round((r / q) * 100) : 0;
   };
   const columns: InvColumn<Doc>[] = [
-    { key: "id", pct: rowActions ? 11 : 9, header: idHeader ?? meta.label, render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
-    { key: "date", pct: rowActions ? 10 : 10, header: "Date", render: (d) => <span className="text-muted-foreground">{fmtDate(d.createdAt)}</span> },
-    { key: "party", pct: rowActions ? 16 : 19, header: meta.partyLabel, render: (d) => (
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[11px] font-bold text-[#4361EE]">{(d.party || "?").trim().charAt(0).toUpperCase()}</span>
-        <span className="block truncate font-semibold" title={d.party}>{d.party || "—"}</span>
-      </div>
-    ) },
-    { key: "items", pct: rowActions ? 17 : 22, header: "Items", render: (d) => {
-      const first = d.lines[0]?.name ?? "—";
-      return (
-        <div className="min-w-0" title={d.lines.map((l) => l.name).join(", ")}>
-          <p className="truncate text-[13.5px] font-medium">{first}{d.lines.length > 1 && <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-semibold text-muted-foreground">+{d.lines.length - 1}</span>}</p>
-          <p className="truncate text-[11.5px] text-muted-foreground">{d.lines.length} item{d.lines.length === 1 ? "" : "s"} · {docUnits(d)} units</p>
-        </div>
-      );
-    } },
+    { key: "id", pct: rowActions ? 11 : 9, header: idHeader ?? (type === "grn" ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap">GRN<InfoHint className="text-white/80 hover:text-white" label="What is a GRN?">GRN stands for Goods Received Note. It is the record you make when goods from a supplier arrive and are added to your stock.</InfoHint></span> : meta.label), render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
+    { key: "date", pct: rowActions ? 10 : 10, header: "Date", align: "center", render: (d) => <span className="text-muted-foreground">{fmtDate(d.createdAt)}</span> },
+    { key: "party", pct: rowActions ? 16 : 17, header: meta.partyLabel, align: "center", render: (d) => <VendorBox name={d.party} /> },
+    { key: "items", pct: rowActions ? 17 : 22, header: "Items", align: "center", render: (d) => <ItemsBox lines={d.lines} units={docUnits(d)} docId={d.id} showCost={meta.hasCost} /> },
     ...(rowActions ? [{ key: "kind", pct: 9, header: "Type", align: "center" as const, render: (d: Doc) => <ToneChip tone={docIsPlainDirect(d) ? "neutral" : "info"} label={docIsPlainDirect(d) ? "Direct" : "With GRN"} /> }] : []),
     ...(isPo ? [
-      { key: "expected", pct: 10, header: "Expected", render: (d: Doc) => {
+      { key: "expected", pct: 11, header: "Expected", align: "center" as const, render: (d: Doc) => {
         const e = expectedOf(d);
-        if (!e) return <span className="text-muted-foreground">—</span>;
+        if (!e) return <span className="block text-muted-foreground">—</span>;
         const late = isLate(d);
-        return <span className={cn("font-medium", late ? "text-rose-600" : "text-muted-foreground")}>{fmtDate(e)}{late && <span className="block text-[10.5px] font-semibold uppercase">Overdue</span>}</span>;
+        return <span className={cn("block whitespace-nowrap font-medium", late ? "text-rose-600" : "text-muted-foreground")}>{fmtDate(e)}{late && <span className="block text-[10.5px] font-semibold uppercase">Overdue</span>}</span>;
       } },
       { key: "recv", pct: 9, header: "Received", align: "center" as const, render: (d: Doc) => {
         const p = receivedPct(d);
@@ -154,19 +147,21 @@ export function DocListPage({
         );
       } },
     ] : []),
-    ...(meta.hasCost ? [{ key: "value", pct: rowActions ? 9 : 10, header: "Value", align: "right" as const, render: (d: Doc) => <span className="font-bold tabular-nums">{formatINR(docValue(d))}</span> }] : []),
-    { key: "by", pct: rowActions ? 9 : 10, header: "Created by", render: (d) => <span className="block truncate text-muted-foreground">{d.createdBy || "—"}</span> },
-    { key: "status", pct: rowActions ? 10 : 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneChip tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
-    ...(rowActions ? [{ key: "actions", pct: 19, header: "Actions", align: "right" as const, render: (d: Doc) => {
+    ...(meta.hasCost ? [{ key: "value", pct: rowActions ? 9 : 10, header: "Value", align: "center" as const, render: (d: Doc) => <span className="font-bold tabular-nums">{formatINR(docValue(d))}</span> }] : []),
+    { key: "by", pct: rowActions ? 11 : 12, header: <span className="whitespace-nowrap">Created by</span>, align: "center", render: (d) => <span className="block truncate text-muted-foreground">{d.createdBy || "—"}</span> },
+    { key: "status", pct: rowActions ? 11 : 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneChip tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
+    ...(rowActions ? [{ key: "actions", pct: 15, header: "Actions", align: "center" as const, render: (d: Doc) => {
       const next = canAct ? meta.actions(d.status).find((a) => a.effect) : undefined;
       const isDraft = d.status === "draft";
-      const icon = "grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-[#4361EE]/40 hover:text-[#4361EE] disabled:opacity-50";
+      const slot = "grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-[#4361EE]/40 hover:text-[#4361EE] disabled:opacity-50";
+      const gap = <span aria-hidden className="h-8 w-8 shrink-0" />;
+      // Fixed slots (push · edit · print · delete) so each icon lines up in the same column on every row.
       return (
-        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-          {next && <Button size="sm" className="h-8 px-3 text-[12px]" disabled={busyId === d.id} onClick={() => setPostDoc({ doc: d, action: next })}>Post to stock</Button>}
-          {isDraft && canAct && editHref && <button className={icon} title="Edit" aria-label={`Edit ${d.id}`} onClick={() => router.push(editHref(d))}><Pencil className="h-4 w-4" /></button>}
-          <button className={icon} title={docIsPlainDirect(d) ? "Print purchase bill" : "Print GRN"} aria-label={`Print ${d.id}`} onClick={() => window.open(printUrlFor(d.id), "_blank")}><Printer className="h-4 w-4" /></button>
-          {isDraft && canAct && <button className={cn(icon, "hover:border-rose-300 hover:text-rose-600")} title="Delete" aria-label={`Delete ${d.id}`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" /></button>}
+        <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {next ? <button className={cn(slot, "border-[#4361EE] bg-[#4361EE] text-white hover:bg-[#3450D8] hover:text-white")} title="Push to inventory" aria-label={`Push ${d.id} to inventory`} disabled={busyId === d.id} onClick={() => setPostDoc({ doc: d, action: next })}><PackagePlus className="h-4 w-4" /></button> : gap}
+          {isDraft && canAct && editHref ? <button className={slot} title="Edit" aria-label={`Edit ${d.id}`} onClick={() => router.push(editHref(d))}><Pencil className="h-4 w-4" /></button> : gap}
+          <button className={slot} title={docIsPlainDirect(d) ? "Print purchase bill" : "Print GRN"} aria-label={`Print ${d.id}`} onClick={() => window.open(printUrlFor(d.id), "_blank")}><Printer className="h-4 w-4" /></button>
+          {isDraft && canAct ? <button className={cn(slot, "hover:border-rose-300 hover:text-rose-600")} title="Delete" aria-label={`Delete ${d.id}`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" /></button> : gap}
         </div>
       );
     } }] : []),
@@ -181,7 +176,7 @@ export function DocListPage({
         icon={icon}
         title={title ?? meta.plural}
         subtitle={subtitle}
-        actions={canCreateType(can, type) ? <Button className="gap-2" onClick={() => (createHref ? router.push(createHref) : setOpen(true))}><Plus className="h-4 w-4" />{createLabel}</Button> : undefined}
+        actions={<>{extraActions}{canCreateType(can, type) ? <Button className="gap-2" onClick={() => (createHref ? router.push(createHref) : setOpen(true))}><Plus className="h-4 w-4" />{createLabel}</Button> : null}</>}
       />
       {isPo && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -212,11 +207,24 @@ export function DocListPage({
           className="w-full sm:w-80"
         />
       </div>
+      {canAct && (() => {
+        const chosen = all.filter((d) => selected.has(d.id));
+        const drafts = chosen.filter((d) => d.status === "draft");
+        return (
+          <BulkBar count={chosen.length} deletable={drafts.length} noun={drafts.length === 1 ? `draft ${meta.label.toLowerCase()}` : `draft ${meta.plural.toLowerCase()}`}
+            note="only drafts can be deleted; anything already sent or posted is kept for the record" onClear={() => setSelected(new Set())}
+            onDelete={async () => { for (const d of drafts) await removeDoc(d.id); setSelected(new Set()); toast.success(`${drafts.length} deleted`); }} />
+        );
+      })()}
       <InvTable
         fill
         columns={columns}
         rows={rows}
         rowKey={(d) => d.id}
+        selectable={canAct}
+        selected={selected}
+        onSelectedChange={setSelected}
+        selectLabel={`Select all ${meta.plural.toLowerCase()}`}
         onRowClick={(d) => router.push(`/inventory/docs/${d.id}`)}
         resetKey={`${tab}|${query}|${dateF.key}`}
         emptyTitle={ready ? `No ${meta.plural.toLowerCase()} yet` : "Loading…"}
@@ -227,9 +235,9 @@ export function DocListPage({
       <DocCreateDialog type={type} direct={rowActions} open={open} onClose={() => setOpen(false)} />
       <ConfirmDialog
         open={!!postDoc}
-        title={postDoc ? `Post ${postDoc.doc.id} to stock?` : ""}
+        title={postDoc ? `Push ${postDoc.doc.id} to inventory?` : ""}
         description={postDoc ? `${docUnits(postDoc.doc)} units will be added to stock at their unit cost and logged in the movement ledger.` : undefined}
-        confirmLabel="Post to stock"
+        confirmLabel="Push to inventory" danger={false}
         onClose={() => setPostDoc(null)}
         onConfirm={async () => {
           const p = postDoc; setPostDoc(null);

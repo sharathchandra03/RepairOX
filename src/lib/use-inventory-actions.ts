@@ -21,6 +21,7 @@ import { toast } from "@/components/ui/toaster";
 import { DOC_META, type DocAction, type DocLine, type InvDoc, type DocType } from "@/lib/inventory-ops";
 import { CAP, allow } from "@/lib/capabilities";
 import { canMoveTo, canReviewOwn } from "@/lib/loss-damage";
+import { overReceipts } from "@/lib/purchase-controls";
 import type { MovementType } from "@/lib/inventory-data";
 
 type Adjust = { itemId: string; delta: number; label: string; type: MovementType; unitCost?: number; doc: string; /** Supplier name, for the unit IDs created by a purchase receipt. */ vendor?: string };
@@ -157,6 +158,15 @@ export function useInventoryActions() {
 
   /** Move a document to its next status, posting any stock effect first. */
   const runAction = useCallback(async (doc: InvDoc, action: DocAction): Promise<boolean> => {
+    // Never receive more than the purchase order asked for, unless an approver recorded a reason on the GRN.
+    // Checked BEFORE any stock moves, so a refusal can never leave stock posted without its status.
+    if (action.effect === "grn_in") {
+      const over = overReceipts(doc, opsRef.current.docs);
+      if (over.length > 0) {
+        const allowed = !!String(doc.data.overReceiveReason ?? "").trim() && allow(can, CAP.inventory.approve);
+        if (!allowed) { toast.error(`${doc.id}: ${over.map((o) => `${o.name} ${o.thisReceipt} received but only ${Math.max(o.ordered - o.before, 0)} still due on ${doc.ref}`).join("; ")}. Reduce the quantity, or ask an approver to allow it on the GRN page.`); return false; }
+      }
+    }
     if (action.effect) {
       // Never post stock twice: another tab, a double click or a retry may already have moved this document.
       const live = opsRef.current.getDoc(doc.id);
@@ -168,12 +178,12 @@ export function useInventoryActions() {
     if (!ok && action.effect) toast.error(`${doc.id}: stock was posted but the status did not save. Reload and check it before trying again.`);
     if (ok) toast.success(`${doc.id}: ${DOC_META[doc.type].statuses[action.to]?.label ?? action.to}`);
     return ok;
-  }, [post]);
+  }, [post, can]);
 
   /** Create a document (no stock effect) and return it. */
-  const createDoc = useCallback(async (type: DocType, fields: Partial<Pick<InvDoc, "party" | "ref" | "lines" | "data">>): Promise<InvDoc | null> => {
+  const createDoc = useCallback(async (type: DocType, fields: Partial<Pick<InvDoc, "party" | "ref" | "lines" | "data">>, idPrefix?: string): Promise<InvDoc | null> => {
     const doc: InvDoc = {
-      id: opsRef.current.nextDocId(type), type, status: DOC_META[type].initial,
+      id: opsRef.current.nextDocId(type, idPrefix), type, status: DOC_META[type].initial,
       party: fields.party ?? "", ref: fields.ref ?? "", lines: fields.lines ?? [], data: fields.data ?? {},
       createdBy: who, createdAt: "", updatedAt: "",
     };
