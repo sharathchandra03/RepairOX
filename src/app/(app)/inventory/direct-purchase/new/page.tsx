@@ -355,7 +355,8 @@ export default function DirectPurchaseEditorPage() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         initialName={addName}
-        onCreated={(item) => { setLines((p) => (p.some((l) => l.itemId === item.id) ? p : [...p, lineFrom(item)])); setAddOpen(false); toast.success(`${item.name} added to this purchase`); }}
+        purchase
+        onCreated={(item, buy) => { setLines((p) => (p.some((l) => l.itemId === item.id) ? p : [...p, { ...lineFrom(item, buy?.qty || 1), ...(buy?.unitCost ? { unitCost: buy.unitCost } : {}) }])); setAddOpen(false); toast.success(`${item.name} added to this purchase`); }}
       />
     </div>
   );

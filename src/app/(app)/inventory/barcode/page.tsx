@@ -104,8 +104,8 @@ export default function BarcodePage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Inventory Management"
-        title="Barcode"
-        subtitle="Manage barcode batches, balances and traceability."
+        title="Barcode Labels"
+        subtitle="Stick a scannable label on each part so staff can find and bill it quickly."
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-1.5 rounded-full" onClick={refresh} disabled={refreshing}>

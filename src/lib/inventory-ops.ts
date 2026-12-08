@@ -7,6 +7,7 @@
    What a status change DOES to stock is declared here (`effect`) and executed by
    `use-inventory-actions.ts`.
    ────────────────────────────────────────────────────────────────────────── */
+import type { PartyAddress, PartyContact } from "@/lib/supplier-profile";
 
 export type DocType =
   | "purchase_order" | "grn" | "vendor_return" | "transfer"
@@ -106,6 +107,20 @@ export type Vendor = {
   active: boolean;
   /** When the supplier was added (for the date filter). */
   createdAt?: string;
+  /* Supplier profile (migration 0142). name = company name, email = company email, address = address line 1,
+     contactPerson / contactEmail / phone = the primary contact. */
+  contactEmail?: string;
+  gstType?: string;
+  addressLine2?: string;
+  pincode?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  referenceCode?: string;
+  tags?: string[];
+  contacts?: PartyContact[];
+  billingAddresses?: PartyAddress[];
+  deliveryLocations?: PartyAddress[];
 };
 
 export type SerialStatus = "in_stock" | "installed" | "sold" | "returned" | "rma" | "scrapped" | "removed" | "return_reserved";
@@ -334,11 +349,18 @@ export const rowToVendor = (r: any): Vendor => ({
   id: r.id, name: r.name ?? "", contactPerson: r.contact_person ?? "", phone: r.phone ?? "", email: r.email ?? "",
   gstNumber: r.gst_number ?? "", address: r.address ?? "", paymentTerms: r.payment_terms ?? "",
   leadTimeDays: r.lead_time_days ?? undefined, notes: r.notes ?? "", active: r.active ?? true, createdAt: r.created_at ?? undefined,
+  contactEmail: r.contact_email ?? "", gstType: r.gst_type ?? "", addressLine2: r.address_line2 ?? "", pincode: r.pincode ?? "", city: r.city ?? "", state: r.state ?? "",
+  country: r.country ?? "", referenceCode: r.reference_code ?? "", tags: Array.isArray(r.tags) ? r.tags : [],
+  contacts: Array.isArray(r.contacts) ? r.contacts : [], billingAddresses: Array.isArray(r.billing_addresses) ? r.billing_addresses : [],
+  deliveryLocations: Array.isArray(r.delivery_locations) ? r.delivery_locations : [],
 });
 export const vendorToRow = (v: Vendor) => ({
   id: v.id, name: v.name, contact_person: v.contactPerson || null, phone: v.phone || null, email: v.email || null,
   gst_number: v.gstNumber || null, address: v.address || null, payment_terms: v.paymentTerms || null,
   lead_time_days: v.leadTimeDays ?? null, notes: v.notes || null, active: v.active, updated_at: new Date().toISOString(),
+  contact_email: v.contactEmail || null, gst_type: v.gstType || null, address_line2: v.addressLine2 || null, pincode: v.pincode || null, city: v.city || null,
+  state: v.state || null, country: v.country || null, reference_code: v.referenceCode || null, tags: v.tags ?? [],
+  contacts: v.contacts ?? [], billing_addresses: v.billingAddresses ?? [], delivery_locations: v.deliveryLocations ?? [],
 });
 export const rowToSerial = (r: any): Serial => ({
   id: r.id, itemId: r.item_id, serial: r.serial ?? "", unitCode: r.unit_code ?? "", condition: r.condition ?? "", location: r.location ?? "", usedAt: r.used_at ?? undefined, usedType: r.used_ref_type ?? undefined, status: r.status ?? "in_stock", ticketId: r.ticket_id ?? "",

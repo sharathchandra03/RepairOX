@@ -7,9 +7,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlarmClock, FileEdit, Package, PackagePlus, Pencil, Plus, Printer, Trash2, Truck, Wallet } from "lucide-react";
+import { AlarmClock, Eye, FileEdit, Package, PackagePlus, Pencil, Plus, Trash2, Truck, Wallet } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { docIsPlainDirect, printUrlFor } from "@/lib/direct-purchase";
+import { docIsPlainDirect } from "@/lib/direct-purchase";
 import { Button } from "@/components/ui/button";
 import { Label, Select } from "@/components/ui/input";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -43,6 +43,24 @@ const TONE: Record<Tone, string> = {
   violet: "bg-violet-50 text-violet-700 ring-violet-200",
 };
 
+const STATUS_TEXT: Record<Tone, { text: string; dot: string }> = {
+  neutral: { text: "text-zinc-600", dot: "bg-zinc-400" },
+  info: { text: "text-sky-700", dot: "bg-sky-500" },
+  warning: { text: "text-amber-700", dot: "bg-amber-500" },
+  success: { text: "text-emerald-700", dot: "bg-emerald-500" },
+  danger: { text: "text-rose-700", dot: "bg-rose-500" },
+  violet: { text: "text-violet-700", dot: "bg-violet-500" },
+};
+/** Status in a table cell: black outline pill, no fill, with a coloured dot and coloured text. Fills the column so every row lines up. */
+export function ToneStatus({ tone, label }: { tone: Tone; label: string }) {
+  const t = STATUS_TEXT[tone];
+  return (
+    <span title={label} className="flex min-h-8 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-zinc-900 bg-transparent px-3 py-1">
+      <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", t.dot)} />
+      <span className={cn("line-clamp-2 break-words text-center text-[12px] font-bold leading-tight", t.text)}>{label}</span>
+    </span>
+  );
+}
 export function ToneChip({ tone, label }: { tone: Tone; label: string }) {
   return (
     <span title={label} className={cn("flex min-h-7 w-full min-w-0 items-center justify-center rounded-full px-3 py-1 text-center text-[11px] font-semibold leading-tight ring-1 ring-inset", TONE[tone])}>
@@ -124,6 +142,14 @@ export function DocListPage({
     const r = d.lines.reduce((n, l) => n + Math.min(l.received ?? 0, l.qty || 0), 0);
     return q > 0 ? Math.round((r / q) * 100) : 0;
   };
+  // PO, GRN and Direct Purchase all get the Actions column. Where Edit goes depends on the document.
+  const hasActions = rowActions || type === "purchase_order" || type === "grn";
+  const editHrefFor = (d: Doc): string | undefined => {
+    if (editHref) return editHref(d);
+    if (type === "purchase_order") return `/inventory/purchase-orders/new?edit=${encodeURIComponent(d.id)}`;
+    if (type === "grn" && !d.ref) return `/inventory/direct-purchase/new?edit=${encodeURIComponent(d.id)}`;
+    return undefined;
+  };
   const columns: InvColumn<Doc>[] = [
     { key: "id", pct: rowActions ? 11 : 9, header: idHeader ?? (type === "grn" ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap">GRN<InfoHint className="text-white/80 hover:text-white" label="What is a GRN?">GRN stands for Goods Received Note. It is the record you make when goods from a supplier arrive and are added to your stock.</InfoHint></span> : meta.label), render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
     { key: "date", pct: rowActions ? 10 : 10, header: "Date", align: "center", render: (d) => <span className="text-muted-foreground">{fmtDate(d.createdAt)}</span> },
@@ -147,20 +173,22 @@ export function DocListPage({
         );
       } },
     ] : []),
-    ...(meta.hasCost ? [{ key: "value", pct: rowActions ? 9 : 10, header: "Value", align: "center" as const, render: (d: Doc) => <span className="font-bold tabular-nums">{formatINR(docValue(d))}</span> }] : []),
-    { key: "by", pct: rowActions ? 11 : 12, header: <span className="whitespace-nowrap">Created by</span>, align: "center", render: (d) => <span className="block truncate text-muted-foreground">{d.createdBy || "—"}</span> },
-    { key: "status", pct: rowActions ? 11 : 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneChip tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
-    ...(rowActions ? [{ key: "actions", pct: 15, header: "Actions", align: "center" as const, render: (d: Doc) => {
+    ...(meta.hasCost ? [{ key: "value", pct: rowActions ? 9 : 10, header: "Value", align: "center" as const, render: (d: Doc) => <span className="text-[15px] font-extrabold tabular-nums tracking-tight text-emerald-700">{formatINR(docValue(d))}</span> }] : []),
+    { key: "by", pct: rowActions ? 11 : 12, header: <span className="whitespace-nowrap">Created by</span>, align: "center", render: (d) => <span className="block truncate text-center text-muted-foreground" title={d.createdBy}>{d.createdBy || "—"}</span> },
+    { key: "status", pct: rowActions ? 11 : 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneStatus tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
+    ...(hasActions ? [{ key: "actions", pct: 14, header: "Actions", align: "center" as const, render: (d: Doc) => {
       const next = canAct ? meta.actions(d.status).find((a) => a.effect) : undefined;
       const isDraft = d.status === "draft";
+      const edit = isDraft && canAct ? editHrefFor(d) : undefined;
       const slot = "grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-[#4361EE]/40 hover:text-[#4361EE] disabled:opacity-50";
       const gap = <span aria-hidden className="h-8 w-8 shrink-0" />;
-      // Fixed slots (push · edit · print · delete) so each icon lines up in the same column on every row.
+      // Fixed slots (view · push · edit · delete) so each icon lines up in the same column on every row.
+      // Print lives on the view page, next to Edit, so you can check the document before printing.
       return (
         <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <button className={slot} title="View" aria-label={`View ${d.id}`} onClick={() => router.push(`/inventory/docs/${encodeURIComponent(d.id)}`)}><Eye className="h-4 w-4" /></button>
           {next ? <button className={cn(slot, "border-[#4361EE] bg-[#4361EE] text-white hover:bg-[#3450D8] hover:text-white")} title="Push to inventory" aria-label={`Push ${d.id} to inventory`} disabled={busyId === d.id} onClick={() => setPostDoc({ doc: d, action: next })}><PackagePlus className="h-4 w-4" /></button> : gap}
-          {isDraft && canAct && editHref ? <button className={slot} title="Edit" aria-label={`Edit ${d.id}`} onClick={() => router.push(editHref(d))}><Pencil className="h-4 w-4" /></button> : gap}
-          <button className={slot} title={docIsPlainDirect(d) ? "Print purchase bill" : "Print GRN"} aria-label={`Print ${d.id}`} onClick={() => window.open(printUrlFor(d.id), "_blank")}><Printer className="h-4 w-4" /></button>
+          {edit ? <button className={slot} title="Edit" aria-label={`Edit ${d.id}`} onClick={() => router.push(edit)}><Pencil className="h-4 w-4" /></button> : gap}
           {isDraft && canAct ? <button className={cn(slot, "hover:border-rose-300 hover:text-rose-600")} title="Delete" aria-label={`Delete ${d.id}`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" /></button> : gap}
         </div>
       );
@@ -306,10 +334,10 @@ function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocTyp
   function reset() { setParty(""); setRef(""); setNotes(""); setLines([]); setLocFilter("all"); }
   function close() { reset(); onClose(); }
 
-  function addItem(it: InventoryItem) {
+  function addItem(it: InventoryItem, buy?: { qty: number; unitCost: number }) {
     if (lines.some((l) => l.itemId === it.id)) { toast.error(`${it.name} is already in the list`); return; }
-    const base: DocLine = { itemId: it.id, name: it.name, qty: 1 };
-    if (meta.hasCost) base.unitCost = canViewCost ? it.costPrice ?? 0 : 0;
+    const base: DocLine = { itemId: it.id, name: it.name, qty: buy?.qty || 1 };
+    if (meta.hasCost) base.unitCost = canViewCost ? buy?.unitCost || it.costPrice || 0 : 0;
     if (type === "vendor_return") base.reason = RETURN_REASONS[0];
     if (type === "transfer") base.toItemId = it.id;
     setLines((p) => [...p, base]);
@@ -440,7 +468,7 @@ function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocTyp
         )}
       </div>
       <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => setParty(v.name)} />
-      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} onCreated={(item) => { addItem(item); setAddOpen(false); }} />
+      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} purchase onCreated={(item, buy) => { addItem(item, buy); setAddOpen(false); }} />
     </RoxCenteredForm>
   );
 }

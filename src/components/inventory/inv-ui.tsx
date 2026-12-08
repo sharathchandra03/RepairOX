@@ -2,6 +2,7 @@
 
 /* Shared building blocks for the redesigned Inventory pages. */
 
+import { InfoHint } from "@/components/ui/info-hint";
 import Link from "next/link";
 import { useMemo } from "react";
 import { motion } from "framer-motion";
@@ -26,12 +27,14 @@ export function useInventoryScope() {
 
 /* ── Page header (icon chip + title + subtitle + actions) ───────────────── */
 export function InvPageHeader({
-  icon: Icon, title, subtitle, actions,
+  icon: Icon, title, subtitle, actions, hint,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  /** Plain-language "what is this page and when do I use it" text, shown in an (i) beside the title. */
+  hint?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -42,6 +45,7 @@ export function InvPageHeader({
         <div className="min-w-0">
           <motion.h1 initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="font-display text-[1.5rem] font-extrabold leading-tight tracking-tight">
             {title}
+            {hint && <InfoHint className="ml-2 align-middle">{hint}</InfoHint>}
           </motion.h1>
           {subtitle && <p className="text-[13px] text-muted-foreground">{subtitle}</p>}
         </div>

@@ -89,7 +89,7 @@ export default function StockTransferPage() {
 
   function confirmCopy(d: InvDoc, a: DocAction) {
     const units = docUnits(d), n = d.lines.length, from = fromOf(d) || "the source store", to = d.party || "the destination store";
-    const things = `${n} item${n === 1 ? "" : "s"} (${units} unit${units === 1 ? "" : "s"})`;
+    const things = `${n} SKU${n === 1 ? "" : "s"} (${units} item${units === 1 ? "" : "s"})`;
     if (a.to === "in_transit") return { title: `Dispatch ${d.id}?`, label: "Dispatch", danger: false, text: `${things} will be removed from ${from} stock now and marked in transit to ${to}. The destination stock increases only when you receive it.` };
     if (a.to === "received") return { title: `Receive ${d.id}?`, label: "Receive", danger: false, text: `${things} will be added to ${to} stock and the transfer will be completed.` };
     return { title: `Cancel ${d.id}?`, label: "Cancel transfer", danger: true, text: "No stock has moved yet, so inventory stays as it is. This can't be undone." };
@@ -109,12 +109,12 @@ export default function StockTransferPage() {
       return (
         <div className="min-w-0" title={d.lines.map((l) => `${l.name} × ${l.qty}`).join("\n")}>
           <p className="truncate text-[13.5px] font-medium">{first}{d.lines.length > 1 && <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-semibold text-muted-foreground">+{d.lines.length - 1}</span>}</p>
-          <p className="text-[11.5px] text-muted-foreground">{d.lines.length} item{d.lines.length === 1 ? "" : "s"} · {docUnits(d)} units</p>
+          <p className="text-[11.5px] text-muted-foreground">{d.lines.length} SKU{d.lines.length === 1 ? "" : "s"} · {docUnits(d)} item{docUnits(d) === 1 ? "" : "s"}</p>
         </div>
       );
     } },
     { key: "date", pct: 10, header: "Date", render: (d) => <span className="text-muted-foreground">{fmtDate(d.createdAt)}</span> },
-    { key: "by", pct: 10, header: "Created by", render: (d) => <span className="block truncate text-muted-foreground">{d.createdBy || "—"}</span> },
+    { key: "by", pct: 10, header: "Created by", align: "center", render: (d) => <span className="block truncate text-center text-muted-foreground" title={d.createdBy}>{d.createdBy || "—"}</span> },
     { key: "status", pct: 11, header: "Status", align: "center", render: (d) => { const s = META.statuses[d.status]; return <ToneChip tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
     { key: "actions", pct: 18, header: <span className="pr-12">Actions</span>, align: "center", render: (d) => {
       const acts = canTransfer ? META.actions(d.status) : [];
@@ -181,7 +181,7 @@ export default function StockTransferPage() {
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <InvKpi label="Requested" value={count("requested")} icon={ArrowLeftRight} tone="amber" hint="Waiting to be dispatched" />
-        <InvKpi label="In transit" value={count("in_transit")} icon={Truck} tone="sky" hint={`${unitsMoving} units on the way`} />
+        <InvKpi label="In transit" value={count("in_transit")} icon={Truck} tone="sky" hint={`${unitsMoving} item${unitsMoving === 1 ? "" : "s"} on the way`} />
         <InvKpi label="Received" value={count("received")} icon={PackageCheck} tone="emerald" hint="Completed transfers" hintTone="success" />
         <InvKpi label="Movements logged" value={stockMovements.length} icon={SlidersHorizontal} tone="violet" hint="In the movement ledger" />
       </div>

@@ -9,7 +9,7 @@ import {
   LayoutDashboard, Boxes, PlusCircle, BadgeDollarSign, AlertTriangle,
   TrendingUp, ArrowLeftRight, ShieldAlert, BadgeCheck, ScanBarcode, FileSpreadsheet,
   Truck, ClipboardList, Recycle, ClipboardCheck, Smartphone, Undo2,
-  Layers, Wrench, ShoppingCart, CheckSquare, BookOpen, PackageOpen, BarChart3, Settings, UserPlus, type LucideIcon,
+  Wrench, ShoppingCart, CheckSquare, BookOpen, PackageOpen, BarChart3, Settings, UserPlus, type LucideIcon,
 } from "lucide-react";
 import { CAP } from "@/lib/capabilities";
 
@@ -21,6 +21,8 @@ export type InvNavItem = {
   permission?: readonly string[];
   /** Live count chip shown beside the label (computed in the sidebar). */
   badge?: "lowStock";
+  /** Hidden until the shop actually uses the feature (e.g. "units" = at least one item tracks each piece). */
+  needs?: "units";
 };
 
 export type InvNavSection = {
@@ -58,10 +60,9 @@ export const INVENTORY_NAV: InvNavSection[] = [
     icon: Boxes,
     items: [
       { href: "/inventory/item-master", label: "Item Master", icon: Boxes },
-      { href: "/inventory/serials", label: "Serial / IMEI Units", icon: Smartphone },
-      { href: "/inventory/part-grades", label: "Part Grades & Variants", icon: Layers },
+      { href: "/inventory/serials", label: "Unit Register", icon: Smartphone, needs: "units" },
       { href: "/inventory/import-export", label: "Import / Export", icon: FileSpreadsheet },
-      { href: "/inventory/barcode", label: "Barcode & Labels", icon: ScanBarcode },
+      { href: "/inventory/barcode", label: "Barcode Labels", icon: ScanBarcode },
     ],
   },
   {

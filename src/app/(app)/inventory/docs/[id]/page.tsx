@@ -9,9 +9,10 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ClipboardList, FileText, ListChecks, PackageCheck, Pencil, Printer, Trash2 } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
-import { DetailField, DetailHero, DetailSection, SummaryCard } from "@/components/common/detail-page";
+import { DetailField, DetailHero, DetailSection, SectionEditButton, SummaryCard } from "@/components/common/detail-page";
 import { PinnedRail } from "@/components/common/pinned-rail";
 import { Button } from "@/components/ui/button";
+import { QuickEditDrawer, type QuickField } from "@/components/ui/quick-edit-drawer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
 import { ReturnDetail } from "@/components/inventory/vendor-return/return-detail";
@@ -47,6 +48,7 @@ export default function InventoryDocPage() {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editTransfer, setEditTransfer] = useState(false);
+  const [editDetails, setEditDetails] = useState(false);
   const [pending, setPending] = useState<DocAction | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>({});
 
@@ -120,6 +122,14 @@ export default function InventoryDocPage() {
   const itemById = (itemId: string) => inventory.find((i) => i.id === itemId);
   const linkedRef = doc.ref && /^(PO|GRN|DP|RMA|TRF|CNT|WO|OLD|WCL)-/.test(doc.ref) ? (doc.ref.startsWith("WO-") ? `/inventory/loss-damage/${doc.ref}` : `/inventory/docs/${doc.ref}`) : undefined;
   const notes = typeof doc.data.notes === "string" ? doc.data.notes : "";
+  // Fields that can be corrected on the document itself without touching stock or cost (so they stay editable after posting).
+  const str = (k: string) => (typeof doc.data[k] === "string" ? (doc.data[k] as string) : "");
+  const detailFields: QuickField[] = doc.type === "grn"
+    ? [{ key: "billNo", label: "Supplier bill no.", type: "text" }, { key: "receivedBy", label: "Received by", type: "text" }, { key: "deliveryLocation", label: "Delivery location", type: "text" }, { key: "notes", label: "Notes", type: "textarea", rows: 4 }]
+    : doc.type === "purchase_order"
+      ? [{ key: "paymentTerms", label: "Payment terms", type: "text" }, { key: "deliveryLocation", label: "Delivery location", type: "text" }, { key: "terms", label: "Terms and conditions", type: "textarea", rows: 3 }, { key: "notes", label: "Notes", type: "textarea", rows: 3 }]
+      : [];
+  const canEditDetails = detailFields.length > 0 && doc.status !== "cancelled" && allow(can, CAP.inventory.purchase);
 
   return (
     <div className="space-y-6">
@@ -260,12 +270,13 @@ export default function InventoryDocPage() {
             {doc.type === "stock_count" && doc.status === "draft" && !countedAll && <p className="mt-3 text-[12.5px] text-muted-foreground">Enter the counted quantity for every item, save, then submit for approval.</p>}
           </DetailSection>
 
-          <DetailSection icon={ClipboardList} title="Details" accent="neutral">
+          <DetailSection icon={ClipboardList} title="Details" accent="neutral" action={canEditDetails ? <SectionEditButton onClick={() => setEditDetails(true)} /> : undefined}>
             <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
               {doc.type === "transfer" && <DetailField label="From store" value={String(doc.data.fromStore ?? itemById(doc.lines[0]?.itemId ?? "")?.store ?? "—")} flat />}
               <DetailField label={meta.partyLabel} value={doc.party || "—"} flat />
               <DetailField label="Linked record" value={linkedRef ? <Link href={linkedRef} className="font-semibold text-[#4361EE] hover:underline">{doc.ref}</Link> : doc.ref || "—"} flat />
               {doc.type === "write_off" && <DetailField label="Location" value={String(doc.data.location ?? "—")} flat />}
+              {detailFields.filter((f) => f.key !== "notes").map((f) => <DetailField key={f.key} label={f.label} value={str(f.key) || "—"} flat />)}
               <DetailField label="Created by" value={doc.createdBy || "—"} flat />
               <DetailField label="Last updated" value={fmtDate(doc.updatedAt)} flat />
             </div>
@@ -304,6 +315,12 @@ export default function InventoryDocPage() {
         </PinnedRail>
       </div>
 
+      {editDetails && (
+        <QuickEditDrawer open title={`Edit ${doc.id}`} subtitle="Quantities, prices and stock are locked once a document is saved; change those on a draft." fields={detailFields} width="max-w-md"
+          initialValues={Object.fromEntries(detailFields.map((f) => [f.key, str(f.key)]))}
+          onSave={async (v) => { if (await saveDoc({ ...doc, data: { ...doc.data, ...v } })) { toast.success("Details updated"); setEditDetails(false); } }}
+          onClose={() => setEditDetails(false)} />
+      )}
       {doc.type === "transfer" && <StockTransferDialog open={editTransfer} editDoc={doc} onClose={() => setEditTransfer(false)} />}
       <ConfirmDialog
         open={!!pending}

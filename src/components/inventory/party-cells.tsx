@@ -34,7 +34,7 @@ export function VendorBox({ name, sub }: { name: string; sub?: string }) {
   );
 }
 
-/** Items of a document: first item name (+N more) and "N items · M units". Click opens the full list of items. */
+/** Items of a document: first item name (+N more) and "N SKUs · M items". Click opens the full list of items. */
 export function ItemsBox({ lines, units, docId, showCost = false }: { lines: DocLine[]; units?: number; docId?: string; showCost?: boolean }) {
   const [open, setOpen] = useState(false);
   const { can } = usePermissions();
@@ -47,21 +47,21 @@ export function ItemsBox({ lines, units, docId, showCost = false }: { lines: Doc
     <>
       <div onClick={(e) => { e.stopPropagation(); if (lines.length) setOpen(true); }} role={lines.length ? "button" : undefined} tabIndex={lines.length ? 0 : undefined}
         onKeyDown={(e) => { if (lines.length && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); setOpen(true); } }}
-        aria-label={lines.length ? `View all ${lines.length} items` : undefined} className={cn(lines.length && "cursor-pointer transition hover:[&>div]:border-violet-300 hover:[&>div]:shadow-sm")}>
+        aria-label={lines.length ? `View all ${lines.length} SKUs` : undefined} className={cn(lines.length && "cursor-pointer transition hover:[&>div]:border-violet-300 hover:[&>div]:shadow-sm")}>
         <Box tone="items" title="Click to see every item">
           <span className="line-clamp-2 break-words text-[13.5px] font-semibold leading-snug text-foreground">
             {first}{names.length > 1 && <span className="ml-1.5 whitespace-nowrap rounded-full bg-white px-1.5 py-0.5 align-middle text-[10.5px] font-semibold text-violet-700 ring-1 ring-violet-200">+{names.length - 1}</span>}
           </span>
-          <span className="max-w-full truncate text-[11px] text-muted-foreground">{names.length} item{names.length === 1 ? "" : "s"}{units != null ? ` · ${units} units` : ""}</span>
+          <span className="max-w-full truncate text-[11px] text-muted-foreground">{names.length} SKU{names.length === 1 ? "" : "s"}{units != null ? ` · ${units} item${units === 1 ? "" : "s"}` : ""}</span>
         </Box>
       </div>
-      <RoxCenteredForm open={open} onClose={() => setOpen(false)} icon={Boxes} width="max-w-3xl" title={docId ? `Items in ${docId}` : "Items"} subtitle={`${lines.length} item${lines.length === 1 ? "" : "s"} · ${qty} unit${qty === 1 ? "" : "s"}${costVisible ? ` · ${formatINR(value)}` : ""}`}
+      <RoxCenteredForm open={open} onClose={() => setOpen(false)} icon={Boxes} width="max-w-3xl" title={docId ? `Items in ${docId}` : "Items"} subtitle={`${lines.length} SKU${lines.length === 1 ? "" : "s"} · ${qty} item${qty === 1 ? "" : "s"}${costVisible ? ` · ${formatINR(value)}` : ""}`}
         footer={<div className="flex justify-end"><Button variant="outline" onClick={() => setOpen(false)}>Close</Button></div>}>
         <div className="overflow-hidden rounded-xl border border-border">
           <table className="w-full table-fixed text-[13px]">
             <colgroup><col style={{ width: 40 }} /><col />{lines.some((l) => l.unit) && <col style={{ width: "20%" }} />}<col style={{ width: 70 }} />{costVisible && <col style={{ width: 100 }} />}{costVisible && <col style={{ width: 110 }} />}</colgroup>
             <thead><tr className="bg-[#EEF1FD] text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">
-              <th className="px-3 py-3 text-center">#</th><th className="px-3 py-3 text-left">Item</th>{lines.some((l) => l.unit) && <th className="px-3 py-3 text-center">Item ID</th>}<th className="px-3 py-3 text-center">Qty</th>
+              <th className="px-3 py-3 text-center">#</th><th className="px-3 py-3 text-left">SKU / Item</th>{lines.some((l) => l.unit) && <th className="px-3 py-3 text-center">Unit ID</th>}<th className="px-3 py-3 text-center">Qty</th>
               {costVisible && <th className="px-3 py-3 text-center">Unit cost</th>}{costVisible && <th className="px-3 py-3 text-center">Total</th>}</tr></thead>
             <tbody>
               {lines.map((l, i) => (

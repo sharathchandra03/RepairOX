@@ -112,7 +112,7 @@ export default function PurchaseOrderEditorPage() {
   const canAddVendor = allow(can, CAP.inventory.vendors);
 
   // ?edit=PO-0007 (read once on mount; window avoids a Suspense boundary for useSearchParams).
-  useEffect(() => { setEditId(new URLSearchParams(window.location.search).get("edit")); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search); setEditId(q.get("edit")); const v = q.get("vendor"); if (v) setVendorName(v); }, []);   // ?vendor= comes from the supplier page
   const editing: InvDoc | undefined = editId ? getDoc(editId) : undefined;
 
   useEffect(() => {
@@ -467,11 +467,11 @@ export default function PurchaseOrderEditorPage() {
       </div>
 
       <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => setVendorName(v.name)} />
-      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} onCreated={(item) => { addItem(item); setAddOpen(false); }} />
+      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} purchase onCreated={(item, buy) => { addItem(item, buy?.qty || 1); if (buy?.unitCost) setLines((p) => p.map((l) => (l.itemId === item.id ? { ...l, unitCost: buy.unitCost } : l))); setAddOpen(false); }} />
       {/* Action bar (sits at the end of the page, not pinned) */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[#4361EE]/20 bg-card px-5 py-3 shadow-card">
         <div className="flex items-center gap-4 text-[13px]">
-          <span className="text-muted-foreground">{lines.length} item{lines.length === 1 ? "" : "s"} · {lines.reduce((n, l) => n + (l.qty || 0), 0)} units</span>
+          <span className="text-muted-foreground">{lines.length} SKU{lines.length === 1 ? "" : "s"} · {lines.reduce((n, l) => n + (l.qty || 0), 0)} items</span>
           <span className="font-display text-[18px] font-extrabold tabular-nums text-[#4361EE]">{formatINR(totals.grandTotal)}</span>
           {!canSave && !saving && <span className="hidden text-[12px] text-amber-600 sm:inline">{!vendorName ? "Choose a supplier to continue" : lines.length === 0 ? "Add at least one item" : "Fix the highlighted quantities"}</span>}
         </div>

@@ -4,6 +4,7 @@
    returns and warranty claims. */
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Plus, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/common/can";
@@ -27,6 +28,7 @@ import { vendorSummaries } from "@/lib/supplier-payables";
 const blank = (id: string): Vendor => ({ id, name: "", contactPerson: "", phone: "", email: "", gstNumber: "", address: "", paymentTerms: "", leadTimeDays: undefined, notes: "", active: true });
 
 export default function VendorsPage() {
+  const router = useRouter();
   const { vendors, docs, newVendorId, removeVendors } = useInventoryOps();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { can } = usePermissions();
@@ -113,12 +115,12 @@ export default function VendorsPage() {
         fill
         selectable={canManage} selected={selected} onSelectedChange={setSelected} selectLabel="Select all suppliers"
         columns={columns} rows={rows} rowKey={(v) => v.id} itemLabel="vendor"
-        onRowClick={canManage ? (v) => setEdit(v) : undefined}
+        onRowClick={(v) => router.push(`/inventory/vendors/${encodeURIComponent(v.id)}`)}
         emptyTitle="No vendors yet" emptyHint="Add your first vendor to start raising purchase orders."
         resetKey={`${query}|${status}|${balance}|${dateF.key}`}
       />
 
-      <AddVendorModal open={!!edit} vendor={edit} onClose={() => setEdit(null)} />
+      <AddVendorModal open={!!edit} vendor={edit} onClose={() => setEdit(null)} onSaved={(v) => router.push(`/inventory/vendors/${encodeURIComponent(v.id)}`)} />
     </div>
   );
 }

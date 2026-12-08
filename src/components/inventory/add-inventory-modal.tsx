@@ -47,12 +47,15 @@ export function AddInventoryModal({
   /** Prefill the item name (e.g. the term the user just searched for). */
   initialName,
   initialValues,
+  purchase = false,
 }: {
   open: boolean;
   onClose: () => void;
   /** Fired after a successful create with the persisted item, so the caller can
    *  add it as an invoice line item. */
-  onCreated?: (item: InventoryItem) => void;
+  onCreated?: (item: InventoryItem, purchase?: { qty: number; unitCost: number }) => void;
+  /** Opened from Direct Purchase / PO: quantity + cost go to the purchase line, not to opening stock. */
+  purchase?: boolean;
   initialName?: string;
   /** Prefill more fields (SKU, selling price, category, brand/model…). */
   initialValues?: Partial<InventoryFormValues>;
@@ -95,7 +98,10 @@ export function AddInventoryModal({
       toast.error("Please fill the required fields highlighted in red.");
       return;
     }
-    const err = validateInventoryForm(values);
+    // Purchase flow: the quantity/cost belong to the purchase line. Strip them so no opening stock is posted.
+    const buying = purchase ? { qty: Math.max(0, Math.floor(Number(values.currentStock || 0))), unitCost: Number(values.openingUnitCost !== "" ? values.openingUnitCost : values.costPrice || 0) } : undefined;
+    const toSave = purchase ? { ...values, currentStock: "", openingUnitCost: "" } : values;
+    const err = validateInventoryForm(toSave);
     if (err) { toast.error(err); return; }
     setSaving(true);
     try {
@@ -104,10 +110,10 @@ export function AddInventoryModal({
       // post_opening_stock RPC (ledger layer + Inward movement + master balance),
       // exactly like the Inventory → Add Item page. A cost-authorized creator
       // also forwards `cost`. Services never produce an opening layer.
-      const { item, cost, opening } = buildInventoryItem(values);
+      const { item, cost, opening } = buildInventoryItem(toSave);
       await addInventoryItem(item, { cost, opening });
       toast.success(`${item.name} added to Inventory Master`);
-      onCreated?.(item);
+      onCreated?.(item, buying);
       onClose();
     } catch (e) {
       toast.error("Couldn't create inventory item. Please try again.");
@@ -136,7 +142,7 @@ export function AddInventoryModal({
         </>
       }
     >
-      <InventoryItemFields values={values} onChange={patch} canEdit={canCreate} invalidFields={invalid} />
+      <InventoryItemFields values={values} onChange={patch} canEdit={canCreate} invalidFields={invalid} purchaseMode={purchase} />
     </RoxCenteredForm>
   );
 }

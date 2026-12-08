@@ -20,6 +20,8 @@ import { useInvDateFilter } from "@/components/inventory/inv-date-strip";
 import { InvKpi, InvPageHeader, StatusTabs } from "@/components/inventory/inv-ui";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { ActiveFilterChip } from "@/components/ui/rox-filter";
+import { BackPill } from "@/components/common/back-pill";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { usePayables } from "@/lib/payables-context";
@@ -37,7 +39,7 @@ type Tab = "suppliers" | "invoices" | "proformas" | "payments" | "awaiting" | "a
 export default function PayablesPage() {
   const router = useRouter();
   const { can } = usePermissions();
-  const { docs } = useInventoryOps();
+  const { docs, vendors } = useInventoryOps();
   const { bills, payments, allocations, refunds, accounts, ready, voidPayment } = usePayables();
   const canView = allow(can, CAP.payables.view);
   const canRecord = allow(can, CAP.payables.record);
@@ -45,6 +47,8 @@ export default function PayablesPage() {
   const canVoid = allow(can, CAP.payables.void);
   const [tab, setTab] = useState<Tab>("suppliers");
   const [query, setQuery] = useState("");
+  // ?supplier=NAME (from a supplier page → View Ledger) narrows every list to that one supplier.
+  const [supplier, setSupplier] = useState("");
   const dateF = useInvDateFilter();
   const [billOpen, setBillOpen] = useState(false);
   const [billPre, setBillPre] = useState<BillPrefill | undefined>();
@@ -60,19 +64,21 @@ export default function PayablesPage() {
     const kind = q.get("new");
     if (kind && canRecord) { setBillPre({ kind: kind === "credit" ? "credit_note" : (kind as BillPrefill["kind"]), vendorName: q.get("vendor") ?? "", poRef: q.get("po") ?? "", grnRefs: (q.get("grn") ?? "").split(",").filter(Boolean), proformaId: q.get("proforma") ?? "", returnRef: q.get("return") ?? "", settleAs: q.get("settle") === "refund" ? "refund" : "offset", total: Number(q.get("total")) || undefined }); setBillOpen(true); }
     else if (q.get("pay") && canPay) { setPayPre({ vendorName: q.get("vendor") ?? "", poRef: q.get("po") ?? "", proformaId: q.get("proforma") ?? "", billId: q.get("bill") ?? "" }); setPayOpen(true); }
+    if (q.get("supplier")) { setSupplier(q.get("supplier") ?? ""); if (!q.get("tab")) setTab("invoices"); }
     if (q.get("tab")) setTab(q.get("tab") as Tab);
   }, [canRecord, canPay]);
 
-  const summaries = useMemo(() => vendorSummaries(bills, payments, allocations, docs, now, refunds), [bills, payments, allocations, docs, now, refunds]); // eslint-disable-line react-hooks/exhaustive-deps
-  const awaiting = useMemo(() => unbilledReceipts(docs, bills), [docs, bills]);
+  const inSup = (name: string) => !supplier || name.trim().toLowerCase() === supplier.trim().toLowerCase();
+  const summaries = useMemo(() => vendorSummaries(bills, payments, allocations, docs, now, refunds).filter((s) => inSup(s.vendor)), [bills, payments, allocations, docs, now, refunds, supplier]); // eslint-disable-line react-hooks/exhaustive-deps
+  const awaiting = useMemo(() => unbilledReceipts(docs, bills).filter((d) => inSup(d.party)), [docs, bills, supplier]); // eslint-disable-line react-hooks/exhaustive-deps
   // The date strip scopes the lists (by the document date, payment date or goods-received date). Balances at the top are always "as of today".
-  const invoices = bills.filter((b) => (b.kind === "invoice" || b.kind === "credit_note") && dateF.matches(b.billDate));
-  const proformas = bills.filter((b) => b.kind === "proforma" && dateF.matches(b.billDate));
-  const paymentsF = payments.filter((p) => dateF.matches(p.paidAt));
+  const invoices = bills.filter((b) => (b.kind === "invoice" || b.kind === "credit_note") && inSup(b.vendorName) && dateF.matches(b.billDate));
+  const proformas = bills.filter((b) => b.kind === "proforma" && inSup(b.vendorName) && dateF.matches(b.billDate));
+  const paymentsF = payments.filter((p) => inSup(p.vendorName) && dateF.matches(p.paidAt));
   const awaitingF = awaiting.filter((d) => dateF.matches(d.createdAt));
   const sum = (f: (s: VendorSummary) => number) => summaries.reduce((n, s) => n + f(s), 0);
   const refundDue = sum((s) => s.refundDue); const owed = sum((s) => s.outstanding), overdue = sum((s) => s.overdue), unbilled = sum((s) => s.unbilled), held = sum((s) => s.advances + s.credits);
-  const dueSoon = bills.filter((b) => b.kind === "invoice" && billOutstanding(b, allocations) > 0 && b.dueDate && new Date(b.dueDate).getTime() >= now - 86_400_000 && new Date(b.dueDate).getTime() <= now + 7 * 86_400_000).reduce((n, b) => n + billOutstanding(b, allocations), 0);
+  const dueSoon = bills.filter((b) => b.kind === "invoice" && inSup(b.vendorName) && billOutstanding(b, allocations) > 0 && b.dueDate && new Date(b.dueDate).getTime() >= now - 86_400_000 && new Date(b.dueDate).getTime() <= now + 7 * 86_400_000).reduce((n, b) => n + billOutstanding(b, allocations), 0);
 
   const datedTab = tab === "invoices" || tab === "proformas" || tab === "payments" || tab === "awaiting";
   const q = query.trim().toLowerCase();
@@ -141,13 +147,14 @@ export default function PayablesPage() {
   if (!canView) return <NoPermission title="Supplier payables" subtitle="Ask an administrator for the View Payables permission." />;
   return (
     <div className="rox-lock-root space-y-4">
+      {supplier && vendors.some((v) => inSup(v.name)) && <BackPill href={`/inventory/vendors/${encodeURIComponent(vendors.find((v) => inSup(v.name))!.id)}`} label="Back to Supplier" />}
       <InvPageHeader icon={HandCoins} title="Payables" subtitle="What you owe suppliers: proformas, invoices, advances and payments, linked to purchase orders and goods received"
         actions={<>
           {canRecord && <Button variant="outline" className="gap-2" onClick={() => openBill({ kind: "invoice" })}><Receipt className="h-4 w-4" />Record supplier bill</Button>}
           {canPay && <Button className="gap-2" onClick={() => openPay({})}><Wallet className="h-4 w-4" />Record payment</Button>}
         </>} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <InvKpi label="Invoices owed" value={formatINR(owed)} icon={Receipt} tone="brand" hint={`${bills.filter((b) => b.kind === "invoice" && billOutstanding(b, allocations) > 0).length} unpaid`} />
+        <InvKpi label="Invoices owed" value={formatINR(owed)} icon={Receipt} tone="brand" hint={`${bills.filter((b) => b.kind === "invoice" && inSup(b.vendorName) && billOutstanding(b, allocations) > 0).length} unpaid`} />
         <InvKpi label="Overdue" value={formatINR(overdue)} icon={AlertTriangle} tone={overdue ? "rose" : "emerald"} hint={overdue ? "Pay these first" : "Nothing late"} hintTone={overdue ? "danger" : "success"} />
         <InvKpi label="Due in 7 days" value={formatINR(dueSoon)} icon={ClipboardList} tone="amber" hint="Plan this week's payments" />
         <InvKpi label="Advances & credits" value={formatINR(held)} icon={Wallet} tone="emerald" hint={refundDue > 0 ? `Held · ${formatINR(refundDue)} refund due from suppliers` : "Held, not yet applied"} />
@@ -155,6 +162,7 @@ export default function PayablesPage() {
       </div>
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
+        {supplier && <ActiveFilterChip label="Supplier" value={supplier} onClear={() => { setSupplier(""); window.history.replaceState(null, "", "/accounts/payables"); }} />}
         {datedTab && dateF.strip}
         <StatusTabs<Tab> value={tab} onChange={setTab} options={[
           { value: "suppliers", label: `Suppliers (${summaries.length})` }, { value: "invoices", label: `Invoices (${invoices.length})` }, { value: "proformas", label: `Proformas (${proformas.length})` },

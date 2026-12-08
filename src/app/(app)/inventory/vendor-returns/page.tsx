@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Undo2 } from "lucide-react";
+import { Eye, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { TableSearch } from "@/components/common/table-utility-bar";
@@ -15,7 +15,8 @@ import { toast } from "@/components/ui/toaster";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
 import { useInvDateFilter } from "@/components/inventory/inv-date-strip";
 import { InvPageHeader, StatusTabs, useInventoryScope } from "@/components/inventory/inv-ui";
-import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ToneStatus, fmtDate } from "@/components/inventory/doc-ui";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
@@ -29,6 +30,7 @@ export default function PurchaseReturnsPage() {
   const router = useRouter();
   const { can } = usePermissions();
   const { docsOfType, ready, removeDoc } = useInventoryOps();
+  const [deleteDoc, setDeleteDoc] = useState<InvDoc | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { inventory } = useInventoryScope();
   const dateF = useInvDateFilter();
@@ -56,6 +58,7 @@ export default function PurchaseReturnsPage() {
     });
   }, [base, tab, reason, store, settle, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const canCreate = allow(can, CAP.vendorReturn.create);
   const columns: InvColumn<InvDoc>[] = [
     { key: "id", pct: 9, header: "Return ID", render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="whitespace-nowrap font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
     { key: "date", pct: 9, header: "Created", render: (d) => <span className="whitespace-nowrap font-medium text-foreground/80">{fmtDate(d.createdAt)}</span> },
@@ -66,10 +69,22 @@ export default function PurchaseReturnsPage() {
     { key: "res", pct: 12, header: "Resolution", render: (d) => <span className="block truncate font-medium text-foreground/80">{d.data.resolution ? resolutionLabel(String(d.data.resolution)) : "—"}</span> },
     { key: "est", pct: 9, header: "Est. value", align: "right", render: (d) => { const t = returnTotals(d.lines); return <span className="whitespace-nowrap font-semibold tabular-nums">{t.total > 0 ? formatINR(t.total) : "—"}</span>; } },
     { key: "settled", pct: 8, header: "Settled", align: "right", render: (d) => { const t = returnTotals(d.lines); return <span className="tabular-nums text-muted-foreground">{t.settled > 0 ? formatINR(t.settled) : "—"}</span>; } },
-    { key: "status", pct: 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneChip tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
-    { key: "by", pct: 10, header: "Created by", render: (d) => <span className="block truncate font-medium text-foreground/80">{d.createdBy || "—"}</span> },
+    { key: "status", pct: 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneStatus tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
+    { key: "by", pct: 10, header: "Created by", align: "center", render: (d) => <span className="block truncate text-center font-medium text-foreground/80" title={d.createdBy}>{d.createdBy || "—"}</span> },
+    { key: "actions", pct: 9, align: "center", header: "Actions", render: (d) => {
+      const slot = "grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-[#4361EE]/40 hover:text-[#4361EE]";
+      const gap = <span aria-hidden className="h-8 w-8 shrink-0" />;
+      const draft = d.status === "draft" && canCreate;
+      // View · edit (draft) · delete (draft). Print and the rest of the lifecycle are on the view page.
+      return (
+        <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <button className={slot} title="View" aria-label={`View ${d.id}`} onClick={() => router.push(`/inventory/docs/${encodeURIComponent(d.id)}`)}><Eye className="h-4 w-4" /></button>
+          {draft && isV2(d) ? <button className={slot} title="Edit draft" aria-label={`Edit ${d.id}`} onClick={() => router.push(`/inventory/vendor-returns/new?edit=${encodeURIComponent(d.id)}`)}><Pencil className="h-4 w-4" /></button> : gap}
+          {draft ? <button className={`${slot} hover:!border-rose-300 hover:!text-rose-600`} title="Delete draft" aria-label={`Delete ${d.id}`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" /></button> : gap}
+        </div>
+      );
+    } },
   ];
-  const canCreate = allow(can, CAP.vendorReturn.create);
 
   return (
     <div className="rox-lock-root space-y-4">
@@ -100,10 +115,12 @@ export default function PurchaseReturnsPage() {
           note="only drafts can be deleted; submitted returns are cancelled from their page" onClear={() => setSelected(new Set())}
           onDelete={async () => { for (const d of drafts) await removeDoc(d.id); setSelected(new Set()); toast.success(`${drafts.length} deleted`); }} />;
       })()}
-      <InvTable fill minWidth={1560} columns={columns} rows={rows} rowKey={(d) => d.id} selectable={canCreate} selected={selected} onSelectedChange={setSelected} selectLabel="Select all purchase returns" onRowClick={(d) => router.push(`/inventory/docs/${d.id}`)}
+      <InvTable fill minWidth={1680} columns={columns} rows={rows} rowKey={(d) => d.id} selectable={canCreate} selected={selected} onSelectedChange={setSelected} selectLabel="Select all purchase returns" onRowClick={(d) => router.push(`/inventory/docs/${d.id}`)}
         resetKey={`${tab}|${query}|${reason}|${store}|${settle}|${dateF.key}`} emptyTitle={ready ? "No purchase returns yet" : "Loading…"}
         emptyHint={ready ? "Use “New Purchase Return” to send stock back to a vendor." : undefined} itemLabel="purchase return" />
       {dateF.picker}
+      <ConfirmDialog open={!!deleteDoc} title={`Delete ${deleteDoc?.id ?? ""}?`} description="Only drafts can be deleted. Nothing has left stock yet." confirmLabel="Delete" onClose={() => setDeleteDoc(null)}
+        onConfirm={async () => { const d = deleteDoc; setDeleteDoc(null); if (d) { await removeDoc(d.id); toast.success(`${d.id} deleted`); } }} />
     </div>
   );
 }

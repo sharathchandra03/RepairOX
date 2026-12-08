@@ -134,6 +134,12 @@ export const WARRANTY_CHOICES = [
   { label: "None", value: "" }, { label: "1 mo", value: "1" }, { label: "3 mo", value: "3" },
   { label: "6 mo", value: "6" }, { label: "1 yr", value: "12" }, { label: "2 yr", value: "24" },
 ];
+/** Supplier warranty on a part. "0" = Testing only (checked on receipt, no cover after); anything else is months. */
+export const PART_WARRANTY_CHOICES = [
+  { label: "Testing", desc: "Test period only", value: "0" }, { label: "1 M", desc: "1 month", value: "1" }, { label: "3 M", desc: "3 months", value: "3" },
+  { label: "1 Y", desc: "12 months", value: "12" },
+];
+const partWarrantyText = (v: string) => (v === "" ? "" : v === "0" ? "Testing only" : Number(v) % 12 === 0 && Number(v) >= 12 ? `${Number(v) / 12} year${Number(v) === 12 ? "" : "s"}` : `${v} month${v === "1" ? "" : "s"}`);
 const JOB_PRESETS = [
   { label: "30 min", d: "", h: "", m: "30" }, { label: "1 hr", d: "", h: "1", m: "" },
   { label: "2 hr", d: "", h: "2", m: "" }, { label: "1 day", d: "1", h: "", m: "" },
@@ -150,7 +156,7 @@ export function emptyInventoryForm(): InventoryFormValues {
     hsn: "", tax: "0", costTax: "0",
     trackStock: true, currentStock: "", openingUnitCost: "", minStock: "", maxStock: "", store: "",
     mode: "Both",
-    condition: "", physicalLocation: "", warrantyMonths: "", trackUnits: true, suppliers: [],
+    condition: "", physicalLocation: "", warrantyMonths: "", trackUnits: false, suppliers: [],
     jobDays: "", jobHours: "", jobMins: "", flagNote: "", attachedParts: [],
     showOnPos: true, showOnWidget: true, billing: "fixed",
     promoPrice: "", promoStart: "", promoEnd: "", minPrice: "", commissionType: "none", commissionValue: "", groupPrices: {}, images: [],
@@ -203,7 +209,7 @@ export function inventoryFormFromItem(item: InventoryItem, suppliers: ItemSuppli
     mode: item.mode || "Both",
     condition: item.condition ?? "",
     physicalLocation: item.physicalLocation ?? "",
-    warrantyMonths: item.warrantyMonths ? String(item.warrantyMonths) : "",
+    warrantyMonths: item.warrantyMonths != null ? String(item.warrantyMonths) : "",
     trackUnits: !!item.trackUnits,
     suppliers: sup,
     jobDays: numStr(Math.floor(mins / 1440)), jobHours: numStr(Math.floor((mins % 1440) / 60)), jobMins: numStr(mins % 60),
@@ -619,6 +625,9 @@ export function InventoryItemFields({
    *  opening balance can be established here. The invoice-side Add Inventory
    *  modal sets this — invoice flows never establish stock (FR-8/AC-9). */
   hideOpeningStock = false,
+  /** Item is being created from a purchase (Direct Purchase / PO). The quantity and cost typed
+   *  here become the purchase LINE; stock is added only when that purchase is received. */
+  purchaseMode = false,
   /** When true the Item Type control is read-only (edit mode). item_kind is a
    *  PERMANENT identity: the per-org PRT-/SRV- code is kind-specific and never
    *  re-stamped on update, so a kind flip would strand the code's identity. The
@@ -635,6 +644,7 @@ export function InventoryItemFields({
   onChange: (patch: Partial<InventoryFormValues>) => void;
   canEdit?: boolean;
   hideOpeningStock?: boolean;
+  purchaseMode?: boolean;
   lockItemType?: boolean;
   hideLockedItemType?: boolean;
   invalidFields?: Set<InventoryFieldKey>;
@@ -661,6 +671,9 @@ export function InventoryItemFields({
   const isService = values.kind === "service";
   const bad = (k: InventoryFieldKey) => invalidFields?.has(k) ?? false;
   const set = (patch: Partial<InventoryFormValues>) => onChange(patch);
+  // Custom warranty: on while the user picked it, or when a saved value isn't one of the presets.
+  const [customWarrantyOn, setCustomWarranty] = useState(false);
+  const customWarranty = customWarrantyOn || (values.warrantyMonths !== "" && !PART_WARRANTY_CHOICES.some((w) => w.value === values.warrantyMonths));
 
   /* Brand / Model pickers write ONE "Brand · Model" string (the existing format). */
   const [brand, ...modelParts] = values.brandModel.split(" · ");
@@ -959,7 +972,7 @@ export function InventoryItemFields({
                   checked={values.trackUnits && values.trackStock}
                   disabled={!values.trackStock}
                   onChange={(v) => set({ trackUnits: v })}
-                  title="Unit ID for every piece"
+                  title="Track each piece (Unit ID)"
                   summary={values.trackUnits && values.trackStock ? "Each piece gets an ID, oldest used first" : "Quantity only, no per-piece IDs"}
                   hint="Turn on for high-value or serial-numbered parts (phones, logic boards, screens you may claim on). Each piece received gets an ID like your SKU plus a number (IPH-0802-U0001), with an optional serial / IMEI. When the part goes on a ticket or invoice, the oldest unit is used first. Turn it off for bulk parts such as screws or tape."
                 />
@@ -975,7 +988,7 @@ export function InventoryItemFields({
                   <div className="space-y-3.5 p-3.5">
                     <Grid>
                       {!hideOpeningStock && (
-                        <Field label={isEdit ? "On hand" : "Opening qty"} hint={isEdit ? "Stock changes only through Receive Stock, Stock Audit or a bill. It can't be typed here." : "Pieces already in your hands today."} className={C3}>
+                        <Field label={isEdit ? "On hand" : purchaseMode ? "Quantity buying now" : "Quantity in stock now"} hint={isEdit ? "Stock changes only through Receive Stock, Stock Audit or a bill. It can't be typed here." : purchaseMode ? "How many pieces you are buying on this purchase. Stock is added when the purchase is received." : "How many pieces you have on the shelf today. Buying new stock instead? Leave this empty and add it through Direct Purchase or a Purchase Order."} className={C3}>
                           <Input type="number" inputMode="numeric" value={values.currentStock} onChange={(e) => set({ currentStock: e.target.value })} placeholder="0" disabled={isEdit} />
                         </Field>
                       )}
@@ -986,7 +999,7 @@ export function InventoryItemFields({
                         <Input type="number" inputMode="numeric" value={values.maxStock} onChange={(e) => set({ maxStock: e.target.value })} placeholder="0" />
                       </Field>
                       {!hideOpeningStock && !isEdit && canViewCost && (
-                        <Field label="Opening unit cost" hint="Buying price per piece of the opening stock. Leave blank to use the Cost price. It becomes the item's latest cost." className={C3}>
+                        <Field label="Cost per piece" hint={purchaseMode ? "What you pay for each piece on this purchase. Leave blank to use the Cost price." : "Buying price per piece of the stock you have now. Leave blank to use the Cost price. It becomes the item's latest cost."} className={C3}>
                           <Input type="number" inputMode="decimal" value={values.openingUnitCost} onChange={(e) => set({ openingUnitCost: e.target.value })} placeholder={values.costPrice !== "" ? values.costPrice : "0"} disabled={!canEditCost} iconLeft={money} />
                         </Field>
                       )}
@@ -1026,8 +1039,8 @@ export function InventoryItemFields({
                   <div className="flex items-center gap-3 rounded-xl border border-[#B3BFF6]/60 bg-[#EEF1FD]/60 px-3.5 py-2.5 text-[12.5px]">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60"><Hash className="h-4 w-4" /></span>
                     {openingQty >= 1 && Number.isInteger(openingQty)
-                      ? <div className="min-w-0"><p className="font-semibold">{openingQty} Unit ID{openingQty === 1 ? "" : "s"} will be created on save</p><p className="truncate font-mono text-[11.5px] text-muted-foreground">{unitCode}-U0001{openingQty > 1 && <> → {unitCode}-U{pad(openingQty)}</>}</p></div>
-                      : <p className="text-muted-foreground">Enter an opening quantity to create its Unit IDs now. Otherwise they are created each time you receive stock.</p>}
+                      ? <div className="min-w-0"><p className="font-semibold">{openingQty} Unit ID{openingQty === 1 ? "" : "s"} will be created {purchaseMode ? "when this purchase is received" : "on save"}</p><p className="truncate font-mono text-[11.5px] text-muted-foreground">{unitCode}-U0001{openingQty > 1 && <> → {unitCode}-U{pad(openingQty)}</>}</p></div>
+                      : <p className="text-muted-foreground">Enter the quantity to create its Unit IDs now. Otherwise they are created each time you receive stock.</p>}
                   </div>
                 )}
               </>
@@ -1076,41 +1089,52 @@ export function InventoryItemFields({
                 </div>
               </div>
 
-              {/* Warranty — one connected strip + a plain-language summary */}
+              {/* Warranty: same tile style as Condition so both boxes line up */}
               <div className="rounded-xl border border-border bg-muted/20 p-3.5">
                 <div className="mb-2.5 flex items-center gap-2">
                   <span className="grid h-6 w-6 place-items-center rounded-md bg-teal-50 text-teal-600 ring-1 ring-inset ring-teal-200"><ShieldCheck className="h-3.5 w-3.5" /></span>
                   <Label className="leading-tight">Warranty from supplier</Label>
-                  <InfoHint content="How long the part is covered when you sell it." label="About Warranty from supplier" />
+                  <InfoHint content="How long the part is covered when you sell it. Testing means it is only covered for a test period, with no cover after. Tap the selected one again to clear it." label="About Warranty from supplier" />
+                  {values.warrantyMonths !== "" && <span className="ml-auto rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700 ring-1 ring-inset ring-teal-200">{partWarrantyText(values.warrantyMonths)}</span>}
                 </div>
-                <div role="radiogroup" aria-label="Warranty" className="grid grid-cols-6 overflow-hidden rounded-lg border border-input bg-card">
-                  {WARRANTY_CHOICES.map((w, i) => {
-                    const on = values.warrantyMonths === w.value;
+                <div role="radiogroup" aria-label="Warranty" className="grid grid-cols-3 gap-2">
+                  {PART_WARRANTY_CHOICES.map((w) => {
+                    const on = !customWarranty && values.warrantyMonths === w.value;
                     return (
-                      <button
-                        key={w.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        disabled={!canEdit}
-                        onClick={() => set({ warrantyMonths: w.value })}
+                      <button key={w.value} type="button" role="radio" aria-checked={on} disabled={!canEdit}
+                        onClick={() => { setCustomWarranty(false); set({ warrantyMonths: on ? "" : w.value }); }}
                         className={cn(
-                          "h-9 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4361EE]/40 disabled:cursor-not-allowed",
-                          i > 0 && "border-l border-input",
-                          on ? "bg-[#4361EE] text-white" : "text-foreground hover:bg-[#EEF1FD]",
-                        )}
-                      >
-                        {w.label}
+                          "relative rounded-lg border bg-card px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40 disabled:cursor-not-allowed disabled:opacity-60",
+                          on ? "border-[#4361EE] bg-[#EEF1FD] shadow-sm" : "border-input hover:border-[#4361EE]/50",
+                        )}>
+                        <span className={cn("block text-[12.5px] font-semibold", on ? "text-[#4361EE]" : "text-foreground")}>{w.label}</span>
+                        <span className="block truncate text-[10.5px] text-muted-foreground">{w.desc}</span>
+                        {on && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#4361EE]" />}
                       </button>
                     );
                   })}
+                  <div role="radio" aria-checked={customWarranty} tabIndex={canEdit ? 0 : -1} aria-disabled={!canEdit}
+                    onClick={() => { if (!canEdit || customWarranty) return; setCustomWarranty(true); set({ warrantyMonths: "" }); }}
+                    onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); if (canEdit && !customWarranty) { setCustomWarranty(true); set({ warrantyMonths: "" }); } } }}
+                    className={cn(
+                      "relative col-span-2 flex cursor-pointer items-center gap-3 rounded-lg border bg-card px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40",
+                      customWarranty ? "border-[#4361EE] bg-[#EEF1FD] shadow-sm" : "border-input hover:border-[#4361EE]/50", !canEdit && "cursor-not-allowed opacity-60",
+                    )}>
+                    <div className="min-w-0">
+                      <span className={cn("block text-[12.5px] font-semibold", customWarranty ? "text-[#4361EE]" : "text-foreground")}>Custom</span>
+                      <span className="block truncate text-[10.5px] text-muted-foreground">Enter months</span>
+                    </div>
+                    {customWarranty && (
+                      <div className="ml-auto flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        <input type="number" min={1} max={120} autoFocus aria-label="Warranty in months" disabled={!canEdit} value={values.warrantyMonths}
+                          onChange={(e) => set({ warrantyMonths: e.target.value === "" ? "" : String(Math.min(120, Math.max(1, Math.floor(Number(e.target.value)) || 1))) })}
+                          className="h-7 w-16 rounded-md border border-input bg-card px-2 text-center text-[13px] font-semibold tabular-nums outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
+                        <span className="text-[12px] text-muted-foreground">months</span>
+                        <button type="button" aria-label="Clear custom warranty" onClick={() => { setCustomWarranty(false); set({ warrantyMonths: "" }); }} className="text-[11.5px] font-semibold text-[#4361EE] hover:underline">Clear</button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-2.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                  <ShieldCheck className={cn("h-3.5 w-3.5", values.warrantyMonths ? "text-teal-600" : "text-zinc-400")} />
-                  {values.warrantyMonths
-                    ? <>Covered for <span className="font-semibold text-foreground">{WARRANTY_CHOICES.find((w) => w.value === values.warrantyMonths)?.label.replace("mo", "month(s)").replace("yr", "year(s)") ?? `${values.warrantyMonths} months`}</span> from the sale date.</>
-                    : "No supplier warranty on this part."}
-                </p>
               </div>
             </div>
           </Card>

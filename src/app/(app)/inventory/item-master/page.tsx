@@ -8,7 +8,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Boxes, Copy, Hash, MoreHorizontal, Pencil, Plus, Tag, Trash2, Upload, Wrench, X } from "lucide-react";
+import { Boxes, Copy, Hash, Layers, MoreHorizontal, Pencil, Plus, Tag, Trash2, Upload, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/common/can";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -29,7 +29,7 @@ import { promoActive } from "@/lib/inventory-pricing";
 import { cn, formatINR } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/inventory-data";
 
-type Tab = "all" | "part" | "service" | "attention" | "inactive" | "needs_review";
+type Tab = "all" | "part" | "service" | "attention" | "inactive" | "variants" | "needs_review";
 
 const MIGRATION_FLAG_LABEL: Record<string, string> = {
   unrecognised_item_type: "Unrecognised legacy item type",
@@ -57,6 +57,7 @@ function ItemMasterInner() {
   const [category, setCategory] = useState("all");
   const [location, setLocation] = useState("all");
   const [query, setQuery] = useState(params.get("q") ?? "");
+  const [groupByVariant, setGroupByVariant] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [reviewItem, setReviewItem] = useState<InventoryItem | null>(null);
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
@@ -66,6 +67,7 @@ function ItemMasterInner() {
     const s = params.get("status");
     if (s === "low" || s === "out") setTab("attention");
     else if (s === "inactive") setTab("inactive");
+    else if (params.get("tab") === "variants") { setTab("variants"); setGroupByVariant(true); }
   }, [params]);
 
   const categories = useMemo(() => [...new Set(inventory.map((i) => i.category).filter(Boolean))].sort(), [inventory]);
@@ -77,23 +79,29 @@ function ItemMasterInner() {
     service: inventory.filter((i) => kindOf(i) === "service").length,
     attention: inventory.filter(needsAttention).length,
     inactive: inventory.filter((i) => !i.active).length,
+    variants: inventory.filter((i) => !!i.variantGroup).length,
     needs_review: inventory.filter((i) => !!i.migrationFlag).length,
   }), [inventory]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return inventory.filter((i) => {
+    const list = inventory.filter((i) => {
       if (tab === "part" && kindOf(i) !== "part") return false;
       if (tab === "service" && kindOf(i) !== "service") return false;
       if (tab === "attention" && !needsAttention(i)) return false;
       if (tab === "inactive" && i.active) return false;
+      if (tab === "variants" && !i.variantGroup) return false;
       if (tab === "needs_review" && !i.migrationFlag) return false;
       if (category !== "all" && i.category !== category) return false;
       if (location !== "all" && i.store !== location) return false;
-      if (q && !`${i.name} ${i.id} ${i.itemCode ?? ""} ${i.serviceCode ?? ""} ${i.barcode ?? ""} ${i.brandModel ?? ""} ${i.category} ${i.hsnCode} ${i.vendor ?? ""} ${i.physicalLocation ?? ""}`.toLowerCase().includes(q)) return false;
+      if (q && !`${i.name} ${i.id} ${i.itemCode ?? ""} ${i.serviceCode ?? ""} ${i.barcode ?? ""} ${i.brandModel ?? ""} ${i.category} ${i.hsnCode} ${i.vendor ?? ""} ${i.physicalLocation ?? ""} ${i.variantGroup ?? ""} ${i.variantLabel ?? ""} ${i.grade ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [inventory, tab, category, location, query]);
+    // Same part, different grades: list them together, highest price first.
+    return groupByVariant
+      ? [...list].sort((a, b) => (a.variantGroup ?? "~").localeCompare(b.variantGroup ?? "~") || effectiveSellingPrice(b) - effectiveSellingPrice(a))
+      : list;
+  }, [inventory, tab, category, location, query, groupByVariant]);
 
   const selectedItems = useMemo(() => inventory.filter((i) => selected.has(i.id)), [inventory, selected]);
 
@@ -140,6 +148,15 @@ function ItemMasterInner() {
       ),
     },
     { key: "type", header: "Type", align: "center", min: 150, render: (r) => <span className={cn("mx-auto flex h-7 w-[72px] items-center justify-center rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-inset", kindOf(r) === "service" ? "bg-violet-50 text-violet-700 ring-violet-200" : "bg-sky-50 text-sky-700 ring-sky-200")}>{kindOf(r) === "service" ? "Service" : "Part"}</span> },
+    {
+      key: "variant", header: "Variant / Grade", min: 190, max: 280,
+      render: (r) => r.variantGroup || r.grade
+        ? <div className="min-w-0 leading-tight">
+            {r.grade && <span className="inline-flex h-6 items-center rounded-full bg-violet-50 px-2.5 text-[11px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-200">{r.grade}</span>}
+            <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground" title={r.variantGroup}>{[r.variantGroup, r.variantLabel].filter(Boolean).join(" · ")}</p>
+          </div>
+        : <span className="text-muted-foreground">—</span>,
+    },
     { key: "category", header: "Category", min: 180, max: 260, render: (r) => <span title={r.category}>{r.category || "—"}</span> },
     { key: "loc", header: "Location", min: 160, max: 240, render: (r) => <span className="text-muted-foreground" title={r.store}>{r.store || "—"}</span> },
     {
@@ -213,6 +230,7 @@ function ItemMasterInner() {
             { value: "part", label: `Parts (${counts.part})` },
             { value: "service", label: `Services (${counts.service})` },
             { value: "attention", label: `Needs attention (${counts.attention})` },
+            { value: "variants", label: `Variants (${counts.variants})` },
             { value: "inactive", label: `Inactive (${counts.inactive})` },
             ...(canEdit && hasFlagged ? [{ value: "needs_review" as Tab, label: `Needs review (${counts.needs_review})` }] : []),
           ]}
@@ -220,12 +238,16 @@ function ItemMasterInner() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Select className="h-[34px] min-w-[150px]" value={category} onChange={(e) => setCategory(e.target.value)} options={[{ label: "All categories", value: "all" }, ...categories.map((c) => ({ label: c, value: c }))]} />
           <Select className="h-[34px] min-w-[150px]" value={location} onChange={(e) => setLocation(e.target.value)} options={[{ label: "All locations", value: "all" }, ...locations.map((c) => ({ label: c, value: c }))]} />
+          <button type="button" onClick={() => setGroupByVariant((v) => !v)} aria-pressed={groupByVariant} title="List the grades of the same part together, highest price first"
+            className={cn("inline-flex h-[34px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold", groupByVariant ? "border-[#4361EE] bg-[#EEF1FD] text-[#4361EE]" : "border-input bg-card text-foreground")}>
+            <Layers className="h-4 w-4" />Group by variant
+          </button>
           <TableSearch
             value={query}
             onChange={setQuery}
-            placeholder="Search items by name, SKU, code, barcode, model, HSN or vendor…"
+            placeholder="Search items by name, SKU, code, barcode, model, grade, variant group, HSN or vendor…"
             animatedPrefix="Search by "
-            animatedWords={["item name", "SKU", "item code", "barcode", "brand / model", "HSN", "vendor"]}
+            animatedWords={["item name", "SKU", "item code", "barcode", "brand / model", "grade", "variant group", "HSN", "vendor"]}
             className="w-full sm:w-64"
           />
         </div>
@@ -249,7 +271,7 @@ function ItemMasterInner() {
         onSelectedChange={setSelected}
         selectLabel="Select all items"
         onRowClick={canEdit ? (r) => router.push(`/inventory/add-item?edit=${encodeURIComponent(r.id)}`) : undefined}
-        resetKey={`${tab}|${category}|${location}|${query}`}
+        resetKey={`${tab}|${category}|${location}|${query}|${groupByVariant}`}
         emptyTitle="No items found"
         emptyHint="Adjust the filters or search, or add a new item."
         itemLabel="item"

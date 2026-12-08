@@ -87,7 +87,9 @@ export function InventorySidebar() {
     if (id) setOpenId(id);
   }, [pathname]);
 
-  const visible = (it: { permission?: readonly string[] }) => !it.permission || it.permission.some((k) => can(k as never));
+  const usesUnits = useMemo(() => inventory.some((i) => i.trackUnits), [inventory]);
+  const visible = (it: { permission?: readonly string[]; needs?: "units" }) =>
+    (!it.needs || usesUnits || pathname.startsWith("/inventory/serials")) && (!it.permission || it.permission.some((k) => can(k as never)));
 
   const q = query.trim().toLowerCase();
   const sections = useMemo(
@@ -97,7 +99,7 @@ export function InventorySidebar() {
         items: s.items.filter((it) => visible(it) && (!q || it.label.toLowerCase().includes(q) || s.label.toLowerCase().includes(q))),
       })).filter((s) => (s.href ? visible(s) && (!q || s.label.toLowerCase().includes(q)) : s.items.length > 0)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [q, can]
+    [q, can, usesUnits, pathname]
   );
 
   return (

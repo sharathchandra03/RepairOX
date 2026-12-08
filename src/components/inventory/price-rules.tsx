@@ -211,7 +211,7 @@ export function VariantsEditor({
         onChange={(v) => set({ variantsOn: v, ...(v ? {} : { variantGroup: "", variantLabel: "", grade: "" }) })}
         title="Part of a variant group"
         summary={values.variantsOn ? (values.variantGroup ? `Grouped under ${values.variantGroup}` : "Choose or create a group") : "A single, stand-alone part"}
-        hint="Use when the same part comes in colours, memory sizes or quality grades. Each variant stays its own SKU with its own price, stock and Unit IDs, and they are listed together in Part Grades & Variants."
+        hint="Use when the same part comes in colours, memory sizes or quality grades. Each variant stays its own SKU with its own price, stock and Unit IDs, and they are listed together in Item Master (Variants tab)."
       />
       {values.variantsOn && (
         <div className="grid grid-cols-12 gap-x-3 gap-y-3.5">

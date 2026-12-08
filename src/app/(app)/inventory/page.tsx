@@ -149,7 +149,7 @@ export default function StockSummaryPage() {
       </Panel>
 
       {/* Main items and their SKUs */}
-      <Panel title="Items & SKUs" action={<Link href="/inventory/part-grades" className="text-[12px] font-semibold text-[#4361EE] hover:underline">Manage variants</Link>}>
+      <Panel title="Items & SKUs" action={<Link href="/inventory/item-master?tab=variants" className="text-[12px] font-semibold text-[#4361EE] hover:underline">Manage variants</Link>}>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="grid grid-cols-2 gap-2.5 lg:col-span-5">
             <MiniStat label="Main items" value={formatNumber(d.itemCatalog.mainItems)} />

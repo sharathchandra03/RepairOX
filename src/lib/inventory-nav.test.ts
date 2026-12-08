@@ -6,7 +6,7 @@ import { INVENTORY_NAV, INVENTORY_ADD_MENU, allNavLinks, sectionForPath } from "
 
 const ROOT = path.resolve(__dirname, "../app/(app)/inventory");
 /** Pages intentionally NOT in the sidebar: reached from another page / the + Add menu, or old URLs that only redirect. */
-const NOT_IN_MENU = new Set(["/inventory/add-item", "/inventory/docs", "/inventory/reservations", "/inventory/price-sync"]);
+const NOT_IN_MENU = new Set(["/inventory/add-item", "/inventory/docs", "/inventory/reservations", "/inventory/price-sync", "/inventory/part-grades"]);
 
 function listPages(dir: string, base = "/inventory"): string[] {
   const out: string[] = [];
