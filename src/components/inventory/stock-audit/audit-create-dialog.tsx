@@ -1,7 +1,6 @@
 "use client";
 /* Start a stock audit: pick the type + scope, decide blind counting, snapshot the system quantities. */
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ClipboardCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label, Select } from "@/components/ui/input";
@@ -22,7 +21,6 @@ const ALL = "all";
 const field = "mt-1.5 h-[34px]";
 
 export function AuditCreateDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const router = useRouter();
   const { stockItems } = useInventoryScope();
   const { createAudit } = useStockAudit();
   const [kind, setKind] = useState<AuditKind>("full");
@@ -54,7 +52,7 @@ export function AuditCreateDialog({ open, onClose }: { open: boolean; onClose: (
     setSaving(true);
     try {
       const doc = await createAudit({ kind, blind, scope: scopeLabel(scope, kind), notes: notes.trim(), lines });
-      if (doc) { toast.success(`${doc.id} started`); close(); router.push(`/inventory/stock-count/${doc.id}`); }
+      if (doc) { toast.success(`${doc.id} started`); close(); }
     } finally { setSaving(false); }
   }
 

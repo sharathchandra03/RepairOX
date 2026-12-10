@@ -585,7 +585,7 @@ function Field({
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-field={fieldKey}>
       <div className="flex items-center gap-1">
         {step != null && <span className="mr-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#4361EE] text-[10px] font-bold text-white shadow-[0_2px_6px_-2px_rgba(67,97,238,0.6)]">{step}</span>}
-        <Label className={cn("text-[12.5px] font-semibold leading-tight text-foreground", invalid ? "text-rose-600" : accent && ACCENT_LABEL[accent])}>
+        <Label className={cn("text-[12.5px] font-semibold leading-tight", invalid ? "text-rose-600" : accent && ACCENT_LABEL[accent])}>
           {label}
           {required && <span className="ml-0.5 text-rose-500">*</span>}
         </Label>

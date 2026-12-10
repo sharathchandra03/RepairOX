@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import { SlidersHorizontal, Check } from "lucide-react";
+import { ScrollHint } from "@/components/common/scroll-hint";
 import { cn } from "@/lib/utils";
 
 export interface DeckItem {
@@ -132,8 +133,8 @@ function SectionRail({ sections }: { sections: DeckSection[] }) {
     document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   };
   return (
-    <div className="relative mt-5 flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <nav aria-label="Report sections" className="flex w-full min-w-[820px] items-center gap-0.5 rounded-full border border-[#4361EE]/60 bg-muted/90 p-1 backdrop-blur">
+    <ScrollHint framed className="mt-5 bg-muted/90 backdrop-blur">
+      <nav aria-label="Report sections" className="flex w-full min-w-[820px] items-center gap-0.5">
         {sections.map((s) => (
           <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={active === s.id ? "true" : undefined}
             data-active={active === s.id} className={cn("rox-strip-tab flex-1 whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-semibold", active === s.id ? "text-white" : "text-foreground")}>
@@ -142,7 +143,7 @@ function SectionRail({ sections }: { sections: DeckSection[] }) {
           </button>
         ))}
       </nav>
-    </div>
+    </ScrollHint>
   );
 }
 

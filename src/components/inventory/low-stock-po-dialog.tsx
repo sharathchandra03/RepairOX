@@ -90,7 +90,7 @@ export function LowStockPoDialog({ items, open, onClose, canViewCost, qtyFor }: 
       if (made === 0) return;
       toast.success(`${made} draft purchase order${made === 1 ? "" : "s"} created`);
       onClose();
-      router.push(made === 1 && last ? `/inventory/docs/${last}` : "/inventory/purchase-orders");
+      router.push("/inventory/purchase-orders");
     } finally { setSaving(false); }
   }
 

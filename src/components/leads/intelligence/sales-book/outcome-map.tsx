@@ -35,7 +35,7 @@ export function OutcomeMap({
             >
               <span className="w-[108px] shrink-0 text-[11.5px] font-medium text-foreground">
                 {m.label}
-                {commercial && <span className="ml-1 text-[9px] font-bold uppercase tracking-wide text-emerald-600">$</span>}
+                {commercial && <span className="ml-1 text-[9px] font-bold uppercase tracking-wide text-emerald-600">₹</span>}
               </span>
               <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
                 <span

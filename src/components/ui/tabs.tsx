@@ -2,6 +2,7 @@
 import * as React from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { ScrollHint, useInScrollHint } from "@/components/common/scroll-hint";
 
 interface TabsProps {
   options: { label: React.ReactNode; value: string }[];
@@ -11,11 +12,30 @@ interface TabsProps {
   size?: "sm" | "md" | "lg";
   /** Stretch to the full width and share it equally between the options (few options, lots of room). */
   fill?: boolean;
+  /** Turn off the built-in overflow arrows (rare: a strip that must never scroll). */
+  noScroll?: boolean;
   /** Accent theme. "amber" is used by the Follow-ups workspace (#F59E0C). */
   accent?: "blue" | "amber";
 }
-export function SegmentedTabs({ options, value, onChange, className, size = "md", accent = "blue", fill = false }: TabsProps) {
+export function SegmentedTabs({ options, value, onChange, className, size = "md", accent = "blue", fill = false, noScroll = false }: TabsProps) {
   const amber = accent === "amber";
+  const nested = useInScrollHint();
+  /* Every strip is overflow-safe by default: when it is wider than its space it
+     scrolls inside its own pill frame, with the solid end cap + round arrow from
+     ScrollHint. Skipped when the caller already wrapped it in ScrollHint, for
+     `fill` strips (few options sharing the width) and with `noScroll`. */
+  if (!nested && !fill && !noScroll) {
+    // Classes aimed at the options ([&>button]:…) and text size stay on the tab list;
+    // layout/width classes go on the frame.
+    const parts = (className ?? "").split(/\s+/).filter(Boolean);
+    const inner = parts.filter((c) => c.includes("[&>button]") || /^text-/.test(c)).join(" ");
+    const outer = parts.filter((c) => !(c.includes("[&>button]") || /^text-/.test(c))).join(" ");
+    return (
+      <ScrollHint framed className={cn("inline-flex align-middle", amber && "border-[#F59E0C]/70", outer)}>
+        <SegmentedTabs options={options} value={value} onChange={onChange} size={size} accent={accent} className={cn("border-0 bg-transparent p-0", inner)} noScroll />
+      </ScrollHint>
+    );
+  }
   // unique per strip: identical option sets on one page must not share the sliding pill
   const uid = React.useId();
   return (

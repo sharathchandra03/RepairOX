@@ -114,7 +114,7 @@ Textarea.displayName = "Textarea";
 
 export const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttributes<HTMLLabelElement>>(
   ({ className, ...props }, ref) => (
-    <label ref={ref} className={cn("text-xs font-medium text-muted-foreground tracking-wide", className)} {...props} />
+    <label ref={ref} className={cn("rox-field-label text-xs font-semibold tracking-wide", className)} {...props} />
   )
 );
 Label.displayName = "Label";

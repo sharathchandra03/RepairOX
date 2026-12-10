@@ -21,6 +21,7 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
+import { DocSplitLayout } from "@/components/inventory/doc-split-layout";
 import { useVendorReturn } from "@/lib/use-vendor-return";
 import { usePayables } from "@/lib/payables-context";
 import { creditNoteDue } from "@/lib/supplier-payables";
@@ -77,22 +78,23 @@ export function ReturnDetail({ doc }: { doc: InvDoc }) {
   };
 
   return (
+    <DocSplitLayout doc={doc}>
     <div className="space-y-6">
       <BackPill href="/inventory/vendor-returns" label="Back to Purchase Returns" />
       <DetailHero>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-4">
           <div className="flex items-start gap-4">
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#4361EE] text-white shadow-[0_8px_20px_-8px_rgba(67,97,238,0.6)]"><Undo2 className="h-6 w-6" /></span>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Purchase Return</p>
               <h1 className="font-display text-2xl font-extrabold tracking-tight">{doc.id}</h1>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="w-48"><ToneChip tone={status?.tone ?? "neutral"} label={status?.label ?? doc.status} /></span>
-                <span className="text-[13px] text-muted-foreground">Vendor: <b className="text-foreground">{doc.party}</b></span>
+                <span className="w-44 shrink-0"><ToneChip tone={status?.tone ?? "neutral"} label={status?.label ?? doc.status} /></span>
+                <span className="whitespace-nowrap text-[13px] text-muted-foreground">Vendor: <b className="text-foreground">{doc.party}</b></span>
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
             {actions.map((a) => (
               <Button key={a.action} disabled={busy} variant={a.tone === "danger" ? "destructive" : a.tone === "outline" ? "outline" : "primary"} onClick={() => press(a)}>{a.label}</Button>
             ))}
@@ -113,8 +115,8 @@ export function ReturnDetail({ doc }: { doc: InvDoc }) {
       {doc.status === "approval_rejected" && !!d.rejectionReason && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-800"><b>Approval rejected:</b> {str(d.rejectionReason)}</p>}
       {doc.status === "cancelled" && !!d.cancelReason && <p className="rounded-xl border border-border bg-muted/40 px-4 py-2.5 text-[13px]"><b>Cancelled:</b> {str(d.cancelReason)}</p>}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6">
+        <div className="space-y-6">
           <DetailSection icon={ClipboardList} title="Return overview" accent="blue">
             <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
               <DetailField label="Primary reason" value={primary ? reasonLabel(primary) : "—"} flat />
@@ -202,7 +204,7 @@ export function ReturnDetail({ doc }: { doc: InvDoc }) {
           </DetailSection>
         </div>
 
-        <PinnedRail>
+        <div className="space-y-6">
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">What happens next</h3>
             <ul className="mt-3 space-y-2 text-[13px]">
@@ -236,7 +238,7 @@ export function ReturnDetail({ doc }: { doc: InvDoc }) {
               <Link href="/inventory/vendors" className="mt-2 inline-flex items-center gap-1 text-[12px] font-medium text-[#4361EE] hover:underline"><FileText className="h-3 w-3" />All vendors</Link>
             </div>
           )}
-        </PinnedRail>
+        </div>
       </div>
 
       <NoteDialog action={dlg} onClose={() => setDlg(null)} busy={busy} doc={doc} onSubmit={(a, note) => go(a, { note }).then((ok) => ok && setDlg(null))} />
@@ -249,6 +251,7 @@ export function ReturnDetail({ doc }: { doc: InvDoc }) {
       <ConfirmDialog open={confirm === "complete"} title="Complete this return?" description="Every item is resolved. The return will be closed and can no longer be changed." confirmLabel="Complete return" danger={false}
         onClose={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void go("complete"); }} />
     </div>
+    </DocSplitLayout>
   );
 }
 
@@ -284,7 +287,7 @@ function DialogShell({ open, onClose, title, subtitle, busy, cta, disabled, onOk
 }
 const lineName = (l: DocLine) => `${l.name} · ${l.unit?.unitCode ?? `Qty ${l.qty}`}`;
 
-function NoteDialog({ action, onClose, busy, doc, onSubmit }: { action: VrAction | null; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (a: VrAction, note: string) => void }) {
+export function NoteDialog({ action, onClose, busy, doc, onSubmit }: { action: VrAction | null; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (a: VrAction, note: string) => void }) {
   const [note, setNote] = useState("");
   const open = action === "reject" || action === "cancel";
   const required = action === "reject" || (action === "cancel" && doc.status === "return_pending");

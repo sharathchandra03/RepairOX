@@ -5,7 +5,6 @@
    approves it before any quantity is written off. */
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { MapPin, Package, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label, Select } from "@/components/ui/input";
@@ -28,7 +27,6 @@ const FIELD = "mt-1.5 h-[34px] w-full rounded-xl border border-input bg-card px-
 const NONE = "__none__";
 
 export function ReportIncidentDialog({ open, onClose, initialItem }: { open: boolean; onClose: () => void; initialItem?: InventoryItem | null }) {
-  const router = useRouter();
   const { can, team } = usePermissions();
   const { canViewCost } = useInventoryScope();
   const canReport = allow(can, CAP.lossDamage.report);
@@ -67,7 +65,7 @@ export function ReportIncidentDialog({ open, onClose, initialItem }: { open: boo
         itemId: item.id, qty: n, kind, reason: effReason, model: model.trim(), branch: item.store || "—",
         responsible: responsible === NONE ? "" : responsible, note: note.trim(), photos, unitCost,
       });
-      if (doc) { toast.success(`${doc.id} reported. A manager will verify it.`); close(); router.push(`/inventory/loss-damage/${doc.id}`); }
+      if (doc) { toast.success(`${doc.id} reported. A manager will verify it.`); close(); }
     } finally { setSaving(false); }
   }
 

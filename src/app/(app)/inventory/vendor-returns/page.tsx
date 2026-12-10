@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { ChevronDown, Eye, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { TableSearch } from "@/components/common/table-utility-bar";
@@ -17,11 +17,14 @@ import { useInvDateFilter } from "@/components/inventory/inv-date-strip";
 import { InvPageHeader, StatusTabs, useInventoryScope } from "@/components/inventory/inv-ui";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ToneStatus, fmtDate } from "@/components/inventory/doc-ui";
+import { Dropdown, MenuItem } from "@/components/ui/dropdown";
+import { NoteDialog } from "@/components/inventory/vendor-return/return-detail";
+import { useVendorReturn } from "@/lib/use-vendor-return";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { DOC_META, type InvDoc } from "@/lib/inventory-ops";
-import { PRIMARY_REASONS, isV2, linePurchaseRef, mapLegacyReason, reasonLabel, resolutionLabel, returnTotals } from "@/lib/vendor-return";
+import { PRIMARY_REASONS, availableActions, isV2, type VrAction, linePurchaseRef, mapLegacyReason, reasonLabel, resolutionLabel, returnTotals } from "@/lib/vendor-return";
 import { formatINR } from "@/lib/utils";
 
 const meta = DOC_META.vendor_return;
@@ -31,6 +34,16 @@ export default function PurchaseReturnsPage() {
   const { can } = usePermissions();
   const { docsOfType, ready, removeDoc } = useInventoryOps();
   const [deleteDoc, setDeleteDoc] = useState<InvDoc | null>(null);
+  const { run, canDo } = useVendorReturn();
+  const [busyId, setBusyId] = useState("");
+  const [noteFor, setNoteFor] = useState<{ doc: InvDoc; action: VrAction } | null>(null);
+  // Steps that need no extra detail run straight from the table; the rest ask for a reason or continue on the return's page.
+  const ONE_CLICK: VrAction[] = ["submit", "approve", "reopen"];
+  async function step(d: InvDoc, action: VrAction, payload: Record<string, unknown> = {}) {
+    if (busyId) return false;
+    setBusyId(d.id);
+    try { return !!(await run(d.id, action, payload)); } finally { setBusyId(""); }
+  }
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { inventory } = useInventoryScope();
   const dateF = useInvDateFilter();
@@ -69,18 +82,47 @@ export default function PurchaseReturnsPage() {
     { key: "res", pct: 12, header: "Resolution", render: (d) => <span className="block truncate font-medium text-foreground/80">{d.data.resolution ? resolutionLabel(String(d.data.resolution)) : "—"}</span> },
     { key: "est", pct: 9, header: "Est. value", align: "right", render: (d) => { const t = returnTotals(d.lines); return <span className="whitespace-nowrap font-semibold tabular-nums">{t.total > 0 ? formatINR(t.total) : "—"}</span>; } },
     { key: "settled", pct: 8, header: "Settled", align: "right", render: (d) => { const t = returnTotals(d.lines); return <span className="tabular-nums text-muted-foreground">{t.settled > 0 ? formatINR(t.settled) : "—"}</span>; } },
-    { key: "status", pct: 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneStatus tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
+    { key: "status", pct: 11, header: "Status", align: "center", render: (d) => {
+      const s = meta.statuses[d.status];
+      const pill = <ToneStatus tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />;
+      const steps = isV2(d) ? availableActions(d).filter((a) => canDo(a.action)) : [];
+      if (steps.length === 0) return pill;
+      return (
+        <div onClick={(e) => e.stopPropagation()}>
+          <Dropdown align="left" width="w-60" trigger={({ toggle }) => (
+            <button type="button" onClick={toggle} disabled={busyId === d.id} aria-label={`Change status of ${d.id}`} title="Change status" className="relative block w-full rounded-full text-left transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40 disabled:opacity-50">
+              {pill}<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            </button>
+          )}>
+            {(close) => (
+              <div className="p-1">
+                <p className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Move to next step</p>
+                {steps.map((a) => (
+                  <MenuItem key={a.action} danger={a.tone === "danger"} onClick={() => {
+                    close();
+                    if (ONE_CLICK.includes(a.action)) void step(d, a.action);
+                    else if (a.action === "reject" || a.action === "cancel") setNoteFor({ doc: d, action: a.action });
+                    else { toast.info(`${a.label}: add the details on the return's page.`); router.push(`/inventory/docs/${encodeURIComponent(d.id)}`); }
+                  }}>{a.label}</MenuItem>
+                ))}
+              </div>
+            )}
+          </Dropdown>
+        </div>
+      );
+    } },
     { key: "by", pct: 10, header: "Created by", align: "center", render: (d) => <span className="block truncate text-center font-medium text-foreground/80" title={d.createdBy}>{d.createdBy || "—"}</span> },
     { key: "actions", pct: 9, align: "center", header: "Actions", render: (d) => {
-      const slot = "grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-[#4361EE]/40 hover:text-[#4361EE]";
-      const gap = <span aria-hidden className="h-8 w-8 shrink-0" />;
+      const btn = "grid h-8 w-8 shrink-0 place-items-center text-muted-foreground transition hover:bg-[#EEF1FD] hover:text-[#4361EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4361EE]/40";
       const draft = d.status === "draft" && canCreate;
-      // View · edit (draft) · delete (draft). Print and the rest of the lifecycle are on the view page.
+      // View · edit (draft) · delete (draft), as one joined toolbar with no empty slots. Print and the rest of the lifecycle are on the view page.
       return (
-        <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <button className={slot} title="View" aria-label={`View ${d.id}`} onClick={() => router.push(`/inventory/docs/${encodeURIComponent(d.id)}`)}><Eye className="h-4 w-4" /></button>
-          {draft && isV2(d) ? <button className={slot} title="Edit draft" aria-label={`Edit ${d.id}`} onClick={() => router.push(`/inventory/vendor-returns/new?edit=${encodeURIComponent(d.id)}`)}><Pencil className="h-4 w-4" /></button> : gap}
-          {draft ? <button className={`${slot} hover:!border-rose-300 hover:!text-rose-600`} title="Delete draft" aria-label={`Delete ${d.id}`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" /></button> : gap}
+        <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+          <div className="inline-flex items-center divide-x divide-border overflow-hidden rounded-full border border-border bg-card shadow-sm">
+            <button className={btn} title="View" aria-label={`View ${d.id}`} onClick={() => router.push(`/inventory/docs/${encodeURIComponent(d.id)}`)}><Eye className="h-4 w-4" /></button>
+            {draft && isV2(d) && <button className={btn} title="Edit draft" aria-label={`Edit ${d.id}`} onClick={() => router.push(`/inventory/vendor-returns/new?edit=${encodeURIComponent(d.id)}`)}><Pencil className="h-4 w-4" /></button>}
+            {draft && <button className={`${btn} hover:!bg-rose-50 hover:!text-rose-600`} title="Delete draft" aria-label={`Delete ${d.id}`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" /></button>}
+          </div>
         </div>
       );
     } },
@@ -119,6 +161,8 @@ export default function PurchaseReturnsPage() {
         resetKey={`${tab}|${query}|${reason}|${store}|${settle}|${dateF.key}`} emptyTitle={ready ? "No purchase returns yet" : "Loading…"}
         emptyHint={ready ? "Use “New Purchase Return” to send stock back to a vendor." : undefined} itemLabel="purchase return" />
       {dateF.picker}
+      <NoteDialog action={noteFor?.action ?? null} doc={noteFor?.doc ?? ({ status: "", lines: [], data: {} } as unknown as InvDoc)} busy={!!busyId} onClose={() => setNoteFor(null)}
+        onSubmit={(a, note) => { const d = noteFor?.doc; if (d) void step(d, a, { note }).then((ok) => ok && setNoteFor(null)); }} />
       <ConfirmDialog open={!!deleteDoc} title={`Delete ${deleteDoc?.id ?? ""}?`} description="Only drafts can be deleted. Nothing has left stock yet." confirmLabel="Delete" onClose={() => setDeleteDoc(null)}
         onConfirm={async () => { const d = deleteDoc; setDeleteDoc(null); if (d) { await removeDoc(d.id); toast.success(`${d.id} deleted`); } }} />
     </div>

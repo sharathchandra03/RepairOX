@@ -31,6 +31,8 @@
   --input-border: 224 18% 40%;
   /* Filled vs empty form fields (see "FILLED vs PLACEHOLDER" below). */
   --placeholder: 226 10% 66%;
+  /* Field label (the heading above a field) — clearly readable, but lighter than a typed value. */
+  --field-label: 222 16% 34%;
   --input-border-filled: 224 18% 40%;
   --ring: 231 80% 57%;
 
@@ -134,6 +136,7 @@
   --border: 223 16% 20%;           /* soft, low-contrast gray/blue borders */
   --input-border: 220 16% 66%;     /* form-input idle border — clearly visible soft line */
   --placeholder: 220 9% 47%;
+  --field-label: 220 12% 74%;
   --input-border-filled: 220 16% 66%;
   --ring: 231 85% 66%;             /* focus ring — bright RepairOX blue */
 
@@ -1834,7 +1837,7 @@ html :where(input, textarea):where(:placeholder-shown) {
 @keyframes lg-drift-b { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(50px,-26px) scale(1.1); } }
 @keyframes lg-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @keyframes lg-sheen { 0% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(330%) skewX(-18deg); } }
-@keyframes lg-ring { 0% { transform: scale(1); opacity: .55; } 80%,100% { transform: scale(1.9); opacity: 0; } }
+@keyframes lg-ring { 0% { transform: scale(1); opacity: .55; } 80%,100% { transform: scale(1.45); opacity: 0; } }
 @keyframes lg-ring-ph { 0%,88%,100% { transform: rotate(0); } 91% { transform: rotate(-14deg); } 94% { transform: rotate(12deg); } 97% { transform: rotate(-8deg); } }
 .lg-drift-a { animation: lg-drift-a 14s ease-in-out infinite; }
 .lg-drift-b { animation: lg-drift-b 18s ease-in-out infinite; }
@@ -1919,3 +1922,63 @@ td[data-empty-pill] > * { margin-left: auto !important; margin-right: auto !impo
 .rox-strip-tab[data-active="false"]:hover::before,
 .rox-strip-tab[data-active="false"]:focus-visible::before { opacity: 1; transform: scale(1); }
 @media (prefers-reduced-motion: reduce) { .rox-strip-tab, .rox-strip-tab::before { transition: none; } }
+
+/* Sidebar collapse toggle — soft white "breathing" ripple. Two rings expand and fade
+   out of the button in turn; the button itself gently breathes. Off under reduced motion. */
+@keyframes rox-breathe-ripple {
+  0%   { transform: scale(1);   opacity: 0.55; }
+  70%  { opacity: 0.12; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+@keyframes rox-breathe-body {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.35); }
+  50%      { box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.4); }
+}
+.rox-breathe { animation: rox-breathe-body 2.6s ease-in-out infinite; }
+.rox-breathe-ring {
+  position: absolute; inset: 0; border-radius: 9999px; pointer-events: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  animation: rox-breathe-ripple 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.rox-breathe-ring.rox-breathe-ring-2 { animation-delay: 1.3s; }
+@media (prefers-reduced-motion: reduce) {
+  .rox-breathe, .rox-breathe-ring { animation: none; }
+  .rox-breathe-ring { opacity: 0; }
+}
+
+
+/* ─────────────────────────────────────────────────────────────────────────
+   FIELD TEXT TIERS (every form in the CRM) — three looks that never match:
+     1. Field LABEL (heading above a field) → --field-label, semibold.
+        Dark enough to read easily, lighter than a typed value.
+     2. Typed / selected VALUE              → --foreground, medium (500).
+     3. Empty field PLACEHOLDER             → --placeholder, light grey italic.
+   The shared <Label> uses tier 1. This rule also lifts hand-rolled <label>s that
+   were given a faint grey colour. Accent labels (emerald / blue / rose), labels
+   in the sidebar/topbar chrome, and anything marked .rox-keep-muted are left alone.
+   ───────────────────────────────────────────────────────────────────────── */
+/* :where() = zero specificity, so a coloured label class (text-emerald-700, text-rose-600 …) still wins. */
+:where(.rox-field-label) { color: hsl(var(--field-label)); }
+label:is(.text-muted-foreground, .text-foreground\/70, .text-foreground\/80, .text-zinc-400, .text-zinc-500, .text-zinc-600, .text-zinc-700, .text-slate-500, .text-slate-600, .text-gray-500, .text-gray-600):not(.rox-keep-muted):not(.rox-sidebar label):not(.rox-chrome-head label) {
+  color: hsl(var(--field-label));
+}
+
+/* Headings written as plain text (section sub-headings, field captions in <p>/<span>,
+   KPI and panel labels) use the same label tier. Muted grey with a weight
+   (medium / semibold / bold) is a HEADING; muted grey at normal weight is helper /
+   secondary text and stays light. Buttons, links and anything with its own hover
+   colour, the sidebar/topbar chrome and .rox-keep-muted are left alone. */
+:is(.font-medium, .font-semibold, .font-bold, .font-extrabold):is(.text-muted-foreground, .text-zinc-400, .text-zinc-500, .text-slate-400, .text-slate-500, .text-gray-400, .text-gray-500):not(button):not(a):not([role="tab"]):not([class*="hover:text-"]):not([class*="group-hover:text-"]):not(.rox-keep-muted):not(.rox-keep-muted *):not([aria-disabled="true"] *):not(:disabled):not(.rox-sidebar *):not(.rox-chrome-head *):not(.rox-topbar *) {
+  color: hsl(var(--field-label));
+}
+
+/* No number spinners anywhere — numbers are typed manually. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

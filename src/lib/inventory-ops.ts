@@ -211,8 +211,8 @@ export const DOC_META: Record<DocType, DocMeta> = {
   grn: {
     type: "grn", prefix: "GRN", label: "Goods Received Note", plural: "Receive Stock (GRN)", route: "/inventory/receive-stock",
     partyLabel: "Vendor", initial: "draft", hasCost: true,
-    statuses: { draft: { label: "Draft", tone: "neutral" }, posted: { label: "Pushed to inventory", tone: "success" } },
-    actions: (s) => s === "draft" ? [{ label: "Push to inventory", to: "posted", effect: "grn_in", needs: "purchase" }] : [],
+    statuses: { draft: { label: "Draft", tone: "neutral" }, posted: { label: "Saved to Stock", tone: "success" } },
+    actions: (s) => s === "draft" ? [{ label: "Save to Stock", to: "posted", effect: "grn_in", needs: "purchase" }] : [],
   },
   vendor_return: {
     type: "vendor_return", prefix: "RMA", label: "Purchase Return", plural: "Purchase Returns", route: "/inventory/vendor-returns",

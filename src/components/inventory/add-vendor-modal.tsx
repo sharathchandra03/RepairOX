@@ -4,7 +4,7 @@
    created on the spot. Saves through useInventoryOps().saveVendor, the same path as the Suppliers page.
    Layout: Contact person → Company (GST) → Address → Additional details → Purchasing terms. */
 import { useState } from "react";
-import { Truck, X } from "lucide-react";
+import { Plus, Truck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -131,5 +131,11 @@ export function AddVendorModal({ open, onClose, onSaved, vendor, initialName }: 
 export function AddVendorLink({ onClick }: { onClick: () => void }) {
   const { can } = usePermissions();
   if (!allow(can, CAP.inventory.vendors)) return null;
-  return <button type="button" onClick={onClick} className="text-[11.5px] font-semibold text-[#4361EE] hover:underline">+ Add new supplier</button>;
+  // A real button (solid brand blue + soft glow), not a text link, so it is easy to spot.
+  return (
+    <button type="button" onClick={onClick}
+      className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-[#4361EE] px-3 text-[11.5px] font-semibold text-white shadow-[0_6px_16px_-8px_rgba(67,97,238,0.8)] ring-1 ring-[#4361EE] transition hover:bg-[#3450D8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40 focus-visible:ring-offset-1">
+      <Plus className="h-3.5 w-3.5" />Add new supplier
+    </button>
+  );
 }

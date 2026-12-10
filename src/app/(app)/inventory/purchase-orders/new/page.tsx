@@ -9,11 +9,14 @@
    cost ledger keep working unchanged. Purchasing keys only (CAP.inventory.purchase);
    RLS on inventory_docs is the real boundary. Maths: lib/purchase-order.ts.
    ────────────────────────────────────────────────────────────────────────── */
+import { LineItemsCard, LineItemsEmpty } from "@/components/inventory/line-items-card";
+import { GstinBadge, SupplierSummary, SupplierSummaryPlaceholder } from "@/components/inventory/supplier-summary";
+import { PriceSummary } from "@/components/inventory/price-summary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Building2, CalendarClock, ClipboardList, Mail, Phone, ShieldCheck, Download, FileText, MapPin, PackagePlus, Plus, Send, Save, Sparkles, Trash2, Truck, Upload,
+  Building2, Pencil, Settings2, BadgeCheck, AlertCircle, CalendarClock, ClipboardList, Mail, Phone, ShieldCheck, Download, FileText, MapPin, PackagePlus, Plus, Send, Save, Sparkles, Trash2, Truck, Upload,
 } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
 import { DetailHero, SummaryCard, ACCENT, type Accent } from "@/components/common/detail-page";
@@ -40,19 +43,21 @@ import { CAP, allow } from "@/lib/capabilities";
 import { buildSkuIndex, findLinkedItem, stockStatus, suggestedReorderQty, availableStock } from "@/lib/inventory-analytics";
 import { downloadXLSX, readSpreadsheetFileToCSV, parseCSV, SPREADSHEET_ACCEPT } from "@/lib/csv-utils";
 import { computePoTotals, isIntraState, GST_RATES, type PoCharge, type PoDiscount } from "@/lib/purchase-order";
-import type { DocLine, InvDoc } from "@/lib/inventory-ops";
+import { DOC_META, type DocLine, type InvDoc } from "@/lib/inventory-ops";
 import type { InventoryItem } from "@/lib/inventory-data";
 import { cn, formatINR } from "@/lib/utils";
+import { InventoryFinishScreen } from "@/components/inventory/finish-screen";
+import { IndianRupee, Printer as PrinterIcon, ClipboardList as ClipboardListIcon, Plus as PlusIcon, Package as PackageIcon } from "lucide-react";
+
 
 type Line = DocLine & { unitCost: number; taxPct: number };
-type NoteTab = "charges" | "terms" | "comment";
 
 const today = () => new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 const inputCls = "h-[32px] w-full rounded-lg border border-input bg-card px-2 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15";
 const TH = "px-2 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]";
 
 /** Card used in the top half (one shared frame so the cards match; coloured accent strip + icon chip). */
-function HeadCard({ icon: Icon, title, action, children, className, accent = "blue" }: { icon: React.ComponentType<{ className?: string }>; title: string; action?: React.ReactNode; children: React.ReactNode; className?: string; accent?: Accent }) {
+function HeadCard({ icon: Icon, title, action, children, className, accent = "blue", fill }: { icon: React.ComponentType<{ className?: string }>; title: string; action?: React.ReactNode; children: React.ReactNode; className?: string; accent?: Accent; /** Body is a column so its last child can grow (flex-1) to fill the card. */ fill?: boolean }) {
   const a = ACCENT[accent];
   return (
     <section className={cn("group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-[1.5px] border-border bg-card shadow-[0_1px_2px_rgba(20,30,80,0.04),0_10px_30px_-18px_rgba(20,30,80,0.22)] transition hover:shadow-[0_1px_2px_rgba(20,30,80,0.05),0_16px_36px_-18px_rgba(20,30,80,0.3)]", className)}>
@@ -63,7 +68,7 @@ function HeadCard({ icon: Icon, title, action, children, className, accent = "bl
         </h2>
         {action}
       </div>
-      <div className="flex-1 space-y-2.5 p-5 text-[13px]">{children}</div>
+      <div className={cn("flex-1 p-5 text-[13px]", fill ? "flex flex-col gap-3" : "space-y-3")}>{children}</div>
     </section>
   );
 }
@@ -95,8 +100,8 @@ export default function PurchaseOrderEditorPage() {
   const [logistics, setLogistics] = useState<Logistics>(emptyLogistics);
   const [reference, setReference] = useState("");
   const [paymentTerms, setPaymentTerms] = useState("");
+  const [supplierAddress, setSupplierAddress] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
-  const [noteTab, setNoteTab] = useState<NoteTab>("charges");
   const [charges, setCharges] = useState<PoCharge[]>([]);
   const [terms, setTerms] = useState("");
   const [comment, setComment] = useState("");
@@ -104,6 +109,7 @@ export default function PurchaseOrderEditorPage() {
   const [roundOff, setRoundOff] = useState(true);
   const [advance, setAdvance] = useState("");
   const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<{ id: string; vendor: string; items: number; total: number; label: string; sent: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [vendorOpen, setVendorOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -126,7 +132,7 @@ export default function PurchaseOrderEditorPage() {
       setCity(str("placeCity")); setState(str("placeState"));
       setTitle(str("title") || `Purchase Order ${editing.id}`);
       setDeliveryAt(str("deliveryAt")); setReference(editing.ref); setLogistics(readLogistics(editing.data));
-      setPaymentTerms(str("paymentTerms")); setTerms(str("terms")); setComment(str("notes"));
+      setPaymentTerms(str("paymentTerms")); setSupplierAddress(str("supplierAddress")); setTerms(str("terms")); setComment(str("notes"));
       try { setCharges(JSON.parse(str("extraCharges") || "[]")); } catch { setCharges([]); }
       setDiscount({ type: d.discountType === "percent" ? "percent" : "amount", value: Number(d.discountValue ?? 0) });
       setRoundOff(d.roundOff !== false);
@@ -218,7 +224,7 @@ export default function PurchaseOrderEditorPage() {
     try {
       const data: InvDoc["data"] = {
         ...(editing?.data ?? {}),
-        title, deliveryLocation: delivery, placeCity: city, placeState: state, deliveryAt, logistics: cleanLogistics(logistics), paymentTerms, terms, notes: comment,
+        title, deliveryLocation: delivery, placeCity: city, placeState: state, deliveryAt, logistics: cleanLogistics(logistics), paymentTerms, supplierAddress, terms, notes: comment,
         extraCharges: JSON.stringify(charges.filter((c) => c.label.trim() || c.amount)),
         discountType: discount.type, discountValue: discount.value || 0, roundOff,
         advance: Number(advance) || 0, subtotal: totals.subtotal, taxTotal: totals.tax, grandTotal: totals.grandTotal,
@@ -235,13 +241,30 @@ export default function PurchaseOrderEditorPage() {
       }
       if (doc) {
         toast.success(`${doc.id} ${send ? (needsApproval ? "saved and sent for approval" : "saved and marked as sent") : "saved as draft"}`);
-        router.push(`/inventory/docs/${doc.id}`);
+        const st = send ? (needsApproval ? "pending_approval" : "sent") : "draft";
+        setDone({ id: doc.id, vendor: vendorName, items: cleanLines.length, total: totals.grandTotal, label: DOC_META.purchase_order.statuses[st]?.label ?? st, sent: send });
+        if (typeof window !== "undefined") window.scrollTo({ top: 0 });
       }
     } finally {
       setSaving(false);
     }
   }
 
+  if (done) return (
+    <InventoryFinishScreen
+      title={editing ? "Purchase order updated" : "Purchase order created"}
+      subtitle={done.sent ? (done.label.toLowerCase().includes("approval") ? "It is waiting for approval before it goes to the supplier." : "Marked as sent. Receive the goods with a GRN when they arrive.") : "Saved as a draft. You can keep editing it until you send it."}
+      statusLabel={done.label}
+      stats={[{ label: "Reference", value: done.id, tone: "blue" }, { label: "Supplier", value: done.vendor, tone: "violet" }, { label: "Items", value: done.items, tone: "indigo" }]}
+      value={{ label: "PO total (incl. GST)", amount: formatINR(done.total), icon: <IndianRupee className="h-5 w-5" /> }}
+      actions={[
+        { label: "View purchase order", sub: "Open the full record", Icon: PackageIcon, primary: true, onClick: () => router.push(`/inventory/docs/${encodeURIComponent(done.id)}`) },
+        { label: "Print PO", sub: "A4 copy / save as PDF", Icon: PrinterIcon, tone: "sky", onClick: () => window.open(`/print/inventory/${encodeURIComponent(done.id)}`, "_blank") },
+        { label: "View all POs", sub: "Back to the table", Icon: ClipboardListIcon, tone: "violet", onClick: () => router.push("/inventory/purchase-orders") },
+        { label: "Create another", sub: "Start a new PO", Icon: PlusIcon, tone: "emerald", onClick: () => { setDone(null); router.push("/inventory/purchase-orders/new"); if (!editing) window.location.reload(); } },
+      ]}
+    />
+  );
   if (!canPurchase) return <NoPermission subtitle="Creating purchase orders needs the Manage Purchases permission." />;
   if (editId && ready && !editing) return <div className="space-y-4"><BackPill href="/inventory/purchase-orders" label="Back to Purchase Orders" /><p className="py-16 text-center text-muted-foreground">This purchase order doesn&apos;t exist or you don&apos;t have access to it.</p></div>;
   if (editing && editing.status !== "draft") return <div className="space-y-4"><BackPill href={`/inventory/docs/${editing.id}`} label="Back to PO" /><p className="py-16 text-center text-muted-foreground">Only draft purchase orders can be edited. {editing.id} is already {editing.status}.</p></div>;
@@ -274,48 +297,29 @@ export default function PurchaseOrderEditorPage() {
           <SummaryCard label="Grand total" value={formatINR(totals.grandTotal)} tone="text-emerald-600" />
         </div>
       </DetailHero>
-
-      {/* ── TOP HALF: parties + document details ───────────────────────── */}
+      {/* ── TOP HALF: three equal cards — buyer & delivery · supplier · document ── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2">
-          <HeadCard accent="indigo" icon={Building2} title="Buyer details" action={<Link href="/settings/store" className="text-[11.5px] font-semibold text-[#4361EE] hover:underline">Edit</Link>}>
-            <div className="flex items-center gap-3">
-              <Avatar name={settings.storeName || "S"} tone="bg-indigo-50 text-indigo-600" />
-              <p className="text-[15px] font-bold">{settings.storeName || "Your store"}</p>
-            </div>
-            <p className="text-muted-foreground">{[settings.address, settings.city && `${settings.city}${settings.state ? ` (${settings.state})` : ""}`, [settings.country, settings.postCode].filter(Boolean).join(" - ")].filter(Boolean).join(", ") || "Add your address in Settings → Store"}</p>
-            <Chip icon={ShieldCheck} tone="bg-emerald-50 text-emerald-700">GSTIN {buyerGstin || "—"}</Chip>
-          </HeadCard>
-
-          <HeadCard accent="violet" icon={Truck} title="Supplier details" action={<span className="flex items-center gap-3">{canAddVendor && <button type="button" onClick={() => setVendorOpen(true)} className="text-[11.5px] font-semibold text-[#4361EE] hover:underline">+ Add new supplier</button>}<Link href="/inventory/vendors" className="text-[11.5px] font-semibold text-[#4361EE] hover:underline">Manage vendors</Link></span>}>
-            {vendors.length ? (
-              <Select className="h-[34px]" value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="Select supplier" options={vendors.filter((v) => v.active || v.name === vendorName).map((v) => ({ label: v.name, value: v.name }))} />
-            ) : (
-              <p className="rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No vendors yet. <button type="button" onClick={() => setVendorOpen(true)} className="font-semibold text-[#4361EE] hover:underline">Add a supplier</button> first.</p>
-            )}
-            {vendor && (
-              <div className="space-y-2.5 pt-1">
-                <div className="flex items-center gap-3">
-                  <Avatar name={vendor.name} tone="bg-violet-50 text-violet-600" />
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-bold">{vendor.name}</p>
-                    <p className="truncate text-[12px] text-muted-foreground">{vendor.contactPerson || "No contact person"}</p>
-                  </div>
+        <HeadCard accent="indigo" icon={Building2} title="Buyer & delivery" action={<Link href="/settings/store" className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold transition border border-border bg-card text-foreground hover:border-[#4361EE]/40 hover:text-[#4361EE]"><Pencil className="h-3 w-3" />Edit store</Link>}>
+            {/* Store card — same look as the supplier card, in indigo */}
+            <div className="overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-white">
+              <div className="flex items-center gap-3 px-4 py-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-[16px] font-bold text-white shadow-[0_8px_18px_-8px_rgba(79,70,229,0.7)]">{(settings.storeName || "S").trim().charAt(0).toUpperCase()}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-bold leading-tight">{settings.storeName || "Your store"}</p>
+                  <p className="text-[12px] text-muted-foreground">Buyer · your store</p>
                 </div>
-                {vendor.address && <p className="text-muted-foreground">{vendor.address}</p>}
-                <div className="flex flex-wrap gap-1.5">
-                  {vendor.phone && <Chip icon={Phone}>{vendor.phone}</Chip>}
-                  {vendor.email && <Chip icon={Mail}>{vendor.email}</Chip>}
-                  <Chip icon={ShieldCheck} tone="bg-emerald-50 text-emerald-700">GSTIN {vendor.gstNumber || "—"}</Chip>
-                  {vendor.leadTimeDays ? <Chip icon={CalendarClock} tone="bg-sky-50 text-sky-700">Delivers in {vendor.leadTimeDays} days</Chip> : null}
-                </div>
+                {/* GSTIN sits in the free space beside the name */}
+                <GstinBadge gstin={buyerGstin} />
               </div>
-            )}
-          </HeadCard>
-
-          <HeadCard accent="teal" icon={MapPin} title="Delivery location" className="sm:col-span-2">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5"><Label>Deliver to *</Label>
+              {/* Address on one full-width line */}
+              <div className="flex items-start gap-2 border-t border-indigo-100 px-4 py-2.5 text-[12.5px] leading-snug text-foreground/80">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                <span className="min-w-0">{[settings.address, settings.city && `${settings.city}${settings.state ? ` (${settings.state})` : ""}`, [settings.country, settings.postCode].filter(Boolean).join(" - ")].filter(Boolean).join(", ") || "Add your address in Settings → Store"}</span>
+              </div>
+            </div>
+          <div className="space-y-2.5 border-t border-border/70 pt-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2 space-y-1.5"><Label>Deliver to *</Label>
                 <Select className="h-[34px]" value={delivery} onChange={(e) => setDelivery(e.target.value)} placeholder="Select store" options={locations.map((l) => ({ label: l, value: l }))} />
               </div>
               <div className="space-y-1.5"><Label>Place of supply · City</Label><Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" /></div>
@@ -325,11 +329,17 @@ export default function PurchaseOrderEditorPage() {
               <Chip tone={intra ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}>{intra ? "CGST + SGST · same state" : "IGST · different state"}</Chip>
               <span>Worked out from the buyer and supplier GSTIN.</span>
             </div>
-            <LogisticsPicker value={logistics} onChange={setLogistics} label="How will the goods be delivered?" />
-          </HeadCard>
-        </div>
-
-        <HeadCard accent="blue" icon={FileText} title="Primary document details">
+          </div>
+        </HeadCard>
+        <HeadCard accent="violet" icon={Truck} title="Supplier" action={<span className="flex items-center gap-1.5">{canAddVendor && <button type="button" onClick={() => setVendorOpen(true)} className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold transition bg-[#4361EE] text-white shadow-sm hover:bg-[#3450D8]"><Plus className="h-3 w-3" />Add supplier</button>}<Link href="/inventory/vendors" className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold transition border border-[#4361EE]/40 bg-[#EEF1FD] text-[#4361EE] hover:bg-[#E3E9FC]"><Settings2 className="h-3 w-3" />Manage suppliers</Link></span>} fill>
+          {vendors.length ? (
+            <Select className="h-[34px]" value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="Select supplier" options={vendors.filter((v) => v.active || v.name === vendorName).map((v) => ({ label: v.name, value: v.name }))} />
+          ) : (
+            <p className="rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No suppliers yet. <button type="button" onClick={() => setVendorOpen(true)} className="font-semibold text-[#4361EE] hover:underline">Add a supplier</button> first.</p>
+          )}
+          {vendor ? <SupplierSummary vendor={vendor} address={supplierAddress} onAddress={setSupplierAddress} className="flex-1" /> : <SupplierSummaryPlaceholder className="flex-1" />}
+        </HeadCard>
+        <HeadCard accent="blue" icon={FileText} title="Document details">
           <div className="space-y-1.5"><Label>Title *</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5"><Label>PO number</Label><div className="flex h-[34px] items-center rounded-xl border border-border bg-muted/40 px-3 font-mono text-[13px] font-semibold">{poNumber}</div></div>
@@ -340,27 +350,28 @@ export default function PurchaseOrderEditorPage() {
             <div className="space-y-1.5"><Label>Supplier quote / ref.</Label><Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Optional" /></div>
             <div className="space-y-1.5"><Label>Payment terms</Label><Input value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="e.g. 30 days" /></div>
           </div>
+          <div className="border-t border-border/70 pt-3">
+            <LogisticsPicker value={logistics} onChange={setLogistics} label="How will the goods be delivered?" />
+          </div>
         </HeadCard>
       </div>
 
       {/* ── BOTTOM HALF: items + notes + totals ────────────────────────── */}
-      <section className="relative overflow-hidden rounded-2xl border-[1.5px] border-border bg-card p-5 pl-6 shadow-[0_1px_2px_rgba(20,30,80,0.04),0_10px_30px_-18px_rgba(20,30,80,0.22)]">
-        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", ACCENT.emerald.bar)} />
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 className="flex items-center gap-2.5 font-display text-[15px] font-bold">
-            <span className={cn("grid h-8 w-8 place-items-center rounded-lg", ACCENT.emerald.chip)}><PackagePlus className="h-4 w-4" /></span>
-            Items <span className="rounded-full bg-muted px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{lines.length}</span>
-          </h2>
-          <div className="ml-auto min-w-[320px] max-w-[560px] flex-1">{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" autoFocus={false} onSelect={(it) => addItem(it)} onAddInventory={canCreateItem ? (t) => { setAddName(t); setAddOpen(true); } : undefined} placeholder="Search inventory by part name, SKU or HSN…" />}</div>
-          {canCreateItem && <Button size="sm" className="gap-1.5" onClick={() => { setAddName(""); setAddOpen(true); }}><Plus className="h-3.5 w-3.5" />New inventory item</Button>}
+      <LineItemsCard
+        count={lines.length}
+        units={lines.reduce((n, l) => n + (Number(l.qty) || 0), 0)}
+        total={totals.subtotal}
+        search={<>{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" autoFocus={false} onSelect={(it) => addItem(it)} onAddInventory={canCreateItem ? (t) => { setAddName(t); setAddOpen(true); } : undefined} placeholder="Search inventory by part name, SKU or HSN…" />}</>}
+        actions={<>
+          {canCreateItem && <Button size="sm" variant="outline" className="gap-1.5 border-white bg-white font-bold text-[#4361EE] shadow-[0_6px_16px_-8px_rgba(10,20,80,0.6)] hover:bg-[#EEF1FD] hover:text-[#3450D8]" onClick={() => { setAddName(""); setAddOpen(true); }}><Plus className="h-3.5 w-3.5" />New inventory item</Button>}
           <Button size="sm" variant="outline" className="gap-1.5" onClick={downloadTemplate}><Download className="h-3.5 w-3.5" />Excel Template</Button>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => fileRef.current?.click()}><Upload className="h-3.5 w-3.5" />Bulk Upload</Button>
           <input ref={fileRef} type="file" accept={SPREADSHEET_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) bulkUpload(f); e.target.value = ""; }} />
           <Button size="sm" variant="outline" className="gap-1.5" onClick={addLowStock} disabled={lowStock.length === 0} title={vendor ? `Low-stock parts for ${vendor.name} (or with no vendor set)` : "All low / out-of-stock parts"}>
             <Sparkles className="h-3.5 w-3.5" />Add low-stock parts{lowStock.length ? ` (${lowStock.length})` : ""}
           </Button>
-        </div>
-
+        </>}
+      >
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full min-w-[1080px] table-fixed text-[13px]">
             <colgroup>
@@ -400,72 +411,65 @@ export default function PurchaseOrderEditorPage() {
                 );
               })}
               {lines.length === 0 && (
-                <tr><td colSpan={13} className="px-4 py-10 text-center">
-                  <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#EEF1FD] text-[#4361EE]"><PackagePlus className="h-6 w-6" /></span>
-                  <p className="mt-3 text-[15px] font-bold">No items yet</p>
-                  <p className="text-[12.5px] text-muted-foreground">Search inventory above, add your low-stock parts, or upload an Excel file.</p>
-                  {lowStock.length > 0 && <Button size="sm" className="mt-3 gap-1.5" onClick={addLowStock}><Sparkles className="h-3.5 w-3.5" />Add {lowStock.length} low-stock parts</Button>}
+                <tr><td colSpan={13}>
+                  <LineItemsEmpty hint="Search inventory above, add your low-stock parts, or upload an Excel file." action={lowStock.length > 0 ? <Button size="sm" className="gap-1.5" onClick={addLowStock}><Sparkles className="h-3.5 w-3.5" />Add {lowStock.length} low-stock parts</Button> : undefined} />
                 </td></tr>
               )}
             </tbody>
           </table>
         </div>
-      </section>
+      </LineItemsCard>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        {/* Notes tabs */}
-        <section className="relative overflow-hidden rounded-2xl border-[1.5px] border-border bg-card p-5 pl-6 shadow-card lg:col-span-3"><span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", ACCENT.amber.bar)} />
-          <SegmentedTabs size="sm" value={noteTab} onChange={(v) => setNoteTab(v as NoteTab)} options={[{ label: "Extra charges", value: "charges" }, { label: "Terms & conditions", value: "terms" }, { label: "Comment", value: "comment" }]} />
-          <div className="mt-4">
-            {noteTab === "charges" && (
-              <div className="space-y-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px]">
+        {/* Extra charges + terms + comment, all visible, filling the height of the summary */}
+        <section className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-[1.5px] border-border bg-card shadow-card"><span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", ACCENT.amber.bar)} />
+          <div className="flex items-center gap-2.5 border-b border-border/70 px-5 py-3">
+            <span className={cn("grid h-7 w-7 place-items-center rounded-lg", ACCENT.amber.chip)}><FileText className="h-3.5 w-3.5" /></span>
+            <h3 className="font-display text-[14px] font-bold">Charges &amp; notes</h3>
+          </div>
+          <div className="flex flex-1 flex-col gap-4 p-4 pl-5">
+            {/* Extra charges */}
+            <div className="rounded-xl border border-border">
+              <div className="flex items-center justify-between gap-2 rounded-t-xl bg-[#EEF1FD] px-3 py-2">
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#4361EE]">Extra charges</p>
+                <span className="text-[11.5px] text-muted-foreground">Freight, packing, courier… added to the total</span>
+              </div>
+              <div className="space-y-2 p-3">
+                {charges.length === 0 && <p className="text-[12.5px] text-muted-foreground">No extra charges.</p>}
                 {charges.map((c, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <Input value={c.label} onChange={(e) => setCharges((p) => p.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder="Freight, packing, courier…" className="flex-1" />
-                    <Input inputMode="decimal" value={c.amount || ""} onChange={(e) => setCharges((p) => p.map((x, j) => (j === i ? { ...x, amount: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 } : x)))} placeholder="₹0" className="w-32 text-right" />
-                    <button onClick={() => setCharges((p) => p.filter((_, j) => j !== i))} aria-label="Remove charge" className="text-muted-foreground hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>
+                    <Input value={c.label} onChange={(e) => setCharges((p) => p.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder="Charge name, e.g. Freight" className="flex-1" />
+                    <Input inputMode="decimal" value={c.amount || ""} onChange={(e) => setCharges((p) => p.map((x, j) => (j === i ? { ...x, amount: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 } : x)))} placeholder="0" iconLeft={<span className="text-[13px]">₹</span>} className="w-36 text-right" />
+                    <button onClick={() => setCharges((p) => p.filter((_, j) => j !== i))} aria-label="Remove charge" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 ))}
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setCharges((p) => [...p, { label: "", amount: 0 }])}><Plus className="h-3.5 w-3.5" />Add charge</Button>
               </div>
-            )}
-            {noteTab === "terms" && <Textarea rows={4} value={terms} onChange={(e) => setTerms(e.target.value)} placeholder="Warranty on parts, return policy for DOA parts, delivery terms…" />}
-            {noteTab === "comment" && <Textarea rows={4} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Internal note for your team (not for the supplier)" />}
-          </div>
-        </section>
-
-        {/* Totals */}
-        <section className="relative overflow-hidden rounded-2xl border-[1.5px] border-border bg-card p-5 pl-6 shadow-card lg:col-span-2"><span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", ACCENT.violet.bar)} />
-          <div className="space-y-2.5 text-[13px]">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Additional discount</span>
-              <div className="flex items-center gap-1.5">
-                <Select className="h-[32px] w-[76px]" value={discount.type} onChange={(e) => setDiscount((d) => ({ ...d, type: e.target.value as PoDiscount["type"] }))} options={[{ label: "₹", value: "amount" }, { label: "%", value: "percent" }]} />
-                <Input inputMode="decimal" value={discount.value || ""} onChange={(e) => setDiscount((d) => ({ ...d, value: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 }))} placeholder="0" className="h-[32px] w-24 text-right" />
+            </div>
+            {/* Terms + comment side by side, taking the remaining height */}
+            <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label>Terms &amp; conditions <span className="font-normal text-muted-foreground">· printed on the PO</span></Label>
+                <Textarea value={terms} onChange={(e) => setTerms(e.target.value)} placeholder="Warranty on parts, return policy for DOA parts, delivery terms…" className="min-h-[110px] flex-1 resize-none" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Comment <span className="font-normal text-muted-foreground">· internal, not for the supplier</span></Label>
+                <Textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Internal note for your team" className="min-h-[110px] flex-1 resize-none !border-amber-300 !bg-amber-50/50 focus:!border-amber-500 focus:!ring-amber-500/20" />
               </div>
             </div>
-            <Row label="Subtotal" value={totals.subtotal} />
-            {totals.discount > 0 && <Row label="Discount" value={-totals.discount} />}
-            <Row label="Total (before tax)" value={totals.taxable} />
-            {gstSplit.map(([k, v]) => <Row key={k} label={k} value={v} muted />)}
-            <Row label="Total tax" value={totals.tax} />
-            {totals.charges > 0 && <Row label="Extra charges" value={totals.charges} />}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 text-muted-foreground"><Checkbox checked={roundOff} onChange={() => setRoundOff((v) => !v)} aria-label="Round off" />Round off</label>
-              <span className="tabular-nums text-muted-foreground">{formatINR(totals.roundOff)}</span>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-[#4361EE] to-[#5B7BFF] px-4 py-3 text-white shadow-[0_10px_24px_-12px_rgba(67,97,238,0.7)]">
-              <span className="font-display text-[14px] font-bold">Grand total</span>
-              <span className="font-display text-[22px] font-extrabold tabular-nums">{formatINR(totals.grandTotal)}</span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Advance to pay</span>
-              <Input inputMode="decimal" value={advance} onChange={(e) => setAdvance(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="₹0" className="h-[32px] w-32 text-right" />
-            </div>
           </div>
         </section>
+        <PriceSummary
+          totals={totals}
+          gstSplit={gstSplit}
+          discount={discount}
+          onDiscount={setDiscount}
+          roundOff={roundOff}
+          onRoundOff={() => setRoundOff((v) => !v)}
+          advance={advance}
+          onAdvance={setAdvance}
+        />
       </div>
-
       <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => setVendorName(v.name)} />
       <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} purchase onCreated={(item, buy) => { addItem(item, buy?.qty || 1); if (buy?.unitCost) setLines((p) => p.map((l) => (l.itemId === item.id ? { ...l, unitCost: buy.unitCost } : l))); setAddOpen(false); }} />
       {/* Action bar (sits at the end of the page, not pinned) */}

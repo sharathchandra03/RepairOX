@@ -6,14 +6,16 @@
      on the spot and it is added to the list) · shipping / discount / totals.
    Two ways to save:
      Create                    → a plain direct purchase, numbered DP-0001 (Direct Purchase list only)
-     Create with GRN note      → also a GRN: shows in Receive Stock (GRN) and can be printed to share
+     Save with GRN      → also a GRN: shows in Receive Stock (GRN) and can be printed to share
    Both are `inventory_docs` rows of type "grn" with no PO reference (lib/direct-purchase.ts).
-   Stock only moves when the purchase is pushed to inventory (a dialog asks on Create; drafts can be pushed later from the list). Create: /inventory/direct-purchase/new  Edit a draft: ?edit=GRN-0007
+   Stock only moves when the purchase is saved to stock (a dialog asks on Save Stock; drafts can be saved later from the list). Create: /inventory/direct-purchase/new  Edit a draft: ?edit=GRN-0007
    ────────────────────────────────────────────────────────────────────────── */
+import { LineItemsCard, LineItemsEmpty } from "@/components/inventory/line-items-card";
+import { PriceSummary } from "@/components/inventory/price-summary";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calculator, FileCheck2, Plus, PackagePlus, PackageCheck, Save, ShoppingCart, Trash2, Truck } from "lucide-react";
+import { Calculator, Check, FileCheck2, Plus, PackagePlus, PackageCheck, Save, ShoppingCart, Trash2, Truck } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
 import { DetailHero, SummaryCard, ACCENT } from "@/components/common/detail-page";
 import { NoPermission } from "@/components/common/no-permission";
@@ -38,17 +40,21 @@ import { computePoTotals, isIntraState, GST_RATES, type PoCharge, type PoDiscoun
 import type { DocLine, InvDoc } from "@/lib/inventory-ops";
 import { prefixForKind, type PurchaseKind } from "@/lib/direct-purchase";
 import { DOC_META } from "@/lib/inventory-ops";
-import { SupplierSummary } from "@/components/inventory/supplier-summary";
+import { SupplierSummary, SupplierSummaryPlaceholder } from "@/components/inventory/supplier-summary";
 import { LogisticsPicker } from "@/components/inventory/logistics-picker";
 import { cleanLogistics, emptyLogistics, readLogistics, type Logistics } from "@/lib/logistics";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import type { InventoryItem } from "@/lib/inventory-data";
 import { cn, formatINR } from "@/lib/utils";
+import { InventoryFinishScreen } from "@/components/inventory/finish-screen";
+import { IndianRupee, Printer as PrinterIcon, ClipboardList as ClipboardListIcon, Plus as PlusIcon, Package as PackageIcon } from "lucide-react";
+
 
 type Line = DocLine & { unitCost: number; taxPct: number };
 const inputCls = "h-[32px] w-full rounded-lg border border-input bg-card px-2 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15";
 const TH = "px-2 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]";
 
+const NOTE_PHRASES = ["Goods received in good condition", "Box damaged, parts OK", "Some items short", "Bill to follow"];
 function Card({ title, icon: Icon, accent, children, className, action }: {  action?: React.ReactNode; title: string; icon: React.ComponentType<{ className?: string }>; accent: keyof typeof ACCENT; children: React.ReactNode; className?: string }) {
   const a = ACCENT[accent];
   return (
@@ -100,6 +106,7 @@ export default function DirectPurchaseEditorPage() {
   const [roundOff, setRoundOff] = useState(true);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<{ id: string; vendor: string; items: number; total: number; pushed: boolean } | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addName, setAddName] = useState("");
   const [vendorOpen, setVendorOpen] = useState(false);
@@ -179,16 +186,34 @@ export default function DirectPurchaseEditorPage() {
         doc = await createDoc("grn", { party: vendorName, ref: "", lines, data }, prefixForKind(kind));
       }
       if (doc) {
+        let pushed = false;
         if (push) {
           const act = DOC_META.grn.actions("draft").find((a) => a.effect);
           // runAction posts the stock and shows its own success / error message; on failure the draft is kept.
-          if (act && !(await runAction(doc, act))) toast.error(`${doc.id} was saved as a draft but could not be pushed to inventory. Push it from the list.`);
+          if (act) pushed = await runAction(doc, act);
+          if (!pushed) toast.error(`${doc.id} was saved as a draft but could not be saved to stock. Save it from the list.`);
         } else toast.success(`${doc.id} saved as draft`);
-        router.push(`/inventory/docs/${doc.id}`);
+        setDone({ id: doc.id, vendor: vendorName, items: lines.length, total: totals.grandTotal, pushed });
+        if (typeof window !== "undefined") window.scrollTo({ top: 0 });
       }
     } finally { setSaving(false); }
   }
 
+  if (done) return (
+    <InventoryFinishScreen
+      title={editing ? "Purchase updated" : "Direct purchase recorded"}
+      subtitle={done.pushed ? "The stock has been added to your inventory." : "Saved as a draft. No stock is added until you save it to stock."}
+      statusLabel={done.pushed ? "Added to stock" : "Draft"}
+      stats={[{ label: "Reference", value: done.id, tone: "blue" }, { label: "Supplier", value: done.vendor, tone: "violet" }, { label: "Items", value: done.items, tone: "indigo" }]}
+      value={{ label: "Purchase total (incl. GST)", amount: formatINR(done.total), icon: <IndianRupee className="h-5 w-5" /> }}
+      actions={[
+        { label: "View purchase", sub: "Open the full record", Icon: PackageIcon, primary: true, onClick: () => router.push(`/inventory/docs/${encodeURIComponent(done.id)}`) },
+        { label: "Print purchase", sub: "A4 copy / save as PDF", Icon: PrinterIcon, tone: "sky", onClick: () => window.open(`/print/inventory/${encodeURIComponent(done.id)}`, "_blank") },
+        { label: "View all purchases", sub: "Back to the table", Icon: ClipboardListIcon, tone: "violet", onClick: () => router.push("/inventory/direct-purchase") },
+        { label: "Record another", sub: "Start a new purchase", Icon: PlusIcon, tone: "emerald", onClick: () => { setDone(null); if (editing) router.push("/inventory/direct-purchase/new"); else window.location.reload(); } },
+      ]}
+    />
+  );
   if (!canPurchase) return <NoPermission subtitle="Recording purchases needs the Manage Purchases permission." />;
   if (editId && ready && !editing) return <div className="space-y-4"><BackPill href="/inventory/direct-purchase" label="Back to Direct Purchase" /><p className="py-16 text-center text-muted-foreground">This purchase doesn&apos;t exist or you don&apos;t have access to it.</p></div>;
   if (editing && editing.status !== "draft") return <div className="space-y-4"><BackPill href={`/inventory/docs/${editing.id}`} label="Back to purchase" /><p className="py-16 text-center text-muted-foreground">Only draft purchases can be edited. {editing.id} is already posted.</p></div>;
@@ -221,7 +246,7 @@ export default function DirectPurchaseEditorPage() {
           ) : (
             <p className="rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No vendors yet. <button type="button" onClick={() => setVendorOpen(true)} className="font-semibold text-[#4361EE] hover:underline">Add a supplier</button> first.</p>
           )}
-          {!vendor && vendors.length > 0 && <p className="rounded-xl border border-dashed border-input px-3 py-3 text-[12.5px] text-muted-foreground">Pick a supplier to see their contact and GST details here.</p>}
+          {!vendor && <SupplierSummaryPlaceholder />}
           {vendor && <SupplierSummary vendor={vendor} address={supplierAddress} onAddress={setSupplierAddress} />}
         </Card>
         <Card title="Receiving details" icon={FileCheck2} accent="teal"
@@ -238,17 +263,15 @@ export default function DirectPurchaseEditorPage() {
         </Card>
       </div>
 
-      <section className="relative overflow-hidden rounded-2xl border-[1.5px] border-border bg-card p-5 pl-6 shadow-card">
-        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", ACCENT.emerald.bar)} />
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 className="flex items-center gap-2.5 font-display text-[15px] font-bold">
-            <span className={cn("grid h-8 w-8 place-items-center rounded-lg", ACCENT.emerald.chip)}><PackagePlus className="h-4 w-4" /></span>
-            Items <span className="rounded-full bg-muted px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{lines.length}</span>
-          </h2>
-          {/* Search sits right beside the title and the Add Inventory button; unmounted while the Add Inventory modal is open so its results can't float over it. */}
-          <div className="ml-auto min-w-[320px] max-w-[560px] flex-1">{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" autoFocus={false} onSelect={addItem} onAddInventory={canCreateItem ? openAdd : undefined} placeholder="Search a part by name, SKU or HSN…" />}</div>
-          {canCreateItem && <Button size="sm" className="gap-1.5" onClick={() => openAdd()}><Plus className="h-3.5 w-3.5" />New inventory item</Button>}
-        </div>
+      <LineItemsCard
+        count={lines.length}
+        units={lines.reduce((n, l) => n + (Number(l.qty) || 0), 0)}
+        total={totals.subtotal}
+        search={<>{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" autoFocus={false} onSelect={addItem} onAddInventory={canCreateItem ? openAdd : undefined} placeholder="Search a part by name, SKU or HSN…" />}</>}
+        actions={<>
+          {canCreateItem && <Button size="sm" variant="outline" className="gap-1.5 border-white bg-white font-bold text-[#4361EE] shadow-[0_6px_16px_-8px_rgba(10,20,80,0.6)] hover:bg-[#EEF1FD] hover:text-[#3450D8]" onClick={() => openAdd()}><Plus className="h-3.5 w-3.5" />New inventory item</Button>}
+        </>}
+      >
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full min-w-[980px] table-fixed text-[13px]">
             <colgroup>
@@ -284,50 +307,64 @@ export default function DirectPurchaseEditorPage() {
                 );
               })}
               {lines.length === 0 && (
-                <tr><td colSpan={10} className="px-4 py-10 text-center">
-                  <p className="text-[15px] font-bold">No items yet</p>
-                  <p className="text-[12.5px] text-muted-foreground">Search inventory above. If the part is not in inventory, create it with “New inventory item” and it is added here for you.</p>
+                <tr><td colSpan={10}>
+                  <LineItemsEmpty hint="Search inventory above. If the part is not in inventory, create it with “New inventory item” and it is added here for you." />
                 </td></tr>
               )}
             </tbody>
           </table>
         </div>
-      </section>
+      </LineItemsCard>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <Card title="Notes" icon={FileCheck2} accent="amber" className="lg:col-span-3">
-          <Textarea rows={5} className="min-h-[220px] flex-1 resize-none !border-amber-300 !bg-amber-50/50 hover:!border-amber-400 focus:!border-amber-500 focus:!ring-amber-500/20" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Condition of goods, remarks for the GRN, anything to remember about this purchase" />
-        </Card>
-        <Card title="Summary" icon={Calculator} accent="violet" className="lg:col-span-2">
-          <div className="space-y-2.5 text-[13px]">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Discount</span>
-              <div className="flex items-center gap-1.5">
-                <Select className="h-[32px] w-[76px]" value={discount.type} onChange={(e) => setDiscount((d) => ({ ...d, type: e.target.value as PoDiscount["type"] }))} options={[{ label: "₹", value: "amount" }, { label: "%", value: "percent" }]} />
-                <Input inputMode="decimal" value={discount.value || ""} onChange={(e) => setDiscount((d) => ({ ...d, value: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 }))} placeholder="0" className="h-[32px] w-24 text-right" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px]">
+        <Card title="Notes" icon={FileCheck2} accent="amber">
+          <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+            <div className="flex min-w-0 flex-col gap-2">
+              <Textarea rows={3} className="min-h-[96px] flex-1 resize-none !border-amber-300 !bg-amber-50/50 hover:!border-amber-400 focus:!border-amber-500 focus:!ring-amber-500/20" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Condition of goods, remarks for the GRN, anything to remember about this purchase" />
+              {/* One-click phrases, appended to the note */}
+              <div className="flex flex-wrap gap-1.5">
+                {NOTE_PHRASES.map((ph) => (
+                  <button key={ph} type="button" onClick={() => setNotes((n) => (n.trim() ? `${n.trim()}\n${ph}` : ph))}
+                    className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-50 px-2.5 text-[11.5px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 transition hover:bg-amber-100">
+                    <Plus className="h-3 w-3" />{ph}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Shipping</span>
-              <Input inputMode="decimal" value={shipping} onChange={(e) => setShipping(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="₹0" className="h-[32px] w-32 text-right" />
-            </div>
-            <Row label="Subtotal" value={totals.subtotal} />
-            {totals.discount > 0 && <Row label="Discount" value={-totals.discount} />}
-            {gstSplit.map(([k, v]) => <Row key={k} label={k} value={v} muted />)}
-            <Row label="Total tax" value={totals.tax} />
-            {totals.charges > 0 && <Row label="Shipping" value={totals.charges} />}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 text-muted-foreground"><Checkbox checked={roundOff} onChange={() => setRoundOff((v) => !v)} aria-label="Round off" />Round off</label>
-              <span className="tabular-nums text-muted-foreground">{formatINR(totals.roundOff)}</span>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-[#4361EE] to-[#5B7BFF] px-4 py-3 text-white">
-              <span className="font-display text-[14px] font-bold">Grand total</span>
-              <span className="font-display text-[22px] font-extrabold tabular-nums">{formatINR(totals.grandTotal)}</span>
+            {/* Ready-to-save checklist, from the form itself */}
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
+              <p className="mb-2 text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">Ready to save</p>
+              <ul className="space-y-2 text-[12.5px]">
+                {[
+                  { ok: !!vendorName, label: "Supplier chosen" },
+                  { ok: lines.length > 0, label: `Items added${lines.length ? ` (${lines.length})` : ""}` },
+                  { ok: lines.length > 0 && !invalidLine, label: "Quantities valid" },
+                  { ok: !!billNo.trim(), label: "Supplier bill no.", optional: true },
+                ].map((c) => (
+                  <li key={c.label} className="flex items-center gap-2">
+                    <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded-full", c.ok ? "bg-emerald-500 text-white" : c.optional ? "bg-zinc-200 text-zinc-500" : "bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-300")}>
+                      {c.ok ? <Check className="h-2.5 w-2.5" strokeWidth={3.5} /> : <span className="h-1 w-1 rounded-full bg-current" />}
+                    </span>
+                    <span className={cn(c.ok ? "font-medium text-foreground" : "text-muted-foreground")}>{c.label}{c.optional && !c.ok && <span className="text-[11px]"> · optional</span>}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </Card>
+        <PriceSummary
+          totals={totals}
+          gstSplit={gstSplit}
+          discount={discount}
+          onDiscount={setDiscount}
+          discountLabel="Discount"
+          roundOff={roundOff}
+          onRoundOff={() => setRoundOff((v) => !v)}
+          extraFields={[{ label: "Shipping", value: shipping, onChange: setShipping }]}
+          chargesLabel="Shipping"
+          showBeforeTax={false}
+        />
       </div>
-
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[#4361EE]/20 bg-card px-5 py-3 shadow-card">
         <div className="flex items-center gap-4 text-[13px]">
           <span className="text-muted-foreground">{lines.length} item{lines.length === 1 ? "" : "s"} · {lines.reduce((n, l) => n + (l.qty || 0), 0)} units</span>
@@ -335,20 +372,20 @@ export default function DirectPurchaseEditorPage() {
           {!canSave && !saving && <span className="hidden text-[12px] text-amber-600 sm:inline">{!vendorName ? "Choose a supplier to continue" : lines.length === 0 ? "Add at least one item" : "Fix the highlighted quantities"}</span>}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" className="gap-2" onClick={() => ask("direct")} disabled={saving}><Save className="h-4 w-4" />Create</Button>
-          <Button className="gap-2" onClick={() => ask("direct_grn")} disabled={saving}><FileCheck2 className="h-4 w-4" />{saving ? "Saving…" : "Create with GRN note"}</Button>
-          <InfoHint label="Create with GRN note">A GRN note is the receiving record you can print and share. It is also listed under Receive Stock (GRN). A plain Create keeps the purchase only in Direct Purchase.</InfoHint>
+          <Button variant="outline" className="gap-2" onClick={() => ask("direct")} disabled={saving}><Save className="h-4 w-4" />Save Stock</Button>
+          <Button className="gap-2" onClick={() => ask("direct_grn")} disabled={saving}><FileCheck2 className="h-4 w-4" />{saving ? "Saving…" : "Save with GRN"}</Button>
+          <InfoHint label="Save with GRN">A GRN note is the receiving record you can print and share. It is also listed under Receive Stock (GRN). A plain Save Stock keeps the purchase only in Direct Purchase.</InfoHint>
         </div>
       </div>
 
       <RoxCenteredForm open={!!askPush} onClose={() => setAskPush(null)} icon={PackageCheck} width="max-w-md"
-        title="Push this purchase to inventory?" subtitle={`${lines.length} item${lines.length === 1 ? "" : "s"} · ${lines.reduce((n, l) => n + (l.qty || 0), 0)} units · ${formatINR(totals.grandTotal)}`}
+        title="Save this purchase to stock?" subtitle={`${lines.length} item${lines.length === 1 ? "" : "s"} · ${lines.reduce((n, l) => n + (l.qty || 0), 0)} units · ${formatINR(totals.grandTotal)}`}
         footer={<div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={() => setAskPush(null)} disabled={saving}>Cancel</Button>
           <Button variant="outline" disabled={saving} onClick={() => { const k = askPush; setAskPush(null); if (k) void save(k, false); }}>Save as draft</Button>
-          <Button disabled={saving} loading={saving} className="gap-2" onClick={() => { const k = askPush; setAskPush(null); if (k) void save(k, true); }}><PackageCheck className="h-4 w-4" />Push to inventory</Button>
+          <Button disabled={saving} loading={saving} className="gap-2" onClick={() => { const k = askPush; setAskPush(null); if (k) void save(k, true); }}><PackageCheck className="h-4 w-4" />Save to Stock</Button>
         </div>}>
-        <p className="text-[13px] text-muted-foreground"><b className="text-foreground">Push to inventory</b> adds these quantities to your stock now at the purchase cost, and logs the movement. <b className="text-foreground">Save as draft</b> keeps it for later; no stock changes until you push it from the Direct Purchase list.</p>
+        <p className="text-[13px] text-muted-foreground"><b className="text-foreground">Save to Stock</b> adds these quantities to your stock now at the purchase cost, and logs the movement. <b className="text-foreground">Save as draft</b> keeps it for later; no stock changes until you save it to stock from the Direct Purchase list.</p>
       </RoxCenteredForm>
       <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => setVendorName(v.name)} />
       <AddInventoryModal

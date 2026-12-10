@@ -21,8 +21,9 @@ export function F({ label, required, error, className, children }: { label: stri
 export function SectionRule({ title, right }: { title: string; right?: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3 sm:col-span-2">
-      <h3 className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h3>
-      <span className="h-px flex-1 bg-border" />
+      <span className="h-4 w-1 shrink-0 rounded-full bg-[#4361EE]" />
+      <h3 className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-[#3347B8]">{title}</h3>
+      <span className="h-px flex-1 bg-gradient-to-r from-[#B3BFF6] to-transparent" />
       {right}
     </div>
   );

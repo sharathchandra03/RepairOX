@@ -55,9 +55,10 @@ const STATUS_TEXT: Record<Tone, { text: string; dot: string }> = {
 export function ToneStatus({ tone, label }: { tone: Tone; label: string }) {
   const t = STATUS_TEXT[tone];
   return (
-    <span title={label} className="flex min-h-8 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-zinc-900 bg-transparent px-3 py-1">
+    <span title={label} className="flex min-h-8 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-zinc-900 bg-transparent px-2.5 py-1">
       <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", t.dot)} />
-      <span className={cn("line-clamp-2 break-words text-center text-[12px] font-bold leading-tight", t.text)}>{label}</span>
+      {/* Never break inside a word: a one-word status stays on one line; a longer one wraps only between words. */}
+      <span className={cn("text-center text-[12px] font-bold leading-tight [hyphens:none] [overflow-wrap:normal] [word-break:keep-all]", /\s/.test(label.trim()) ? "line-clamp-2" : "whitespace-nowrap", t.text)}>{label}</span>
     </span>
   );
 }
@@ -153,8 +154,8 @@ export function DocListPage({
   const columns: InvColumn<Doc>[] = [
     { key: "id", pct: rowActions ? 11 : 9, header: idHeader ?? (type === "grn" ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap">GRN<InfoHint className="text-white/80 hover:text-white" label="What is a GRN?">GRN stands for Goods Received Note. It is the record you make when goods from a supplier arrive and are added to your stock.</InfoHint></span> : meta.label), render: (d) => <Link href={`/inventory/docs/${d.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link> },
     { key: "date", pct: rowActions ? 10 : 10, header: "Date", align: "center", render: (d) => <span className="text-muted-foreground">{fmtDate(d.createdAt)}</span> },
-    { key: "party", pct: rowActions ? 16 : 17, header: meta.partyLabel, align: "center", render: (d) => <VendorBox name={d.party} /> },
-    { key: "items", pct: rowActions ? 17 : 22, header: "Items", align: "center", render: (d) => <ItemsBox lines={d.lines} units={docUnits(d)} docId={d.id} showCost={meta.hasCost} /> },
+    { key: "party", pct: rowActions ? 15 : 15, header: meta.partyLabel, align: "center", render: (d) => <VendorBox name={d.party} /> },
+    { key: "items", pct: rowActions ? 16 : 18, header: "Items", align: "center", render: (d) => <ItemsBox lines={d.lines} units={docUnits(d)} docId={d.id} showCost={meta.hasCost} /> },
     ...(rowActions ? [{ key: "kind", pct: 9, header: "Type", align: "center" as const, render: (d: Doc) => <ToneChip tone={docIsPlainDirect(d) ? "neutral" : "info"} label={docIsPlainDirect(d) ? "Direct" : "With GRN"} /> }] : []),
     ...(isPo ? [
       { key: "expected", pct: 11, header: "Expected", align: "center" as const, render: (d: Doc) => {
@@ -174,22 +175,23 @@ export function DocListPage({
       } },
     ] : []),
     ...(meta.hasCost ? [{ key: "value", pct: rowActions ? 9 : 10, header: "Value", align: "center" as const, render: (d: Doc) => <span className="text-[15px] font-extrabold tabular-nums tracking-tight text-emerald-700">{formatINR(docValue(d))}</span> }] : []),
-    { key: "by", pct: rowActions ? 11 : 12, header: <span className="whitespace-nowrap">Created by</span>, align: "center", render: (d) => <span className="block truncate text-center text-muted-foreground" title={d.createdBy}>{d.createdBy || "—"}</span> },
-    { key: "status", pct: rowActions ? 11 : 11, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneStatus tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
-    ...(hasActions ? [{ key: "actions", pct: 14, header: "Actions", align: "center" as const, render: (d: Doc) => {
+    { key: "by", pct: rowActions ? 10 : 10, header: <span className="whitespace-nowrap">Created by</span>, align: "center", render: (d) => <span className="block truncate text-center text-muted-foreground" title={d.createdBy}>{d.createdBy || "—"}</span> },
+    { key: "status", pct: 13, header: "Status", align: "center", render: (d) => { const s = meta.statuses[d.status]; return <ToneStatus tone={s?.tone ?? "neutral"} label={s?.label ?? d.status} />; } },
+    ...(hasActions ? [{ key: "actions", pct: 13, header: "Actions", align: "center" as const, render: (d: Doc) => {
       const next = canAct ? meta.actions(d.status).find((a) => a.effect) : undefined;
       const isDraft = d.status === "draft";
       const edit = isDraft && canAct ? editHrefFor(d) : undefined;
-      const slot = "grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-[#4361EE]/40 hover:text-[#4361EE] disabled:opacity-50";
-      const gap = <span aria-hidden className="h-8 w-8 shrink-0" />;
-      // Fixed slots (view · push · edit · delete) so each icon lines up in the same column on every row.
-      // Print lives on the view page, next to Edit, so you can check the document before printing.
+      // One compact joined toolbar holding only the actions that apply (no empty placeholder slots).
+      // View is always first, so it lines up on every row. Print lives on the view page.
+      const btn = "grid h-8 w-8 shrink-0 place-items-center text-muted-foreground transition hover:bg-[#EEF1FD] hover:text-[#4361EE] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4361EE]/40";
       return (
-        <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <button className={slot} title="View" aria-label={`View ${d.id}`} onClick={() => router.push(`/inventory/docs/${encodeURIComponent(d.id)}`)}><Eye className="h-4 w-4" /></button>
-          {next ? <button className={cn(slot, "border-[#4361EE] bg-[#4361EE] text-white hover:bg-[#3450D8] hover:text-white")} title="Push to inventory" aria-label={`Push ${d.id} to inventory`} disabled={busyId === d.id} onClick={() => setPostDoc({ doc: d, action: next })}><PackagePlus className="h-4 w-4" /></button> : gap}
-          {edit ? <button className={slot} title="Edit" aria-label={`Edit ${d.id}`} onClick={() => router.push(edit)}><Pencil className="h-4 w-4" /></button> : gap}
-          {isDraft && canAct ? <button className={cn(slot, "hover:border-rose-300 hover:text-rose-600")} title="Delete" aria-label={`Delete ${d.id}`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" /></button> : gap}
+        <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+          <div className="inline-flex items-center divide-x divide-border overflow-hidden rounded-full border border-border bg-card shadow-sm">
+            <button className={btn} title="View" aria-label={`View ${d.id}`} onClick={() => router.push(`/inventory/docs/${encodeURIComponent(d.id)}`)}><Eye className="h-4 w-4" /></button>
+            {next && <button className={cn(btn, "bg-[#4361EE] text-white hover:bg-[#3450D8] hover:text-white")} title="Save to Stock" aria-label={`Save ${d.id} to stock`} disabled={busyId === d.id} onClick={() => setPostDoc({ doc: d, action: next })}><PackagePlus className="h-4 w-4" /></button>}
+            {edit && <button className={btn} title="Edit" aria-label={`Edit ${d.id}`} onClick={() => router.push(edit)}><Pencil className="h-4 w-4" /></button>}
+            {isDraft && canAct && <button className={cn(btn, "hover:bg-rose-50 hover:text-rose-600")} title="Delete" aria-label={`Delete ${d.id}`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" /></button>}
+          </div>
         </div>
       );
     } }] : []),
@@ -246,6 +248,8 @@ export function DocListPage({
       })()}
       <InvTable
         fill
+        // Wide enough that a one-word status ("Cancelled", "Received") never gets squeezed; narrower screens scroll sideways.
+        minWidth={1180}
         columns={columns}
         rows={rows}
         rowKey={(d) => d.id}
@@ -263,9 +267,9 @@ export function DocListPage({
       <DocCreateDialog type={type} direct={rowActions} open={open} onClose={() => setOpen(false)} />
       <ConfirmDialog
         open={!!postDoc}
-        title={postDoc ? `Push ${postDoc.doc.id} to inventory?` : ""}
+        title={postDoc ? `Save ${postDoc.doc.id} to stock?` : ""}
         description={postDoc ? `${docUnits(postDoc.doc)} units will be added to stock at their unit cost and logged in the movement ledger.` : undefined}
-        confirmLabel="Push to inventory" danger={false}
+        confirmLabel="Save to Stock" danger={false}
         onClose={() => setPostDoc(null)}
         onConfirm={async () => {
           const p = postDoc; setPostDoc(null);
@@ -292,7 +296,7 @@ const RETURN_REASONS = ["Dead on arrival", "Defective", "Wrong item", "Excess / 
 
 function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocType; open: boolean; onClose: () => void; /** GRN with no PO (Direct Purchase): hides the PO picker. */ direct?: boolean }) {
   const meta = DOC_META[type];
-  const router = useRouter();
+
   const { vendors, docsOfType } = useInventoryOps();
   const { createDoc } = useInventoryActions();
   const { inventory, stockItems, canViewCost } = useInventoryScope();
@@ -360,7 +364,8 @@ function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocTyp
     setSaving(true);
     try {
       const doc = await createDoc(type, { party: party.trim(), ref: ref.trim(), lines, data: notes.trim() ? { notes: notes.trim() } : {} });
-      if (doc) { toast.success(`${doc.id} created`); close(); router.push(`/inventory/docs/${doc.id}`); }
+      // Opened from the list page: just close, so the user stays on the table and sees the new row.
+      if (doc) { toast.success(`${doc.id} created`); close(); }
     } finally { setSaving(false); }
   }
 

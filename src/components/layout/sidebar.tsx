@@ -376,11 +376,13 @@ export function Sidebar({ collapsed, setCollapsed, activeWorkspace, setActiveWor
           onClick={() => setCollapsed(!collapsed)}
           whileHover={{ scale: 1.08 }}
           whileTap={{ scale: 0.95 }}
-          className="rox-chrome-keep group relative grid h-[28.2px] w-[28.2px] shrink-0 place-items-center rounded-full bg-gradient-to-r from-[color:var(--chrome-pill-from)] to-[color:var(--chrome-pill-to)] text-[color:var(--chrome-pill-text)] transition-transform"
+          className="rox-chrome-keep rox-breathe group relative grid h-[28.2px] w-[28.2px] shrink-0 place-items-center rounded-full bg-gradient-to-r from-[color:var(--chrome-pill-from)] to-[color:var(--chrome-pill-to)] text-[color:var(--chrome-pill-text)] transition-transform"
           aria-label="Toggle sidebar"
         >
           {/* Soft blue outer glow, matching the POS button */}
           <span className="pointer-events-none absolute -inset-[1.5px] rounded-full ring-[1.5px] ring-[color:var(--chrome-pill-to)] opacity-60 animate-[glow-pulse_2.5s_ease-in-out_infinite]" />
+          <span className="rox-breathe-ring" aria-hidden />
+          <span className="rox-breathe-ring rox-breathe-ring-2" aria-hidden />
           {/* Double chevron — a second arrow sits just inside the first and
               shares the same nudge animation for a cohesive "collapse" cue. */}
           {collapsed ? (

@@ -54,6 +54,8 @@ export function RoxCenteredForm({
   readOnlyFooter,
   /** Custom read-only banner message. */
   readOnlyNote,
+  /** "brand" (DEFAULT) = filled brand-blue header. "plain" = legacy white header. */
+  tone = "brand",
 }: {
   open: boolean;
   onClose: () => void;
@@ -67,7 +69,9 @@ export function RoxCenteredForm({
   canEdit?: boolean;
   readOnlyFooter?: React.ReactNode;
   readOnlyNote?: string;
+  tone?: "plain" | "brand";
 }) {
+  const brand = tone === "brand";
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
 
@@ -117,32 +121,36 @@ export function RoxCenteredForm({
               onClick={(e) => e.stopPropagation()}
             >
               {/* Fixed header. */}
-              <div className="rox-form-pad flex items-start justify-between gap-3 border-b border-border p-5">
-                <div className="flex items-start gap-3">
+              <div className={cn(
+                "rox-form-pad relative flex justify-between gap-3 p-5",
+                brand ? "items-center bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-6 py-5 text-white shadow-[0_4px_14px_-6px_rgba(43,63,168,0.6)]" : "border-b border-border",
+              )}>
+                <div className={cn("relative flex gap-3", brand ? "items-center" : "items-start")}>
                   {Icon && (
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60">
+                    <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset",
+                      brand ? "bg-white/20 text-white ring-white/30 shadow-sm" : "bg-[#EEF1FD] text-[#4361EE] ring-[#B3BFF6]/60")}>
                       <Icon className="h-5 w-5" />
                     </span>
                   )}
                   <div>
                     <h2 className="font-display text-lg font-bold tracking-tight">{title}</h2>
-                    {subtitle && <p className="mt-0.5 text-[12px] text-muted-foreground">{subtitle}</p>}
+                    {subtitle && <p className={cn("mt-0.5 text-[12px]", brand ? "font-medium text-white/80" : "text-muted-foreground")}>{subtitle}</p>}
                   </div>
                 </div>
                 <button
                   onClick={onClose}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                  className={cn("relative grid h-8 w-8 shrink-0 place-items-center rounded-lg border transition",
+                    brand ? "border-white/30 bg-white/10 text-white hover:bg-white/25" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground")}
                   aria-label="Close"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-
               {/* Scrollable body. A disabled <fieldset> natively blocks every
                   input/select/textarea/button inside when read-only, so a
                   view-only user physically cannot edit or submit — with no
                   per-field code. */}
-              <div className="rox-form-pad flex-1 overflow-y-auto p-5">
+              <div className={cn("rox-form-pad flex-1 overflow-y-auto p-5", brand && "bg-[#F7F9FF] px-6 pb-6 pt-7")}>
                 {!canEdit && (
                   <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12.5px] font-medium text-amber-700">
                     <Eye className="mt-0.5 h-4 w-4 shrink-0" />
@@ -158,7 +166,7 @@ export function RoxCenteredForm({
                   is hidden; a read-only footer (e.g. a Close button) may be
                   supplied instead. */}
               {canEdit && footer && (
-                <div className="rox-form-pad flex items-center justify-between gap-2 border-t border-border p-5">
+                <div className={cn("rox-form-pad flex items-center justify-between gap-2 border-t border-border p-5", brand && "bg-[#EEF1FD]/60")}>
                   {footer}
                 </div>
               )}

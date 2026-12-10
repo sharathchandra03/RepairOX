@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { PermissionsProvider, usePermissions } from "@/lib/permissions-context";
 import { ThemeProvider } from "@/lib/theme-context";
@@ -38,6 +38,15 @@ function SessionScope({ children }: { children: ReactNode }) {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
+  // Scrolling over a focused number field must never change its value.
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement && el.type === "number" && e.target === el) el.blur();
+    };
+    document.addEventListener("wheel", onWheel, { passive: true });
+    return () => document.removeEventListener("wheel", onWheel);
+  }, []);
   return (
     <PermissionsProvider>
       {/* Theme sits just inside Permissions so it can resolve the signed-in

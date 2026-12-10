@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { QuickEditDrawer, type QuickField } from "@/components/ui/quick-edit-drawer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
+import { DocSplitLayout, RailStack, hasPrintPreview } from "@/components/inventory/doc-split-layout";
 import { ReturnDetail } from "@/components/inventory/vendor-return/return-detail";
 import { isV2 } from "@/lib/vendor-return";
 import { StockTransferDialog } from "@/components/inventory/stock-transfer-dialog";
@@ -132,23 +133,24 @@ export default function InventoryDocPage() {
   const canEditDetails = detailFields.length > 0 && doc.status !== "cancelled" && allow(can, CAP.inventory.purchase);
 
   return (
+    <DocSplitLayout doc={doc}>
     <div className="space-y-6">
       <BackPill href={doc.type === "grn" && isDirectPurchase(doc) && docIsPlainDirect(doc) ? "/inventory/direct-purchase" : meta.route} label={doc.type === "grn" && isDirectPurchase(doc) && docIsPlainDirect(doc) ? "Back to Direct Purchase" : `Back to ${meta.plural}`} />
 
       <DetailHero>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className={cn("flex flex-col gap-4", !hasPrintPreview(doc) && "lg:flex-row lg:items-start lg:justify-between")}>
           <div className="flex items-start gap-4">
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#4361EE] text-white shadow-[0_8px_20px_-8px_rgba(67,97,238,0.6)]"><FileText className="h-6 w-6" /></span>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{docIsPlainDirect(doc) ? "Direct Purchase" : meta.label}</p>
               <h1 className="font-display text-2xl font-extrabold tracking-tight">{doc.id}</h1>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="w-44"><ToneChip tone={status?.tone ?? "neutral"} label={status?.label ?? doc.status} /></span>
-                {doc.party && <span className="text-[13px] text-muted-foreground">{meta.partyLabel}: <b className="text-foreground">{doc.party}</b></span>}
+                <span className="w-44 shrink-0"><ToneChip tone={status?.tone ?? "neutral"} label={status?.label ?? doc.status} /></span>
+                {doc.party && <span className="whitespace-nowrap text-[13px] text-muted-foreground">{meta.partyLabel}: <b className="text-foreground">{doc.party}</b></span>}
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className={cn("flex flex-wrap items-center gap-2", hasPrintPreview(doc) && "border-t border-border/60 pt-4")}>
             {actions.map((a) => (
               <Button key={a.to} onClick={() => (a.effect || a.tone === "danger" ? setPending(a) : act(a))} disabled={busy} variant={a.tone === "danger" ? "destructive" : a.tone === "outline" ? "outline" : "primary"}>{a.label}</Button>
             ))}
@@ -202,8 +204,8 @@ export default function InventoryDocPage() {
         );
       })()}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className={cn("grid grid-cols-1 gap-6", !hasPrintPreview(doc) && "lg:grid-cols-3")}>
+        <div className={cn("space-y-6", !hasPrintPreview(doc) && "lg:col-span-2")}>
           <DetailSection
             icon={ListChecks}
             title="Items"
@@ -283,7 +285,7 @@ export default function InventoryDocPage() {
           </DetailSection>
         </div>
 
-        <PinnedRail>
+        <RailStack doc={doc} Pinned={PinnedRail}>
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">What happens next</h3>
             <ul className="mt-3 space-y-2 text-[13px]">
@@ -312,7 +314,7 @@ export default function InventoryDocPage() {
               </button>
             </div>
           )}
-        </PinnedRail>
+        </RailStack>
       </div>
 
       {editDetails && (
@@ -340,5 +342,6 @@ export default function InventoryDocPage() {
         onConfirm={async () => { await removeDoc(doc.id); router.push(meta.route); }}
       />
     </div>
+    </DocSplitLayout>
   );
 }

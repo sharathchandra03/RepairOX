@@ -6,7 +6,7 @@
    the section holding the current page is open. Plan: docs/inventory-redesign-plan.md
    ────────────────────────────────────────────────────────────────────────── */
 import {
-  LayoutDashboard, Boxes, PlusCircle, BadgeDollarSign, AlertTriangle,
+  LayoutDashboard, Boxes, PlusCircle, BadgeIndianRupee, AlertTriangle,
   TrendingUp, ArrowLeftRight, ShieldAlert, BadgeCheck, ScanBarcode, FileSpreadsheet,
   Truck, ClipboardList, Recycle, ClipboardCheck, Smartphone, Undo2,
   Wrench, ShoppingCart, CheckSquare, BookOpen, PackageOpen, BarChart3, Settings, UserPlus, type LucideIcon,
@@ -102,9 +102,9 @@ export const INVENTORY_NAV: InvNavSection[] = [
   {
     id: "pricing",
     label: "Pricing",
-    icon: BadgeDollarSign,
+    icon: BadgeIndianRupee,
     items: [
-      { href: "/inventory/price-control", label: "Edit Price List", icon: BadgeDollarSign },
+      { href: "/inventory/price-control", label: "Edit Price List", icon: BadgeIndianRupee },
       { href: "/inventory/price-template", label: "Price List Template", icon: FileSpreadsheet },
       { href: "/inventory/catalogue", label: "Catalogue", icon: BookOpen },
     ],

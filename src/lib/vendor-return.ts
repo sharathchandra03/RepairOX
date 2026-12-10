@@ -17,16 +17,18 @@ import type { InventoryItem } from "@/lib/inventory-data";
 export type PrimaryReason =
   | "excess_stock" | "defective" | "under_warranty" | "wrong_item" | "wrong_model" | "quality_issue" | "damaged" | "other";
 
-export const PRIMARY_REASONS: { value: PrimaryReason; label: string; hint: string; secondary: string[] }[] = [
+export const PRIMARY_REASONS: { value: PrimaryReason; label: string; hint: string; secondary: string[]; retired?: boolean }[] = [
   { value: "excess_stock", label: "Extra / Excess Stock", hint: "Good stock we no longer need", secondary: ["Excess purchase quantity", "Low demand", "Unused stock", "Accidental purchase", "Stock no longer required"] },
   { value: "defective", label: "Defective Item", hint: "Does not work as it should", secondary: ["Not working", "Dead on arrival", "Intermittent functionality", "Failed quality testing", "Performance issue"] },
   { value: "under_warranty", label: "Under Warranty", hint: "Failed inside the vendor warranty", secondary: ["Component failure", "Functional defect", "Warranty replacement", "Warranty repair"] },
   { value: "wrong_item", label: "Wrong Item Supplied", hint: "Not what we ordered", secondary: ["Incorrect product", "Incorrect specifications", "Incorrect brand", "Incorrect quantity"] },
-  { value: "wrong_model", label: "Wrong Model / Compatibility Issue", hint: "Does not fit the intended device", secondary: ["Incorrect device model", "Incompatible component", "Incorrect variant"] },
+  { value: "wrong_model", label: "Wrong Model / Compatibility Issue", hint: "Does not fit the intended device", secondary: ["Incorrect device model", "Incompatible component", "Incorrect variant"], retired: true },
   { value: "quality_issue", label: "Quality Issue", hint: "Below the quality we expect", secondary: ["Poor build quality", "Fails inspection", "Inconsistent batch quality", "Does not match sample"] },
   { value: "damaged", label: "Damaged Item Received", hint: "Arrived damaged", secondary: ["Physical damage", "Transit damage", "Damaged packaging", "Broken component"] },
   { value: "other", label: "Other", hint: "Anything else (describe it)", secondary: [] },
 ];
+/** Reasons offered when creating a return. Retired ones stay above only so old returns still show their label. */
+export const ACTIVE_REASONS = PRIMARY_REASONS.filter((r) => !r.retired);
 export const reasonLabel = (v: string): string => PRIMARY_REASONS.find((r) => r.value === v)?.label ?? v;
 export const secondaryOptions = (v: string): string[] => PRIMARY_REASONS.find((r) => r.value === v)?.secondary ?? [];
 /** Reasons that need an inspection / defect description. */

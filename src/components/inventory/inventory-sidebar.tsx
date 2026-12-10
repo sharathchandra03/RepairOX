@@ -121,10 +121,12 @@ export function InventorySidebar() {
           whileHover={{ scale: 1.08 }}
           whileTap={{ scale: 0.95 }}
           aria-label={collapsed ? "Expand inventory menu" : "Collapse inventory menu"}
-          className="rox-chrome-keep group relative grid h-[28.2px] w-[28.2px] shrink-0 place-items-center rounded-full bg-gradient-to-r from-[color:var(--chrome-pill-from)] to-[color:var(--chrome-pill-to)] text-[color:var(--chrome-pill-text)] transition-transform"
+          className="rox-chrome-keep rox-breathe group relative grid h-[28.2px] w-[28.2px] shrink-0 place-items-center rounded-full bg-gradient-to-r from-[color:var(--chrome-pill-from)] to-[color:var(--chrome-pill-to)] text-[color:var(--chrome-pill-text)] transition-transform"
         >
           {/* Soft blue outer glow, same as the main sidebar toggle */}
           <span className="pointer-events-none absolute -inset-[1.5px] rounded-full ring-[1.5px] ring-[color:var(--chrome-pill-to)] opacity-60 animate-[glow-pulse_2.5s_ease-in-out_infinite]" />
+          <span className="rox-breathe-ring" aria-hidden />
+          <span className="rox-breathe-ring rox-breathe-ring-2" aria-hidden />
           {collapsed ? (
             <span className="relative z-10 flex items-center -space-x-2 arrow-nudge-right">
               <ChevronRight className="h-3.5 w-3.5" />
