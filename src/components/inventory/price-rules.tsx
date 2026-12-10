@@ -186,29 +186,27 @@ export function PhotosEditor({ images, onChange, disabled }: { images: string[];
   );
 }
 
-const DEFAULT_GRADES = ["OEM", "Premium", "OLED", "Incell", "Aftermarket", "Refurbished", "Used / Pulled"];
+export const DEFAULT_GRADES = ["OEM", "Premium", "OLED", "Incell", "Aftermarket", "Refurbished", "Used / Pulled"];
 
-/** Variant group + label + grade. Uses the same fields as Part Grades & Variants. */
+/** Variant group + label (quality grade now lives in Details). Uses the same fields as Part Grades & Variants. */
 export function VariantsEditor({
-  values, set, existingGroups, existingGrades, canEdit,
+  values, set, existingGroups, canEdit,
 }: {
   values: PriceRuleValues;
   set: (p: Partial<PriceRuleValues>) => void;
   existingGroups: string[];
-  existingGrades: string[];
+  existingGrades?: string[];
   canEdit: boolean;
 }) {
   const [groups, setGroups] = useState<string[]>([]);
-  const [grades, setGrades] = useState<string[]>([]);
   const groupOpts = useMemo(() => [...new Set([...groups, ...existingGroups])].sort((a, b) => a.localeCompare(b)), [groups, existingGroups]);
-  const gradeOpts = useMemo(() => [...new Set([...grades, ...DEFAULT_GRADES, ...existingGrades])], [grades, existingGrades]);
   return (
     <div className="space-y-3.5">
       <SwitchTile
         icon={Layers}
         checked={values.variantsOn}
         disabled={!canEdit}
-        onChange={(v) => set({ variantsOn: v, ...(v ? {} : { variantGroup: "", variantLabel: "", grade: "" }) })}
+        onChange={(v) => set({ variantsOn: v, ...(v ? {} : { variantGroup: "", variantLabel: "" }) })}
         title="Part of a variant group"
         summary={values.variantsOn ? (values.variantGroup ? `Grouped under ${values.variantGroup}` : "Choose or create a group") : "A single, stand-alone part"}
         hint="Use when the same part comes in colours, memory sizes or quality grades. Each variant stays its own SKU with its own price, stock and Unit IDs, and they are listed together in Item Master (Variants tab)."
@@ -218,11 +216,8 @@ export function VariantsEditor({
           <F label="Variant group" hint="The base product, for example 'iPhone 16 Pro Max · Display'." className="col-span-12 sm:col-span-5">
             <InlineCombo value={values.variantGroup} onChange={(v) => set({ variantGroup: v })} options={groupOpts} onCreate={(n) => { setGroups((g) => [n, ...g]); set({ variantGroup: n }); }} placeholder="Select or create group" createLabel="Create group" />
           </F>
-          <F label="Variant" hint="What makes this SKU different inside the group, for example 'Red · 256GB'." className="col-span-6 sm:col-span-4">
-            <Input value={values.variantLabel} onChange={(e) => set({ variantLabel: e.target.value })} placeholder="e.g. Red · 256GB" disabled={!canEdit} />
-          </F>
-          <F label="Quality grade" className="col-span-6 sm:col-span-3">
-            <InlineCombo value={values.grade} onChange={(v) => set({ grade: v })} options={gradeOpts} onCreate={(n) => { setGrades((g) => [n, ...g]); set({ grade: n }); }} placeholder="Grade" createLabel="Add grade" />
+          <F label="Variant" hint="What makes this SKU different inside the group, for example 'Red · 256GB'." className="col-span-12 sm:col-span-7">
+            <Input value={values.variantLabel} onChange={(e) => set({ variantLabel: e.target.value })} placeholder="e.g. 256GB" disabled={!canEdit} />
           </F>
         </div>
       )}

@@ -30,6 +30,8 @@ import {
   inventoryUpdateFromForm,
   itemSectionNav,
   mainSupplierName,
+  repairDraftsFor,
+  type RepairDraft,
   type InventoryFormValues,
   type InventoryFieldKey,
 } from "@/components/inventory/inventory-item-form";
@@ -65,7 +67,7 @@ export default function AddItemPage() {
   useEffect(() => {
     if (hydrated || !ops.ready) return;
     if (editItem) {
-      setValues(inventoryFormFromItem(editItem, ops.suppliersFor(editItem.id)));
+      setValues({ ...inventoryFormFromItem(editItem, ops.suppliersFor(editItem.id)), repairs: repairDraftsFor(editItem.id, inventory) });
       setHydrated(true);
     } else if (copyItem) {
       setValues({
@@ -74,7 +76,7 @@ export default function AddItemPage() {
       });
       setHydrated(true);
     }
-  }, [editItem, copyItem, hydrated, ops]);
+  }, [editItem, copyItem, hydrated, ops, inventory]);
 
   const set = (patch: Partial<InventoryFormValues>) => {
     setValues((v) => ({ ...v, ...patch }));
@@ -101,6 +103,67 @@ export default function AddItemPage() {
   const canUse = isEdit ? canEditItem : canCreateItem;
   const canSuppliers = allow(can, CAP.inventory.vendors);
   const canAdjust = allow(can, CAP.inventory.adjust);
+  const canViewCost = allow(can, CAP.sensitive.viewCost);
+  /* Repairs offered with a part are saved as their own repair-service items that
+     list the part in attachedParts. New rows are created, saved rows updated, and a
+     saved row taken off the part is only unlinked (never deleted). Returns how many
+     repairs failed to save. */
+  /** Save one repair row as a repair-service item. partId = link it to this part; null = a
+   *  separate repair that is not tied to any part. Returns the service id, or null on failure. */
+  async function saveRepairRow(r: RepairDraft, partId: string | null): Promise<string | null> {
+    const existing = r.serviceId ? inventory.find((i) => i.id === r.serviceId) : undefined;
+    const base: InventoryFormValues = existing
+      ? inventoryFormFromItem(existing)
+      : { ...emptyInventoryForm(), kind: "service", category: partId ? values.category : "Services", brandModel: partId ? values.brandModel : "", tax: values.tax, nameAuto: false };
+    const v: InventoryFormValues = {
+      ...base,
+      name: r.name.trim(),
+      serviceCharge: r.charge,
+      // A user who can't see cost never sends one (their blank would clear it).
+      standardLabourCost: canViewCost ? r.labourCost : base.standardLabourCost,
+      jobDays: "", jobHours: "", jobMins: r.minutes,
+      warrantyMonths: r.warranty,
+      attachedParts: partId ? [...new Set([...(base.attachedParts ?? []), partId])] : (base.attachedParts ?? []),
+    };
+    let id: string | null = null;
+    if (existing) {
+      const { patch, cost } = inventoryUpdateFromForm(v);
+      await updateInventoryItem(existing.id, patch, canViewCost ? { cost } : undefined);
+      id = existing.id;
+    } else {
+      const { item, cost } = buildInventoryItem(v);
+      const saved = await addInventoryItem(item, { cost: canViewCost ? cost : undefined });
+      id = saved ? saved.id : null;
+    }
+    // Remember the service so saving again updates it instead of adding a copy.
+    if (id) setValues((cur) => ({ ...cur, repairs: cur.repairs.map((x) => (x.key === r.key ? { ...x, serviceId: id!, saved: true } : x)) }));
+    return id;
+  }
+  /** "Save repair" on a separate repair row: saves just that repair, without the part. */
+  async function saveSeparateRepair(r: RepairDraft): Promise<boolean> {
+    if (!r.name.trim()) { flashToast("Give the repair a name first"); return false; }
+    if ((r.charge !== "" && Number(r.charge) < 0) || (r.labourCost !== "" && Number(r.labourCost) < 0)) { flashToast("Repair charges can't be negative"); return false; }
+    const id = await saveRepairRow(r, null);
+    flashToast(id ? `Repair "${r.name.trim()}" saved` : "The repair could not be saved");
+    return !!id;
+  }
+  /* Repairs saved with the part. Linked rows are created/updated against the part; a
+     linked repair taken off the part is only unlinked (never deleted). Separate rows
+     already saved and unchanged are skipped. Returns how many failed. */
+  async function saveRepairs(partId: string, rows: RepairDraft[]): Promise<number> {
+    let failed = 0;
+    const keep = rows.filter((r) => r.name.trim());
+    const keptIds = new Set(keep.filter((r) => !r.separate).map((r) => r.serviceId).filter(Boolean));
+    for (const svc of inventory) {
+      if ((svc.kind ?? (svc.type === "Service" ? "service" : "part")) !== "service" || !(svc.attachedParts ?? []).includes(partId) || keptIds.has(svc.id)) continue;
+      await updateInventoryItem(svc.id, { attachedParts: (svc.attachedParts ?? []).filter((x) => x !== partId) });
+    }
+    for (const r of keep) {
+      if (r.separate && r.saved) continue;
+      if (!(await saveRepairRow(r, r.separate ? null : partId))) failed++;
+    }
+    return failed;
+  }
 
   async function save(addNew: boolean) {
     if (saving) return;
@@ -122,7 +185,8 @@ export default function AddItemPage() {
         const dropped = (editItem?.images ?? []).filter((u) => !values.images.includes(u));
         if (dropped.length) void deleteInventoryImages(dropped);
         if (canSuppliers && values.kind === "part") await ops.saveItemSuppliers(editId, values.suppliers);
-        flashToast("Item updated successfully");
+        const repairFails = values.kind === "part" ? await saveRepairs(editId, values.repairs) : 0;
+        flashToast(repairFails ? `Item updated, but ${repairFails} repair${repairFails === 1 ? "" : "s"} could not be saved` : "Item updated successfully");
         return;
       }
       // Create: opening stock flows ONLY through `opening = {qty, unitCost}` →
@@ -132,7 +196,10 @@ export default function AddItemPage() {
       const saved = await addInventoryItem(item, { cost, opening });
       if (!saved) { flashToast("The item could not be saved. Check that the SKU is not already in use."); return; }
       if (canSuppliers && values.kind === "part" && values.suppliers.length > 0) await ops.saveItemSuppliers(saved.id, values.suppliers);
-      let msg = addNew ? "Item saved. Ready for the next one" : "Item saved successfully";
+      const repairFails = values.kind === "part" ? await saveRepairs(saved.id, values.repairs) : 0;
+      const repairsSaved = values.repairs.filter((r) => r.name.trim() && !r.separate).length - repairFails;
+      let msg = addNew ? "Item saved. Ready for the next one" : repairsSaved > 0 ? `Item saved with ${repairsSaved} repair${repairsSaved === 1 ? "" : "s"}` : "Item saved successfully";
+      if (repairFails) msg = `Item saved, but ${repairFails} repair${repairFails === 1 ? "" : "s"} could not be saved`;
       if (item.trackUnits && opening) {
         if (saved.currentStock >= opening.qty) {
           const made = await ops.issueUnits(saved, opening.qty, { vendor: mainSupplierName(values), receivedDoc: "Opening stock", condition: values.condition, location: values.physicalLocation });
@@ -158,7 +225,7 @@ export default function AddItemPage() {
     }
   }
 
-  const nav = useMemo(() => itemSectionNav(values.kind, { suppliers: canSuppliers }), [values.kind, canSuppliers]);
+  const nav = useMemo(() => itemSectionNav(values.kind, { suppliers: canSuppliers, repairs: true }), [values.kind, canSuppliers]);
   // Highlight the section being read (scroll-spy). The scroller is the app-shell
   // overflow column (found by its overflow style, not its height, so it is found
   // even before the form has rendered tall). Active = the last section whose top
@@ -246,7 +313,7 @@ export default function AddItemPage() {
       <PageHeader
         eyebrow="Inventory Management"
         title={isEdit ? "Edit Item" : "Add Item"}
-        subtitle={isEdit ? `Editing ${editItem?.name || editId}` : "Create a part or a repair service with pricing, cost and stock controls."}
+        subtitle={isEdit ? `Editing ${editItem?.name || editId}` : "Describe the part, set its price and stock, and add the repairs you do with it."}
         actions={
           <>
             <BackLink href="/inventory/item-master" label="Item Master" />
@@ -297,7 +364,7 @@ export default function AddItemPage() {
         <>
           {/* ── Form column — the shared canonical field set (scrolls) ── */}
           <div className="min-w-0">
-            <InventoryItemFields key={`${formKey}-${hydrated}`} values={values} onChange={set} canEdit={canUse} lockItemType={isEdit} hideLockedItemType invalidFields={invalid} />
+            <InventoryItemFields key={`${formKey}-${hydrated}`} values={values} onChange={set} canEdit={canUse} lockItemType={isEdit} hideLockedItemType invalidFields={invalid} showRepairs={values.kind === "part"} onSaveSeparateRepair={saveSeparateRepair} />
           </div>
 
         </>

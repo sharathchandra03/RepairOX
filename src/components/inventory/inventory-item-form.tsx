@@ -55,6 +55,8 @@ import { InlineCombo } from "@/components/inventory/inline-combo";
 import { ScanButton } from "@/components/inventory/barcode-scanner";
 import { ChoiceChips, SwitchRow, SwitchTile } from "@/components/inventory/choice-chips";
 import { ItemSuppliersEditor } from "@/components/inventory/item-suppliers-editor";
+import { RepairsEditor } from "@/components/inventory/repairs-editor";
+import { DEFAULT_GRADES } from "@/components/inventory/price-rules";
 import { SupplierSkuDialog } from "@/components/inventory/supplier-sku-dialog";
 import { PhotosEditor, PriceRules, VariantsEditor } from "@/components/inventory/price-rules";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
@@ -127,7 +129,45 @@ export type InventoryFormValues = {
   groupPrices: Record<string, string>;     // customer group id -> price
   images: string[];
   variantsOn: boolean; variantGroup: string; variantLabel: string; grade: string;
+  // ── 0143 item description + repairs
+  color: string;                       // part colour
+  nameAuto: boolean;                   // UI only: the name follows Brand → Model → Item → Quality → Colour
+  repairs: RepairDraft[];              // repair services offered with this part (saved as linked service items)
 };
+/** A repair offered with a part. Saved as its own service item that lists this part in attachedParts. */
+export type RepairDraft = {
+  key: string;                         // UI row key
+  serviceId?: string;                  // set when the repair already exists
+  name: string;
+  charge: string;                      // what the customer pays (before GST)
+  labourCost: string;                  // internal labour cost (cost-gated)
+  minutes: string;                     // average job time in minutes
+  warranty: string;                    // months, "" = none
+  separate?: boolean;                  // a stand-alone repair, not linked to this part
+  saved?: boolean;                     // UI only: saved and unchanged since
+};
+export const newRepairDraft = (name = "", separate = false): RepairDraft => ({ key: crypto.randomUUID(), name, charge: "", labourCost: "", minutes: "", warranty: "", separate });
+/** Repair rows for an existing part: every service that lists the part in attachedParts. */
+export function repairDraftsFor(partId: string, inventory: InventoryItem[]): RepairDraft[] {
+  return inventory
+    .filter((i) => (i.kind ?? (i.type === "Service" ? "service" : "part")) === "service" && (i.attachedParts ?? []).includes(partId))
+    .map((i) => ({
+      key: i.id, serviceId: i.id, name: i.name,
+      charge: i.serviceCharge != null ? String(i.serviceCharge || "") : String(i.regularSellingPrice || ""),
+      labourCost: i.standardLabourCost != null ? String(i.standardLabourCost || "") : "",
+      minutes: i.avgJobMinutes ? String(i.avgJobMinutes) : "",
+      warranty: i.warrantyMonths != null ? String(i.warrantyMonths) : "",
+    }));
+}
+/** Item name built from the description, e.g. "Apple iPhone 15 Pro Display (Premium, Black)". */
+export function buildItemName(v: Pick<InventoryFormValues, "brandModel" | "category" | "grade" | "color">): string {
+  const [brand, ...rest] = v.brandModel.split(" · ");
+  const model = rest.join(" ");
+  // Skip the brand when the model already starts with it ("Samsung" + "Samsung A54").
+  const head = [model && brand && model.toLowerCase().startsWith(brand.toLowerCase()) ? "" : brand, model, v.category].map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
+  const tail = [v.grade, v.color].map((x) => x.trim()).filter(Boolean).join(", ");
+  return tail ? `${head}${head ? " " : ""}(${tail})` : head;
+}
 
 export const CONDITIONS = ["New", "Refurbished", "Used", "Open box"] as const;
 export const WARRANTY_CHOICES = [
@@ -161,6 +201,7 @@ export function emptyInventoryForm(): InventoryFormValues {
     showOnPos: true, showOnWidget: true, billing: "fixed",
     promoPrice: "", promoStart: "", promoEnd: "", minPrice: "", commissionType: "none", commissionValue: "", groupPrices: {}, images: [],
     variantsOn: false, variantGroup: "", variantLabel: "", grade: "",
+    color: "", nameAuto: true, repairs: [],
   };
 }
 
@@ -225,8 +266,12 @@ export function inventoryFormFromItem(item: InventoryItem, suppliers: ItemSuppli
     commissionValue: item.commissionValue ? String(item.commissionValue) : "",
     groupPrices: Object.fromEntries(Object.entries(item.groupPrices ?? {}).map(([k, v]) => [k, String(v)])),
     images: item.images ?? [],
-    variantsOn: !!(item.variantGroup || item.variantLabel || item.grade),
+    variantsOn: !!(item.variantGroup || item.variantLabel),
     variantGroup: item.variantGroup ?? "", variantLabel: item.variantLabel ?? "", grade: item.grade ?? "",
+    color: item.color ?? "",
+    // Keep following the description only if the saved name still matches it.
+    nameAuto: !!item.name && item.name === buildItemName({ brandModel: item.brandModel ?? "", category: item.category, grade: item.grade ?? "", color: item.color ?? "" }),
+    repairs: [],
   };
 }
 
@@ -243,6 +288,10 @@ export function validateInventoryForm(v: InventoryFormValues): string | null {
   if (v.commissionType === "percent" && Number(v.commissionValue) > 100) return "Commission can't be more than 100%";
   if (v.promoStart && v.promoEnd && v.promoEnd < v.promoStart) return "The promotion can't end before it starts";
   if (v.variantsOn && !v.variantGroup.trim()) return "Choose a variant group, or turn variants off";
+  for (const r of v.repairs) {
+    if (!r.name.trim() && (r.charge || r.labourCost || r.minutes || r.warranty)) return "Give each repair a name, or remove the empty row";
+    if ((r.charge !== "" && Number(r.charge) < 0) || (r.labourCost !== "" && Number(r.labourCost) < 0)) return "Repair charges can't be negative";
+  }
   if (v.kind === "part") {
     if (v.sellingPrice !== "" && Number(v.sellingPrice) < 0) return "Selling Price can't be negative";
     if (v.costPrice !== "" && Number(v.costPrice) < 0) return "Cost Price can't be negative";
@@ -345,7 +394,8 @@ function sharedPatch(v: InventoryFormValues) {
     images: v.images,
     variantGroup: !isService && v.variantsOn ? (v.variantGroup.trim() || undefined) : undefined,
     variantLabel: !isService && v.variantsOn ? (v.variantLabel.trim() || undefined) : undefined,
-    grade: !isService && v.variantsOn ? (v.grade.trim() || undefined) : undefined,
+    grade: !isService ? (v.grade.trim() || undefined) : undefined,
+    color: !isService ? (v.color.trim() || undefined) : undefined,
   };
 }
 
@@ -474,7 +524,7 @@ export function inventoryUpdateFromForm(
 }
 
 /** Left-rail jump list for the Add / Edit Item page. */
-export function itemSectionNav(kind: "part" | "service", opts: { suppliers: boolean }) {
+export function itemSectionNav(kind: "part" | "service", opts: { suppliers: boolean; repairs?: boolean }) {
   return kind === "service"
     ? [
         { id: "sec-info", label: "Service information" },
@@ -485,6 +535,7 @@ export function itemSectionNav(kind: "part" | "service", opts: { suppliers: bool
     : [
         { id: "sec-info", label: "Details" },
         { id: "sec-pricing", label: "Pricing & tax" },
+        ...(opts.repairs ? [{ id: "sec-repairs", label: "Repairs" }] : []),
         { id: "sec-stock", label: "Stock & units" },
         ...(opts.suppliers ? [{ id: "sec-suppliers", label: "Suppliers" }] : []),
         { id: "sec-more", label: "Additional details" },
@@ -509,9 +560,11 @@ const ACCENT_LABEL: Record<FieldAccent, string> = {
 };
 
 function Field({
-  label, required, hint, children, invalid, fieldKey, accent, className, aside,
+  label, required, hint, children, invalid, fieldKey, accent, className, aside, step,
 }: {
   label: string;
+  /** Numbered step chip before the label (ordered description fields). */
+  step?: number;
   required?: boolean;
   /** Small action shown at the right end of the label row (e.g. a link). */
   aside?: React.ReactNode;
@@ -531,7 +584,8 @@ function Field({
     // non-hinted field keep an identical header height and rows stay aligned.
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-field={fieldKey}>
       <div className="flex items-center gap-1">
-        <Label className={cn("leading-tight", invalid ? "text-rose-600" : accent && ACCENT_LABEL[accent])}>
+        {step != null && <span className="mr-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#4361EE] text-[10px] font-bold text-white shadow-[0_2px_6px_-2px_rgba(67,97,238,0.6)]">{step}</span>}
+        <Label className={cn("text-[12.5px] font-semibold leading-tight text-foreground", invalid ? "text-rose-600" : accent && ACCENT_LABEL[accent])}>
           {label}
           {required && <span className="ml-0.5 text-rose-500">*</span>}
         </Label>
@@ -614,6 +668,7 @@ function Stat({ label, value, tone, strong }: { label: string; value: string; to
 /** GST rate choices for the pricing section. "custom" reveals a free % input. */
 const GST_OPTIONS = ["0", "8", "12", "24", "custom"] as const;
 const GST_PRESETS = ["0", "8", "12", "24"];
+const COLORS = ["Black", "White", "Silver", "Gold", "Graphite", "Blue", "Red", "Green", "Purple", "Pink", "Titanium"];
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function InventoryItemFields({
@@ -639,6 +694,10 @@ export function InventoryItemFields({
   hideLockedItemType = false,
   /** Mandatory fields that failed validation on the last save attempt. */
   invalidFields,
+  /** Show the Repairs section (the page saves the rows as linked repair services). */
+  showRepairs = false,
+  /** Saves one separate repair right away (without saving the part). */
+  onSaveSeparateRepair,
 }: {
   values: InventoryFormValues;
   onChange: (patch: Partial<InventoryFormValues>) => void;
@@ -648,6 +707,8 @@ export function InventoryItemFields({
   lockItemType?: boolean;
   hideLockedItemType?: boolean;
   invalidFields?: Set<InventoryFieldKey>;
+  showRepairs?: boolean;
+  onSaveSeparateRepair?: (r: RepairDraft) => Promise<boolean>;
 }) {
   const { can } = usePermissions();
   const { inventory } = useStore();
@@ -661,6 +722,10 @@ export function InventoryItemFields({
   const [extraBrands, setExtraBrands] = useState<string[]>([]);
   const [extraModels, setExtraModels] = useState<string[]>([]);
   const [skuDialog, setSkuDialog] = useState(false);
+  const [extraGrades, setExtraGrades] = useState<string[]>([]);
+  const [extraColors, setExtraColors] = useState<string[]>([]);
+  const gradeOptions = useMemo(() => [...new Set([...extraGrades, ...DEFAULT_GRADES, ...inventory.map((i) => i.grade).filter(Boolean) as string[]])], [extraGrades, inventory]);
+  const colorOptions = useMemo(() => [...new Set([...extraColors, ...COLORS, ...inventory.map((i) => i.color).filter(Boolean) as string[]])], [extraColors, inventory]);
   // Last-edited-wins markup helper: null = markup is just displayed (derived from
   // CP and SP); a string = the user is driving SP from the markup they typed.
   const [mk, setMk] = useState<string | null>(null);
@@ -670,7 +735,15 @@ export function InventoryItemFields({
 
   const isService = values.kind === "service";
   const bad = (k: InventoryFieldKey) => invalidFields?.has(k) ?? false;
-  const set = (patch: Partial<InventoryFormValues>) => onChange(patch);
+  // While nameAuto is on, the item name follows Brand → Model → Item → Quality → Colour.
+  // Typing the name yourself turns it off; the wand button turns it back on.
+  const NAME_PARTS = ["brandModel", "category", "grade", "color", "nameAuto"] as const;
+  const set = (patch: Partial<InventoryFormValues>) => {
+    if ("name" in patch && !("nameAuto" in patch)) { onChange({ ...patch, nameAuto: false }); return; }
+    const next = { ...values, ...patch };
+    if (next.kind === "part" && next.nameAuto && NAME_PARTS.some((k) => k in patch)) { onChange({ ...patch, name: buildItemName(next) }); return; }
+    onChange(patch);
+  };
   // Custom warranty: on while the user picked it, or when a saved value isn't one of the presets.
   const [customWarrantyOn, setCustomWarranty] = useState(false);
   const customWarranty = customWarrantyOn || (values.warrantyMonths !== "" && !PART_WARRANTY_CHOICES.some((w) => w.value === values.warrantyMonths));
@@ -749,26 +822,17 @@ export function InventoryItemFields({
 
   return (
     <div className="space-y-4">
-      {/* ── Item Type — the ONE control. Permanent once the item exists. ── */}
-      {!(lockItemType && hideLockedItemType) && <Field label="Item Type">
-        {lockItemType ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-input bg-muted/40 px-3 text-[13px] font-medium">
-              {isService ? <Wrench className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
-              {isService ? "Repair Service / Labour" : "Part / Product"}
-            </span>
-            <span className="text-[11px] text-muted-foreground">Item Type is permanent and can&apos;t be changed after creation.</span>
-          </div>
-        ) : (
-          <SegmentedTabs
-            className="w-full sm:w-auto sm:min-w-[360px] [&>button]:flex-1"
-            options={[{ label: "Part / Product", value: "part" }, { label: "Repair Service / Labour", value: "service" }]}
-            value={values.kind}
-            onChange={(v) => set({ kind: v as InventoryFormValues["kind"] })}
-          />
-        )}
-      </Field>}
-
+      {/* Item Type is shown (read-only) only for an existing item. New items are always parts;
+          repairs are added inside the part (Repairs section). */}
+      {lockItemType && !hideLockedItemType && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-input bg-muted/40 px-3 text-[13px] font-medium">
+            {isService ? <Wrench className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
+            {isService ? "Repair Service / Labour" : "Part / Product"}
+          </span>
+          <span className="text-[11px] text-muted-foreground">Item Type is permanent and can&apos;t be changed after creation.</span>
+        </div>
+      )}
       {/* ───────────────────────── REPAIR SERVICE ───────────────────────── */}
       {isService ? (
         <>
@@ -872,21 +936,54 @@ export function InventoryItemFields({
         <>
           {/* ───────────────────────── PART / PRODUCT ───────────────────────── */}
           <Card id="sec-info" icon={Package} title="Details" action={isEdit ? <CodeChip label="SKU" code={values.sku} /> : undefined}>
+            <div className="rounded-2xl border border-[#B3BFF6]/60 bg-gradient-to-br from-[#F5F7FF] via-white to-[#EEF1FD]/60 p-4">
+              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#4361EE] text-white shadow-[0_4px_12px_-4px_rgba(67,97,238,0.7)]"><Wand2 className="h-3.5 w-3.5" /></span>
+                  <div>
+                    <p className="text-[13px] font-bold text-foreground">Describe the part</p>
+                    <p className="text-[11.5px] text-muted-foreground">Fill these in order. The item name is built from them.</p>
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 lg:grid-cols-5">
+                <Field step={1} label="Brand">
+                  <InlineCombo value={brand ?? ""} onChange={(v) => setBrandModel(v, "")} options={brandOptions} onCreate={(n) => { setExtraBrands((b) => [n, ...b]); setBrandModel(n, ""); }} placeholder="Select brand" createLabel="Add brand" />
+                </Field>
+                <Field step={2} label="Model">
+                  <InlineCombo value={model} onChange={(v) => setBrandModel(brand ?? "", v)} options={modelOptions} onCreate={(n) => { setExtraModels((m) => [n, ...m]); setBrandModel(brand ?? "", n); }} placeholder={brand ? "Select model" : "Pick a brand first"} createLabel="Add model" />
+                </Field>
+                <Field step={3} label="Item" required invalid={bad("category")} fieldKey="category" hint="What the part is, for example Display, Battery or Back glass. It is also the item's category.">
+                  <InlineCombo value={values.category} onChange={(v) => set({ category: v })} options={categories} onCreate={(n) => setCategories((c) => [n, ...c])} placeholder="Select item" createLabel="Add item" invalid={bad("category")} />
+                </Field>
+                <Field step={4} label="Quality" hint="Quality grade, for example OEM, Premium or Incell.">
+                  <InlineCombo value={values.grade} onChange={(v) => set({ grade: v })} options={gradeOptions} onCreate={(n) => { setExtraGrades((g) => [n, ...g]); set({ grade: n }); }} placeholder="Select quality" createLabel="Add quality" />
+                </Field>
+                <Field step={5} label="Colour" className="col-span-2 sm:col-span-1">
+                  <InlineCombo value={values.color} onChange={(v) => set({ color: v })} options={colorOptions} onCreate={(n) => { setExtraColors((c) => [n, ...c]); set({ color: n }); }} placeholder="Select colour" createLabel="Add colour" />
+                </Field>
+              </div>
+              <div className="mt-4 border-t border-[#B3BFF6]/50 pt-4">
+                <Field label="Item name" required invalid={bad("name")} fieldKey="name" hint="Built automatically from Brand, Model, Item, Quality and Colour. You can type your own; press the wand to go back to the automatic name.">
+                  <div className="flex gap-1.5">
+                    <div className="relative min-w-0 flex-1">
+                    <Input
+                      value={values.name}
+                      onChange={(e) => set({ name: e.target.value })}
+                      invalid={bad("name")}
+                      placeholder="Fills in from the fields above"
+                      className={cn("h-10 text-[14.5px] font-semibold", values.nameAuto && values.name && "pr-16")}
+                    />
+                    {values.nameAuto && values.name && <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-[#EEF1FD] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60">Auto</span>}
+                    </div>
+                    <Button type="button" variant="soft" size="md" className="h-10 shrink-0 gap-1.5 rounded-xl px-3.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => set({ nameAuto: true })} disabled={!canEdit || (values.nameAuto && !!values.name)} title="Build the name from Brand, Model, Item, Quality and Colour"><Wand2 className="h-4 w-4" /> Auto name</Button>
+                  </div>
+                </Field>
+              </div>
+            </div>
             <Grid>
-              <Field label="Item name" required invalid={bad("name")} fieldKey="name" className={C6}>
-                <Input value={values.name} onChange={(e) => set({ name: e.target.value })} invalid={bad("name")} placeholder="e.g. iPhone 15 Pro OLED assembly" />
-              </Field>
-              <Field label="Category" required invalid={bad("category")} fieldKey="category" className={C3}>
-                <InlineCombo value={values.category} onChange={(v) => set({ category: v })} options={categories} onCreate={(n) => setCategories((c) => [n, ...c])} placeholder="Select category" createLabel="Create category" invalid={bad("category")} />
-              </Field>
-              <Field label="Unit" hint="Unit of measurement for stock and billing." className={C3}>
+              <Field label="Unit" hint="Unit of measurement for stock and billing." className={C4}>
                 <InlineCombo value={values.uom} onChange={(v) => set({ uom: v })} options={uoms} onCreate={(n) => setUoms((u) => [n, ...u])} placeholder="Unit" createLabel="Create unit" />
-              </Field>
-              <Field label="Brand" className={C3}>
-                <InlineCombo value={brand ?? ""} onChange={(v) => setBrandModel(v, "")} options={brandOptions} onCreate={(n) => { setExtraBrands((b) => [n, ...b]); setBrandModel(n, ""); }} placeholder="Select brand" createLabel="Add brand" />
-              </Field>
-              <Field label="Model" className={C3}>
-                <InlineCombo value={model} onChange={(v) => setBrandModel(brand ?? "", v)} options={modelOptions} onCreate={(n) => { setExtraModels((m) => [n, ...m]); setBrandModel(brand ?? "", n); }} placeholder={brand ? "Select model" : "Pick a brand first"} createLabel="Add model" />
               </Field>
               <Field
                 label="SKU"
@@ -899,63 +996,68 @@ export function InventoryItemFields({
                     </button>
                   );
                 })() : undefined}
-                className={C3}
+                className={C4}
               >
                 <div className="flex gap-1.5">
                   <Input value={values.sku} onChange={(e) => set({ sku: e.target.value })} placeholder="SKU-0001" className="min-w-0 flex-1 font-mono" disabled={isEdit} />
-                  <Button type="button" variant="soft" size="md" className="shrink-0 rounded-xl px-2.5 disabled:cursor-not-allowed disabled:opacity-50" onClick={generateSku} disabled={isEdit || !canEdit} aria-label="Generate SKU" title={isEdit ? "SKU is fixed once the item is saved (it links to the Price List)" : "Generate SKU automatically"}><Wand2 className="h-4 w-4" /></Button>
+                  <Button type="button" variant="soft" size="md" className="h-[34px] w-[34px] shrink-0 rounded-xl px-0 disabled:cursor-not-allowed disabled:opacity-50" onClick={generateSku} disabled={isEdit || !canEdit} aria-label="Generate SKU" title={isEdit ? "SKU is fixed once the item is saved (it links to the Price List)" : "Generate SKU automatically"}><Wand2 className="h-4 w-4" /></Button>
                 </div>
               </Field>
-              <Field label="Barcode / UPC" className={C3}>
+              <Field label="Barcode / UPC" className={C4}>
                 <div className="flex gap-1.5">
-                  <Input value={values.barcode} onChange={(e) => set({ barcode: e.target.value })} placeholder="Scan or type" className="font-mono" />
+                  <Input value={values.barcode} onChange={(e) => set({ barcode: e.target.value })} placeholder="Scan or type" className="min-w-0 flex-1 font-mono" />
                   <ScanButton onDetect={(v) => set({ barcode: v })} disabled={!canEdit} />
                 </div>
               </Field>
             </Grid>
-            <Field label="Description" hint="Shown to staff when they pick this part. Compatible models, quality grade, anything useful.">
+            <Field label="Description" hint="Shown to staff when they pick this part. Compatible models, anything useful.">
               <Textarea rows={2} value={values.description} onChange={(e) => set({ description: e.target.value })} placeholder="Short description" />
             </Field>
           </Card>
-
-          <Card id="sec-pricing" icon={IndianRupee} title="Pricing & tax" hint={markupHint}>
-            <Grid>
+          <Card id="sec-pricing" icon={IndianRupee} title="Pricing & tax">
+            <div className={cn("grid grid-cols-1 gap-3", canViewCost ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
               {canViewCost && (
-                <Field label="Cost price" hint="Internal default cost per unit. Never printed for the customer." accent="emerald" className={C3}>
-                  <Input type="number" inputMode="decimal" value={values.costPrice} onChange={(e) => onCost(e.target.value)} placeholder="Not set" disabled={!canEditCost} accent="emerald" iconLeft={money} />
-                </Field>
-              )}
-              {canViewCost && (
-                <Field label="Markup %" hint={markupHint} className={C3}>
-                  <Input type="number" inputMode="decimal" value={markupShown} onChange={(e) => onMarkup(e.target.value)} placeholder="0" disabled={!canEditCost} iconRight={<span className="text-[12px] text-muted-foreground">%</span>} />
-                </Field>
-              )}
-              <Field label="Selling price" hint="Base price before GST." accent="blue" className={C3}>
-                <Input type="number" inputMode="decimal" value={values.sellingPrice} onChange={(e) => onSp(e.target.value)} placeholder="0" accent="blue" iconLeft={money} />
-              </Field>
-              <Field label="MRP" className={C3}>
-                <Input type="number" inputMode="decimal" value={values.mrp} onChange={(e) => set({ mrp: e.target.value })} placeholder="0" iconLeft={money} />
-              </Field>
-              {canViewCost && <GstField label="GST on cost" value={values.costTax} onChange={(v) => set({ costTax: v })} custom={customCostGst} setCustom={setCustomCostGst} disabled={!canEditCost} accent="emerald" className={C3} />}
-              <GstField label="GST on selling" value={values.tax} onChange={(v) => set({ tax: v })} custom={customGst} setCustom={setCustomGst} accent="blue" className={C3} />
-              <Field label="HSN / SAC" className={C3}>
-                <Input value={values.hsn} onChange={(e) => set({ hsn: e.target.value })} placeholder="8517xx" className="font-mono" />
-              </Field>
-            </Grid>
-            {priceStrip}
-            <PriceRules values={values} set={set} standard={baseAmount} canEdit={canEdit} canSeeCommission={canViewCost} noun="item" />
-            <div className="rounded-xl border border-border bg-muted/20 p-4">
-              <p className="mb-3 text-[12px] font-semibold text-foreground">Other price tiers <span className="font-normal text-muted-foreground">· wholesale, dealer, distributor. Leave blank if you don&apos;t use them.</span></p>
-              <div className="grid grid-cols-12 gap-3">
-                {([["wholesaleBuyingPrice", "Wholesale"], ["dealerPrice", "Dealer"], ["distributorPrice", "Distributor"]] as const).map(([k, l]) => (
-                  <Field key={k} label={l} className="col-span-12 sm:col-span-4">
-                    <Input type="number" inputMode="decimal" value={values[k]} onChange={(e) => set({ [k]: e.target.value })} placeholder="0" iconLeft={money} />
+                <div className="flex flex-col gap-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                  <div>
+                    <p className="text-[13px] font-bold text-emerald-800">What you pay</p>
+                    <p className="text-[11.5px] text-muted-foreground">Your buying cost</p>
+                  </div>
+                  <Field label="Cost price" hint="What you pay for one piece, before GST. Never printed for the customer." accent="emerald">
+                    <Input type="number" inputMode="decimal" value={values.costPrice} onChange={(e) => onCost(e.target.value)} placeholder="Not set" disabled={!canEditCost} accent="emerald" iconLeft={money} />
                   </Field>
-                ))}
+                  <GstField label="GST on cost" value={values.costTax} onChange={(v) => set({ costTax: v })} custom={customCostGst} setCustom={setCustomCostGst} disabled={!canEditCost} accent="emerald" />
+                </div>
+              )}
+              <div className="flex flex-col gap-3.5 rounded-xl border border-[#B3BFF6]/70 bg-[#EEF1FD]/50 p-3.5">
+                <div>
+                  <p className="text-[13px] font-bold text-[#3450D8]">What the customer pays</p>
+                  <p className="text-[11.5px] text-muted-foreground">Your selling price</p>
+                </div>
+                <Field label="Selling price" hint="Price for one piece, before GST." accent="blue">
+                  <Input type="number" inputMode="decimal" value={values.sellingPrice} onChange={(e) => onSp(e.target.value)} placeholder="0" accent="blue" iconLeft={money} />
+                </Field>
+                <GstField label="GST on selling" value={values.tax} onChange={(v) => set({ tax: v })} custom={customGst} setCustom={setCustomGst} accent="blue" />
+              </div>
+              <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-muted/30 p-3.5">
+                <div>
+                  <p className="text-[13px] font-bold text-foreground">Price label & tax code</p>
+                  <p className="text-[11.5px] text-muted-foreground">Both optional</p>
+                </div>
+                <Field label="MRP" hint="Maximum retail price printed on the pack.">
+                  <Input type="number" inputMode="decimal" value={values.mrp} onChange={(e) => set({ mrp: e.target.value })} placeholder="0" iconLeft={money} />
+                </Field>
+                <Field label="HSN / SAC" hint="Tax code used on invoices.">
+                  <Input value={values.hsn} onChange={(e) => set({ hsn: e.target.value })} placeholder="8517xx" className="font-mono" />
+                </Field>
               </div>
             </div>
+            {priceStrip}
           </Card>
-
+          {showRepairs && (
+            <Card id="sec-repairs" icon={Wrench} title="Repairs" hint="Repairs you do with this part are saved with the part. A separate repair is not tied to any part; save it on its own with its Save button. Every repair can be billed on tickets and invoices. Removing a saved repair from this part only unlinks it.">
+              <RepairsEditor value={values.repairs} onChange={(v) => set({ repairs: v })} onSaveSeparate={onSaveSeparateRepair} partLabel={values.category} canSeeCost={canViewCost} canEditCost={canEditCost} disabled={!canEdit} />
+            </Card>
+          )}
           <Card id="sec-stock" icon={Boxes} title="Stock & units">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <SwitchTile
@@ -1025,15 +1127,6 @@ export function InventoryItemFields({
                     })()}
                   </div>
                 </div>
-
-                <Grid>
-                  <Field label="Store" className={C6}>
-                    <Input value={values.store} onChange={(e) => set({ store: e.target.value })} placeholder="Main Store" />
-                  </Field>
-                  <Field label="Shelf / bin" hint="Where the part sits inside the store." className={C6}>
-                    <Input value={values.physicalLocation} onChange={(e) => set({ physicalLocation: e.target.value })} placeholder="e.g. A-3" />
-                  </Field>
-                </Grid>
 
                 {values.trackUnits && !isEdit && !hideOpeningStock && (
                   <div className="flex items-center gap-3 rounded-xl border border-[#B3BFF6]/60 bg-[#EEF1FD]/60 px-3.5 py-2.5 text-[12.5px]">

@@ -1182,6 +1182,7 @@ function rowToInventoryItem(r: any): InventoryItem {
     trackStock: r.track_stock ?? (kind === "part"),
     migrationFlag: r.migration_flag ?? undefined,
     grade: r.grade ?? undefined,
+    color: r.color ?? undefined,
     variantGroup: r.variant_group ?? undefined,
     warrantyMonths: r.warranty_months != null ? Number(r.warranty_months) : undefined,
     condition: r.condition ?? undefined,
@@ -1248,6 +1249,8 @@ function inventoryItemToRow(item: InventoryItem): Record<string, unknown> {
   // Variant columns (migration 0119) are only sent when set, so item creation
   // keeps working on a database that hasn't applied 0119 yet.
   if (item.grade) row.grade = item.grade;
+  // 0143 — sent only when set, so older databases keep working.
+  if (item.color) row.color = item.color;
   if (item.variantGroup) row.variant_group = item.variantGroup;
   if (item.warrantyMonths != null) row.warranty_months = item.warrantyMonths;
   // 0133 columns — sent only when set, so older databases keep working.
@@ -4171,6 +4174,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if ("description" in updates) row.description = updates.description || null;
       if ("migrationFlag" in updates) row.migration_flag = updates.migrationFlag ?? null;
       if ("grade" in updates) row.grade = updates.grade || null;
+      if ("color" in updates) row.color = updates.color || null;
       if ("variantGroup" in updates) row.variant_group = updates.variantGroup || null;
       if ("warrantyMonths" in updates) row.warranty_months = updates.warrantyMonths ?? null;
       if ("condition" in updates) row.condition = updates.condition || null;
