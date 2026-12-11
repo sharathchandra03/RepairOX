@@ -403,3 +403,27 @@ export const linePurchaseRef = (l: DocLine): string => l.unit?.purchaseRef ?? l.
 export function returnStores(lines: DocLine[], itemStore: (id: string) => string): string[] {
   return [...new Set(lines.map((l) => l.unit?.store || itemStore(l.itemId)).filter(Boolean))];
 }
+
+/* ── Return ID tick (Ticket / Lead-table style) ───────────────────────────────
+   Derived from status + item outcomes, never stored. Draft and every in-progress
+   step show NO tick. Final results: replacement = blue, credit note / refund = green,
+   partly settled or partly accepted = orange, vendor rejected = red cross. */
+export type ReturnTickTone = "blue" | "green" | "orange" | "red" | "pending";
+export function returnTick(doc: Pick<InvDoc, "status" | "lines">): { tone: ReturnTickTone; label: string } | null {
+  const s = doc.status;
+  if (s === "credited") return { tone: "green", label: "Credit note received" };
+  if (s === "replaced") return { tone: "blue", label: "Replacement received" };
+  if (s === "vendor_rejected") return { tone: "red", label: "Rejected by the vendor" };
+  if (s === "partially_accepted") return { tone: "orange", label: "Partly accepted by the vendor" };
+  if (s === "draft" || s === "cancelled" || s === "approval_rejected") return null;
+  const o = doc.lines.map((l) => l.outcome ?? "");
+  if (!o.length) return s === "pending_approval" || s === "return_pending" ? { tone: "pending", label: "In progress, waiting for the next step" } : null;
+  const done = o.filter((x) => RESOLVED_OUTCOMES.includes(x));
+  if (!done.length) return s === "pending_approval" || s === "return_pending" || s === "sent" || s === "vendor_received" || s === "settlement_pending"
+    ? { tone: "pending", label: "In progress, waiting for the next step" } : null;
+  if (done.length < o.length) return { tone: "orange", label: "Partly settled, some items are still open" };
+  if (o.every((x) => x === "rejected_received")) return { tone: "red", label: "Rejected, items received back" };
+  if (o.some((x) => x === "rejected_received")) return { tone: "orange", label: "Partly accepted, rejected items received back" };
+  if (o.every((x) => x === "replacement_received" || x === "repaired_received")) return { tone: "blue", label: "Replacement received" };
+  return { tone: "green", label: o.every((x) => x === "refund_received") ? "Refund received" : "Credit note / refund received" };
+}

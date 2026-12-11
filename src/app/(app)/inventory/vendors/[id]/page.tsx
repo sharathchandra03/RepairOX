@@ -15,6 +15,10 @@ import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dropdown, MenuItem } from "@/components/ui/dropdown";
+import { SegmentedTabs } from "@/components/ui/tabs";
+import { Pagination } from "@/components/ui/pagination";
+import { DateRangePicker } from "@/components/filters/date-range-picker";
+import { STANDARD_DATE_STRIP, isInListDateRange, type ListDatePreset } from "@/lib/date-filter";
 import { Input } from "@/components/ui/input";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { toast } from "@/components/ui/toaster";
@@ -53,11 +57,19 @@ export default function SupplierPage() {
   const canPO = allow(can, CAP.inventory.purchase);
   const vendor = vendors.find((v) => v.id === decodeURIComponent(id));
   const [editOpen, setEditOpen] = useState(false);
+  const [recPreset, setRecPreset] = useState<ListDatePreset>("all");
+  const [recFrom, setRecFrom] = useState("");
+  const [recTo, setRecTo] = useState("");
+  const [recPage, setRecPage] = useState(1);
+  const [recSize, setRecSize] = useState(10);
   const [contactEdit, setContactEdit] = useState<PartyContact | null>(null);
   const [addrEdit, setAddrEdit] = useState<{ kind: "billing" | "delivery"; value: PartyAddress } | null>(null);
   const [confirm, setConfirm] = useState<null | { kind: "contact" | "billing" | "delivery" | "supplier"; id: string }>(null);
 
   const mine = useMemo(() => (vendor ? docs.filter((d) => same(d.party, vendor.name)) : []), [docs, vendor]);
+  const recFiltered = useMemo(() => mine.filter((d) => isInListDateRange(d.createdAt, recPreset, recFrom, recTo)), [mine, recPreset, recFrom, recTo]);
+  const recPages = Math.max(1, Math.ceil(recFiltered.length / recSize));
+  const recRows = recFiltered.slice((Math.min(recPage, recPages) - 1) * recSize, Math.min(recPage, recPages) * recSize);
   const myBills = useMemo(() => (vendor ? bills.filter((b) => same(b.vendorName, vendor.name)) : []), [bills, vendor]);
   const myPays = useMemo(() => (vendor ? payments.filter((p) => same(p.vendorName, vendor.name)) : []), [payments, vendor]);
   const summary = useMemo(() => (vendor ? vendorSummaries(bills, payments, allocations, docs, Date.now(), refunds).find((s) => same(s.vendor, vendor.name)) : undefined), [bills, payments, allocations, docs, refunds, vendor]);
@@ -208,14 +220,26 @@ export default function SupplierPage() {
             </DetailSection>
           )}
 
-          <DetailSection id="records" icon={ClipboardList} title="Purchase Orders, Goods Received & Returns" accent="amber" delay={0.12} action={canPO ? <Link href={`/inventory/purchase-orders/new?vendor=${encodeURIComponent(vendor.name)}`} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline"><Plus className="h-3 w-3" />New purchase order</Link> : undefined}>
+          <DetailSection id="records" icon={ClipboardList} title="Purchase Orders, Goods Received & Returns" accent="amber" delay={0.12} action={canPO ? <Link href={`/inventory/purchase-orders/new?vendor=${encodeURIComponent(vendor.name)}`}><Button size="sm" className="gap-1.5 rounded-full"><Plus className="h-3.5 w-3.5" />New purchase order</Button></Link> : undefined}>
             {mine.length ? (
-              <div className="overflow-hidden rounded-xl border border-border">
-                <table className="w-full text-[13px]"><thead className="bg-[#EEF1FD] text-left text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]"><tr><th className="px-3 py-2">Document</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Date</th><th className="px-3 py-2 text-right">Value</th><th className="px-3 py-2 text-center">Status</th></tr></thead>
-                  <tbody>{mine.slice(0, 12).map((d) => { const st = DOC_META[d.type].statuses[d.status]; return (
-                    <tr key={d.id} className="border-t border-border"><td className="px-3 py-2"><Link href={`/inventory/docs/${d.id}`} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link></td><td className="px-3 py-2 text-muted-foreground">{DOC_META[d.type].label}</td><td className="px-3 py-2 text-muted-foreground">{fmtDate(d.createdAt)}</td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{DOC_META[d.type].hasCost && allow(can, CAP.sensitive.viewCost) ? formatINR(docValue(d)) : "—"}</td><td className="w-36 px-3 py-2"><ToneChip tone={st?.tone ?? "neutral"} label={st?.label ?? d.status} /></td></tr>); })}</tbody></table>
-                {mine.length > 12 && <p className="border-t border-border px-3 py-2 text-[12px] text-muted-foreground">Showing the latest 12 of {mine.length}.</p>}
+              <div className="space-y-3">
+                <SegmentedTabs size="sm" options={STANDARD_DATE_STRIP} value={recPreset} onChange={(v) => { setRecPreset(v as ListDatePreset); setRecPage(1); }} />
+                <DateRangePicker open={recPreset === "custom"} from={recFrom} to={recTo} onFromChange={(v) => { setRecFrom(v); setRecPage(1); }} onToChange={(v) => { setRecTo(v); setRecPage(1); }} />
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <table className="w-full table-fixed text-[13px]">
+                    <colgroup><col style={{ width: "20%" }} /><col style={{ width: "26%" }} /><col style={{ width: "18%" }} /><col style={{ width: "16%" }} /><col style={{ width: "20%" }} /></colgroup>
+                    <thead className="bg-[#EEF1FD] text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]"><tr><th className="px-4 py-3 text-left">Document</th><th className="px-4 py-3 text-center">Type</th><th className="px-4 py-3 text-center">Date</th><th className="px-4 py-3 text-center">Value</th><th className="px-4 py-3 text-center">Status</th></tr></thead>
+                    <tbody>{recRows.map((d) => { const st = DOC_META[d.type].statuses[d.status]; return (
+                      <tr key={d.id} className="h-[52px] border-t border-border align-middle">
+                        <td className="px-4 py-2 text-left"><Link href={`/inventory/docs/${d.id}`} className="font-bold text-[#4361EE] hover:underline">{d.id}</Link></td>
+                        <td className="px-4 py-2 text-center text-muted-foreground">{DOC_META[d.type].label}</td>
+                        <td className="px-4 py-2 text-center text-muted-foreground">{fmtDate(d.createdAt)}</td>
+                        <td className="px-4 py-2 text-center font-semibold tabular-nums">{DOC_META[d.type].hasCost && allow(can, CAP.sensitive.viewCost) ? formatINR(docValue(d)) : "—"}</td>
+                        <td className="px-4 py-2"><div className="mx-auto w-full max-w-[150px]"><ToneChip tone={st?.tone ?? "neutral"} label={st?.label ?? d.status} /></div></td></tr>); })}
+                      {!recRows.length && <tr className="border-t border-border"><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">No documents in this date range.</td></tr>}
+                    </tbody></table>
+                </div>
+                <Pagination page={Math.min(recPage, recPages)} totalPages={recPages} onPageChange={setRecPage} totalItems={recFiltered.length} pageSize={recSize} onPageSizeChange={(n) => { setRecSize(n); setRecPage(1); }} itemLabel="document" />
               </div>
             ) : <p className="rounded-xl border border-dashed border-border p-4 text-center text-[13px] text-muted-foreground">No purchase orders or goods received for this supplier yet.</p>}
           </DetailSection>

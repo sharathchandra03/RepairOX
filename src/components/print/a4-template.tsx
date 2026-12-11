@@ -1125,11 +1125,6 @@ function InvoiceA4({ data }: { data: PrintDocumentData }) {
                   })}
                 </div>
               ) : null}
-              {inv.notes ? (
-                <div style={{ fontSize: 9, color: BRAND.slate, borderTop: `1px solid ${BRAND.borderSoft}`, paddingTop: 5 }}>
-                  <span style={{ fontWeight: 700, color: BRAND.navy }}>Notes: </span>{inv.notes}
-                </div>
-              ) : null}
             </div>
           </div>
 
@@ -1160,6 +1155,13 @@ function InvoiceA4({ data }: { data: PrintDocumentData }) {
           </div>
         </div>
 
+        {/* ══ NOTES (typed on the invoice form, printed exactly as entered) ══ */}
+        {inv.notes?.trim() ? (
+          <div data-pdf-atomic style={{ marginTop: 7, border: `1px solid ${BRAND.border}`, borderRadius: 8, overflow: "hidden", ...NO_BREAK }}>
+            <SectionHead title="Notes" />
+            <div style={{ padding: "5px 12px", fontSize: 9.5, color: BRAND.slate, lineHeight: 1.45, whiteSpace: "pre-line" }}>{inv.notes}</div>
+          </div>
+        ) : null}
         {/* ══ TERMS & CONDITIONS ══
             Sourced from Settings → Invoice → Terms & Notes (per-invoice terms,
             seeded from invoice defaults). buildInvoicePrintData already resolves
@@ -1199,6 +1201,9 @@ function InvoiceA4({ data }: { data: PrintDocumentData }) {
         </div>
       </div>
 
+      {inv.slogan?.trim() ? (
+        <div style={{ textAlign: "center", fontSize: 10, fontStyle: "italic", fontWeight: 600, color: BRAND.navy, padding: "4px 12px" }}>{inv.slogan}</div>
+      ) : null}
       {/* ══ FOOTER (flush to bottom) ══ */}
       <footer data-pdf-atomic style={{ backgroundColor: BRAND.blue, color: BRAND.white, textAlign: "center", padding: "5px 12px", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4, breakBefore: "avoid", pageBreakBefore: "avoid", ...NO_BREAK }}>
         {inv.footer || data.printFooter || "Thank you for choosing RepairOX!"}

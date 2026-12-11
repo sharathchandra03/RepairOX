@@ -129,6 +129,8 @@ export type PrintInvoiceInfo = {
   notes: string;
   terms: string;
   footer: string;
+  /** Per-invoice slogan, printed above the footer band. */
+  slogan?: string;
   employee: string;
   /** Stable primary key of the linked ticket (empty when none). */
   ticketId: string;
@@ -406,6 +408,7 @@ export function buildInvoiceInfo(invoice: Invoice, linkedTicketNo?: string): Pri
     notes: invoice.notes || "",
     terms: invoice.terms || "",
     footer: invoice.footer || "",
+    slogan: invoice.slogan || "",
     employee: invoice.employee || "",
     ticketId: invoice.ticketId || "",
     linkedTicketNo: linkedTicketNo || undefined,

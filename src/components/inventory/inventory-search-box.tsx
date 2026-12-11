@@ -312,8 +312,8 @@ export function InventorySearchBox({
 
   return (
     <div className="relative" ref={anchorRef}>
-      <div className={cn("flex items-center gap-2 rounded-xl border border-input bg-card transition-colors focus-within:border-[#4361EE] focus-within:ring-2 focus-within:ring-[#4361EE]/15", compact ? cn("h-8 px-2.5", !blueFocus && "focus-within:border-[#0F766E] focus-within:ring-[#0F766E]/15") : "px-3 py-1.5")}>
-        <Search className={cn("h-4 w-4 shrink-0", compact ? "text-[#0F766E]" : "text-[#4361EE]")} />
+      <div className={cn("flex items-center gap-2 rounded-xl border border-input bg-card transition-colors focus-within:border-[#4361EE] focus-within:ring-2 focus-within:ring-[#4361EE]/15", compact ? cn("h-8 px-2.5", !blueFocus && "focus-within:border-[#4361EE] focus-within:ring-[#4361EE]/15") : "px-3 py-1.5")}>
+        <Search className={cn("h-4 w-4 shrink-0", compact ? "text-[#4361EE]" : "text-[#4361EE]")} />
         <input
           ref={inputRef}
           value={q}

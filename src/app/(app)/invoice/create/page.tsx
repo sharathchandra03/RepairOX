@@ -11,7 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight, ArrowLeft, Check, Plus, Trash2, Save,
-  User, FileText, Package, IndianRupee, StickyNote, ClipboardCheck, Sparkles, X, Search, Link2, PackageSearch, Wrench, Info,
+  ShoppingCart, Printer, ZoomIn, ZoomOut, User, FileText, Package, IndianRupee, StickyNote, ClipboardCheck, Sparkles, X, Search, Link2, PackageSearch, Wrench, Info,
   Mail, Phone, Building2, ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ import { CreationSuccess } from "@/components/ui/creation-success";
 import { CompletionScreen } from "@/components/completion/completion-screen";
 import { useStore } from "@/lib/store";
 import { useStoreSettings } from "@/lib/store-settings";
+import { buildInvoicePrintData, type PrintDocumentData } from "@/lib/print-utils";
+import { A4Template } from "@/components/print/a4-template";
 import { toast } from "@/components/ui/toaster";
 import { cn, formatINR } from "@/lib/utils";
 import type { Invoice, InvoiceLineItem, InvoiceStatus, InvoiceType, InvoiceDeviceRecord, TicketStatus, DocumentType } from "@/lib/mock-data";
@@ -46,19 +48,21 @@ import { CustomerLifecycleBadge, customerLifecycle } from "@/components/common/c
 import { usePermissions } from "@/lib/permissions-context";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { CAP, allow } from "@/lib/capabilities";
+import { BackPill } from "@/components/common/back-pill";
 import { NoPermission } from "@/components/common/no-permission";
 
 /* ─── Step Definitions ───────────────────────────────────────────────── */
 
 const STEPS = [
   { id: 1, label: "Customer", icon: User },
-  { id: 2, label: "Details", icon: FileText },
-  { id: 3, label: "Products", icon: Package },
-  { id: 4, label: "Pricing", icon: IndianRupee },
-  { id: 5, label: "Notes", icon: StickyNote },
-  { id: 6, label: "Review", icon: ClipboardCheck },
-  { id: 7, label: "Complete", icon: Sparkles },
+  { id: 2, label: "Products", icon: Package },
+  { id: 3, label: "Pricing", icon: IndianRupee },
+  { id: 4, label: "Notes & Review", icon: StickyNote },
+  { id: 5, label: "Complete", icon: Sparkles },
 ];
+
+/** View Invoice section → wizard step + anchor id it lives in. */
+const SECTION_STEP: Record<string, number> = { customer: 1, billing: 2, items: 2, tax: 3, terms: 4 };
 
 /* ─── Form Data Type ─────────────────────────────────────────────────── */
 
@@ -206,6 +210,7 @@ function titleCase(s: string): string {
   return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const RESUME_KEY = "rox-invoice-resume";
 /* ─── Page Wrapper (Suspense for useSearchParams) ────────────────────── */
 
 export default function InvoiceCreatePage() {
@@ -239,8 +244,13 @@ function InvoiceWizard() {
     return byNo?.ticketNo ?? ticketId;
   }, [tickets]);
 
-  const [step, setStep] = useState(1);
+  // Deep link from the View Invoice page: ?edit=<id>&section=<customer|billing|items|tax|terms>
+  // opens the form directly at the step/block that holds that section.
+  const sectionParam = searchParams.get("section");
+  const [step, setStep] = useState(() => (editId && sectionParam && SECTION_STEP[sectionParam]) || 1);
   const [form, setForm] = useState<InvoiceFormData>(DEFAULT_FORM);
+  // Coming back from "Purchase Inventory": the form, step and draft id are restored exactly as they were left.
+  const resuming = searchParams.get("resume") === "1";
   const [dirty, setDirty] = useState(false);
   // Set true when the user tries to advance the Products step without a
   // complete warranty; drives the red-border indication on the field (matches
@@ -259,15 +269,27 @@ function InvoiceWizard() {
   // source proforma id — so on submit we can mark it converted + linked.
   const [fromProformaId, setFromProformaId] = useState<string | null>(null);
 
+  // Restore the invoice that was in progress before the user left to purchase inventory.
+  useEffect(() => {
+    if (!resuming) return;
+    try {
+      const raw = sessionStorage.getItem(RESUME_KEY);
+      if (!raw) return;
+      const snap = JSON.parse(raw) as { form: InvoiceFormData; step: number; draftId: string | null };
+      sessionStorage.removeItem(RESUME_KEY);
+      setForm(snap.form); setStep(snap.step); setDraftId(snap.draftId); setDirty(true);
+    } catch { /* nothing to restore */ }
+  }, [resuming]);
   // Pre-fill when editing
   useEffect(() => {
+    if (resuming) return;
     if (editId) {
       const existing = invoices.find((i) => i.id === editId);
       if (existing) {
         setForm(invoiceToForm(existing, ticketNoForId(existing.ticketId)));
       }
     }
-  }, [editId, invoices, ticketNoForId]);
+  }, [editId, invoices, ticketNoForId, resuming]);
 
   // Pre-fill from ticket (Push to Invoice)
   useEffect(() => {
@@ -474,7 +496,7 @@ function InvoiceWizard() {
   const seededRef = useRef(false);
   useEffect(() => {
     if (seededRef.current) return;
-    if (editId || searchParams.get("fromTicket") || searchParams.get("fromProforma")) return; // don't touch edits/pushes
+    if (editId || resuming || searchParams.get("fromTicket") || searchParams.get("fromProforma")) return; // don't touch edits/pushes/resumed forms
     if (!settingsHydrated) return; // wait for settings to load
     seededRef.current = true;
     const d = settings.invoiceDefaults;
@@ -873,12 +895,22 @@ function InvoiceWizard() {
   // Pricing (4). On these, with multiple devices, Next/Back move device-by-
   // device first, and only then change step. When entering Pricing we reset to
   // the first device so the user reviews each device's pricing in order.
-  const isDeviceStep = step === 3 || step === 4;
+  // Live print data for the Notes & Review step: the SAME invoice the save builds,
+  // run through the SAME print builder, so the preview is the real printout.
+  // "Purchase Inventory": keep this invoice exactly as it is, open Direct Purchase, and come back here afterwards.
+  const goPurchaseInventory = () => {
+    try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({ form, step, draftId })); } catch { /* storage full: continue without restore */ }
+    const back = `/invoice/create?resume=1${editId ? `&edit=${encodeURIComponent(editId)}` : ""}`;
+    setSubmitted(true); // the leave-warning must not fire for this planned trip
+    router.push(`/inventory/direct-purchase/new?returnTo=${encodeURIComponent(back)}`);
+  };
+  const printData = useMemo(() => (step === 4 ? buildInvoicePrintData(settings, buildInvoice()) : null), [step, settings, buildInvoice]);
+  const isDeviceStep = step === 2 || step === 3;
   const goNext = () => {
     // Warranty is MANDATORY on the Products step. Validate the ACTIVE device
     // before advancing (whether moving to the next device or leaving the step),
     // so every device carries a warranty value + duration unit.
-    if (step === 3) {
+    if (step === 2) {
       const dev = form.devices[form.activeDeviceIndex];
       // A warranty is complete when a value is entered (0 is a VALID value —
       // e.g. "0 Days" / no warranty) AND a duration unit is chosen.
@@ -895,10 +927,10 @@ function InvoiceWizard() {
       return;
     }
     // Reset to the first device when advancing INTO the Pricing step.
-    if (step === 3 && form.devices.length > 1) {
+    if (step === 2 && form.devices.length > 1) {
       updateForm((f) => ({ ...f, activeDeviceIndex: 0 }));
     }
-    setStep((s) => Math.min(s + 1, 6));
+    setStep((s) => Math.min(s + 1, 4));
   };
   const goBack = () => {
     if (isDeviceStep && form.devices.length > 1 && form.activeDeviceIndex > 0) {
@@ -911,7 +943,20 @@ function InvoiceWizard() {
   // shares a single `form` state (updateForm), so switching steps never loses
   // or resets entered values. Validation is only enforced at the final Create
   // action, not while navigating between steps.
-  const goToStep = (s: number) => { if (s >= 1 && s <= 6) setStep(s); };
+  // Scroll to (and briefly highlight) the block the user asked to edit.
+  useEffect(() => {
+    if (!editId || !sectionParam || !SECTION_STEP[sectionParam]) return;
+    const t = window.setTimeout(() => {
+      const el = document.getElementById(`inv-sec-${sectionParam}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      el.classList.add("ring-2", "ring-[#4361EE]/50", "rounded-xl");
+      window.setTimeout(() => el.classList.remove("ring-2", "ring-[#4361EE]/50"), 1800);
+    }, 450);
+    return () => window.clearTimeout(t);
+  }, [editId, sectionParam]);
+
+  const goToStep = (s: number) => { if (s >= 1 && s <= 4) setStep(s); };
 
   if (showSuccessAnimation && !isEdit) {
     return (
@@ -959,13 +1004,16 @@ function InvoiceWizard() {
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[400px] w-[700px] -translate-x-1/2 rounded-full bg-gradient-to-br from-[#B3BFF6]/20 to-[#4361EE]/8 blur-3xl" />
 
       {/* Top bar */}
-      <div className="relative mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex-1" />
+      <div className="relative mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        <div>
+          {isEdit && <BackPill label="Back to Invoice" onClick={() => attemptNav(`/invoice/${editId}`)} />}
+        </div>
+        <div className="flex -translate-x-[2px] items-center gap-3">
 
         {/* Back + Breadcrumb — centered group. Matches the Ticket flow's blue
             hover treatment (indigo tint + brand-blue border on hover). */}
-        <button onClick={goBack} disabled={step === 1} className="grid h-10 w-10 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8] disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Previous step">
-          <ArrowLeft className="rox-back-arrow h-5 w-5" />
+        <button onClick={goBack} disabled={step === 1} className="grid h-8 w-8 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8] disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Previous step">
+          <ArrowLeft className="rox-back-arrow h-4 w-4" />
         </button>
 
         {/* Breadcrumb */}
@@ -976,21 +1024,29 @@ function InvoiceWizard() {
           <span>/</span>
           <span className="text-foreground font-semibold">{isEdit ? `Edit ${editId}` : (form.details.documentType === "proforma" ? "Create Proforma Invoice" : "Create Invoice")}</span>
         </nav>
-
-        <div className="flex-1" />
-
+        </div>
+        <div className="flex items-center justify-end gap-3">
         <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={savingDraft} className="border-[#4361EE]/60 bg-[#EEF1FD] text-[#4361EE] hover:border-[#4361EE] hover:bg-[#E0E6FC]">
           <Save className="h-3.5 w-3.5" /> {savingDraft ? "Saving…" : "Save Draft"}
         </Button>
+        {step === 4 && (
+          <Button size="sm" onClick={handleSubmit}>
+            <Save className="h-3.5 w-3.5" /> {(() => {
+                  const noun = form.details.documentType === "proforma" ? "Proforma" : "Invoice";
+                  return isEdit ? `Save ${noun}` : `Create ${noun}`;
+                })()}
+          </Button>
+        )}
         <button onClick={() => attemptNav("/invoice")} className="grid h-9 w-9 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8]" aria-label="Close">
           <X className="h-4 w-4" />
         </button>
+        </div>
       </div>
 
       {/* Stepper */}
       <div className="relative mx-auto w-full max-w-6xl px-4 pt-2 pb-2 sm:px-6 lg:px-8">
-        <div className="hidden md:flex items-center justify-between">
-          {STEPS.slice(0, 6).map((s, i) => {
+        <div className="mx-auto hidden max-w-3xl items-center justify-between md:flex">
+          {STEPS.slice(0, 4).map((s, i) => {
             const done = step > s.id;
             const active = step === s.id;
             const Icon = s.icon;
@@ -1011,7 +1067,7 @@ function InvoiceWizard() {
                   {done ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
                 </motion.span>
                 <span className={cn("text-xs font-medium transition", active ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>{s.label}</span>
-                {i < 5 && <div className={cn("mx-2 h-px flex-1 min-w-[20px] transition", done ? "bg-emerald-300" : "bg-border")} />}
+                {i < 3 && <div className={cn("mx-2 h-px flex-1 min-w-[20px] transition", done ? "bg-emerald-300" : "bg-border")} />}
               </button>
             );
           })}
@@ -1019,36 +1075,56 @@ function InvoiceWizard() {
         {/* Mobile progress */}
         <div className="md:hidden">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-muted-foreground">Step {step} of 6</span>
+            <span className="text-xs font-medium text-muted-foreground">Step {step} of 4</span>
             <span className="text-xs font-semibold">{STEPS[step - 1]?.label}</span>
           </div>
           <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-            <motion.div className="h-full rounded-full bg-[#4361EE]" animate={{ width: `${(step / 6) * 100}%` }} />
+            <motion.div className="h-full rounded-full bg-[#4361EE]" animate={{ width: `${(step / 4) * 100}%` }} />
           </div>
         </div>
       </div>
 
       {/* Step Content */}
-      <div className={cn("relative mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 lg:px-8", step === 3 ? "pb-0" : "pb-4")}>
+      <div className={cn("relative mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 lg:px-8", step === 2 ? "pb-0" : "pb-4")}>
         <AnimatePresence mode="wait">
           <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
             {step === 1 && <StepCustomer form={form} updateForm={updateForm} />}
-            {step === 2 && <StepDetails form={form} updateForm={updateForm} isEdit={isEdit} />}
-            {step === 3 && <StepProducts form={form} updateForm={updateForm} showErrors={showProductErrors} />}
-            {step === 4 && <StepPricing form={form} updateForm={updateForm} totals={totals} />}
-            {step === 5 && <StepNotes form={form} updateForm={updateForm} />}
-            {step === 6 && <StepReview form={form} totals={totals} isEdit={isEdit} />}
+            {step === 2 && (
+              <div className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
+                <div className="flex items-center gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-3.5 text-white sm:px-6">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><FileText className="h-[18px] w-[18px]" /></span>
+                  <div>
+                    <h2 className="font-display text-base font-bold leading-tight">Invoice & Job Details</h2>
+                    <p className="text-[11.5px] font-medium text-white/80">The invoice, the device being repaired, the warranty and the issue.</p>
+                  </div>
+                </div>
+                <div className="bg-[#F7F9FF]">
+                  <div id="inv-sec-billing" className="scroll-mt-28">
+                    <SubHeading title="Invoice" />
+                    <StepDetails embedded form={form} updateForm={updateForm} isEdit={isEdit} />
+                  </div>
+                  <div className="border-t border-border" />
+                  <div id="inv-sec-items" className="scroll-mt-28">
+                    <SubHeading title="Device & job" />
+                    <StepProducts embedded section="device" form={form} updateForm={updateForm} showErrors={showProductErrors} />
+                  </div>
+                </div>
+              </div>
+            )}
+            {step === 3 && <StepPricing form={form} updateForm={updateForm} totals={totals} onNext={goNext} onPurchaseInventory={goPurchaseInventory}
+              nextLabel={form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1 ? `Next Device (${form.activeDeviceIndex + 2}/${form.devices.length})` : "Next"} />}
+            {step === 4 && <StepNotes form={form} updateForm={updateForm} totals={totals} isEdit={isEdit} printData={printData} />}
           </motion.div>
         </AnimatePresence>
       </div>
 
       {/* Bottom nav — sits naturally below the form, sharing the page background */}
-      {step < 7 && (
+      {step < 4 && step !== 3 && (
         <div className="relative bg-[#EFF0F6]">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-end px-4 pb-6 pt-3 sm:px-6 lg:px-8">
-            {step < 6 ? (
+            {step < 4 ? (
               <Button size="md" onClick={goNext} className="mr-[145px]">
-                {(step === 3 || step === 4) && form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1
+                {(step === 2 || step === 3) && form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1
                   ? <>Next Device ({form.activeDeviceIndex + 2}/{form.devices.length})</>
                   : <>Next</>} <ArrowRight className="h-4 w-4" />
               </Button>
@@ -1265,7 +1341,7 @@ function StepCustomer({ form, updateForm }: { form: InvoiceFormData; updateForm:
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Customer details — blue */}
         <div className="overflow-hidden rounded-2xl border border-[#4361EE]/40 bg-card shadow-card">
-          <div className="flex items-center gap-3 bg-gradient-to-r from-[#5B73F0] to-[#4361EE] px-5 py-4 text-white sm:px-6">
+          <div className="flex items-center gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-4 text-white sm:px-6">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-white/15 ring-1 ring-white/25">
               <User className="h-5 w-5" />
             </span>
@@ -1354,7 +1430,7 @@ function StepCustomer({ form, updateForm }: { form: InvoiceFormData; updateForm:
 
 /* ─── Step 2: Details ────────────────────────────────────────────────── */
 
-function StepDetails({ form, updateForm, isEdit }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; isEdit: boolean }) {
+function StepDetails({ form, updateForm, isEdit, embedded = false }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; isEdit: boolean; embedded?: boolean }) {
   const { settings } = useStoreSettings();
   const d = form.details;
   const set = (k: keyof typeof d, v: string) => updateForm((f) => ({ ...f, details: { ...f.details, [k]: v } }));
@@ -1380,10 +1456,15 @@ function StepDetails({ form, updateForm, isEdit }: { form: InvoiceFormData; upda
   };
 
   return (
-    <div className="mx-auto max-w-2xl rounded-2xl border border-black/15 bg-card p-6 shadow-card sm:p-10">
-      <h2 className="font-display text-lg font-bold mb-1">Invoice Details</h2>
-      <p className="text-sm text-muted-foreground mb-8">Linked ticket, dates, and assignment.</p>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+    <div className={embedded ? "" : "mx-auto max-w-5xl overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card"}>
+      {!embedded && <div className="flex items-center gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-3.5 text-white sm:px-6">
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><FileText className="h-[18px] w-[18px]" /></span>
+        <div>
+          <h2 className="font-display text-base font-bold leading-tight">Invoice Details</h2>
+          <p className="text-[11.5px] font-medium text-white/80">Invoice type, linked ticket, dates and who created it.</p>
+        </div>
+      </div>}
+      <div className={cn("grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-3", embedded ? "px-6 pb-5 pt-3 sm:px-8" : "bg-[#F7F9FF] px-5 py-4 sm:px-6")}>
         <div className="space-y-1.5">
           <Label>Invoice Type *</Label>
           <Select value={d.invoiceType} onChange={(e: any) => set("invoiceType", e.target.value)} options={[
@@ -1447,6 +1528,16 @@ function StepDetails({ form, updateForm, isEdit }: { form: InvoiceFormData; upda
   );
 }
 
+/** Side heading with a fading rule, used to split one card into sub-sections. */
+function SubHeading({ title }: { title: string }) {
+  return (
+    <div className="flex items-center gap-3 px-6 pt-4 sm:px-8">
+      <span className="h-4 w-1 shrink-0 rounded-full bg-[#4361EE]" />
+      <h3 className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-[#3347B8]">{title}</h3>
+      <span className="h-px flex-1 bg-gradient-to-r from-[#B3BFF6] to-transparent" />
+    </div>
+  );
+}
 /* ─── Linked Ticket Field ────────────────────────────────────────────
    - Locked read-only display when the invoice was created from a ticket push
      (relationship already established → cannot be changed here).
@@ -1691,7 +1782,7 @@ function LineItemNameInput({
                       <span
                         className={cn(
                           "grid h-7 w-7 shrink-0 place-items-center rounded-lg",
-                          isService ? "bg-amber-100 text-amber-600" : "bg-[#E3F3F0] text-[#0F766E]",
+                          isService ? "bg-amber-100 text-amber-600" : "bg-[#EEF1FD] text-[#4361EE]",
                         )}
                         title={isService ? "Repair Service / Labour" : "Part / Product"}
                       >
@@ -1703,7 +1794,7 @@ function LineItemNameInput({
                           <span
                             className={cn(
                               "shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide",
-                              isService ? "bg-amber-100 text-amber-700" : "bg-[#E3F3F0] text-[#0F766E]",
+                              isService ? "bg-amber-100 text-amber-700" : "bg-[#EEF1FD] text-[#4361EE]",
                             )}
                           >
                             {isService ? "Service" : "Part"}
@@ -1733,7 +1824,7 @@ function LineItemNameInput({
                     <button
                       type="button"
                       onMouseDown={(e) => { e.preventDefault(); onAddInventory(debounced.trim()); setOpen(false); }}
-                      className="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-[#0F766E] px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#0B5F59]"
+                      className="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-[#4361EE] px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#3347B8]"
                     >
                       <Plus className="h-3.5 w-3.5" /> Add to Inventory
                     </button>
@@ -1752,8 +1843,8 @@ function LineItemNameInput({
     <div className="relative" ref={wrapRef}>
       {/* Search-styled field: leading icon inside, text padded clear of it so
           the placeholder is never clipped. */}
-      <div ref={anchorRef} className="flex h-9 items-center gap-2 rounded-xl border border-input bg-card px-2.5 transition-colors focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/15">
-        <Search className="h-4 w-4 shrink-0 text-[#0F766E]" />
+      <div ref={anchorRef} className="flex h-9 items-center gap-2 rounded-xl border border-input bg-card px-2.5 transition-colors focus-within:border-[#4361EE] focus-within:ring-2 focus-within:ring-[#4361EE]/15">
+        <Search className="h-4 w-4 shrink-0 text-[#4361EE]" />
         <input
           value={value}
           onChange={(e) => { onChange(e.target.value); setOpen(true); }}
@@ -1819,12 +1910,12 @@ function UnitPicker({ value, options, onChange }: {
         title={value}
         className={cn(
           "flex h-9 w-full items-center justify-between gap-1.5 rounded-xl border bg-card px-3 text-left transition-all",
-          open ? "border-[#0F766E] ring-2 ring-[#0F766E]/15" : "border-input hover:border-[#0F766E]/40",
+          open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : "border-input hover:border-[#4361EE]/40",
         )}
       >
         <span className="min-w-0 truncate font-mono text-[12px] font-semibold text-foreground">{value}</span>
         <span className="flex shrink-0 items-center gap-1">
-          <ChevronDown strokeWidth={3} className={cn("h-4 w-4 text-[#0F766E] transition-transform", open && "rotate-180")} />
+          <ChevronDown strokeWidth={3} className={cn("h-4 w-4 text-[#4361EE]", open ? "rotate-180 transition-transform" : "rox-bob-down")} />
         </span>
       </button>
       {open && rect && createPortal(
@@ -1834,7 +1925,7 @@ function UnitPicker({ value, options, onChange }: {
             style={{ left: rect.left, width: rect.width, top: rect.top, bottom: rect.bottom }}
             className="fixed z-[10041] overflow-hidden rounded-xl border border-border bg-card shadow-[0_20px_50px_-12px_rgba(20,30,80,0.35)]"
           >
-            <div className="border-b border-border bg-[#E3F3F0] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">
+            <div className="border-b border-border bg-[#EEF1FD] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">
               {options.length} unit{options.length !== 1 ? "s" : ""} in stock · oldest first
             </div>
             <div className="max-h-64 overflow-y-auto p-1">
@@ -1847,11 +1938,11 @@ function UnitPicker({ value, options, onChange }: {
                     onClick={() => { onChange(u.code); setOpen(false); }}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition",
-                      active ? "bg-[#E3F3F0]" : "hover:bg-muted/60",
+                      active ? "bg-[#EEF1FD]" : "hover:bg-muted/60",
                     )}
                   >
-                    <span className={cn("w-4 text-[12px] font-bold", active ? "text-[#0F766E]" : "text-transparent")}>✓</span>
-                    <span className={cn("flex-1 whitespace-nowrap font-mono text-[13px] font-semibold", active ? "text-[#0B5F59]" : "text-foreground")}>{u.code}</span>
+                    <span className={cn("w-4 text-[12px] font-bold", active ? "text-[#4361EE]" : "text-transparent")}>✓</span>
+                    <span className={cn("flex-1 whitespace-nowrap font-mono text-[13px] font-semibold", active ? "text-[#3347B8]" : "text-foreground")}>{u.code}</span>
                     <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">{fmt(u.at)}</span>
                   </button>
                 );
@@ -1866,7 +1957,8 @@ function UnitPicker({ value, options, onChange }: {
 }
 /* ─── Step 3: Devices & Products (Multi-Device) ──────────────────────── */
 
-function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; showErrors?: boolean }) {
+/** section: "device" = device & job details (Products step), "inventory" = line items (Pricing step), "all" = both. */
+function StepProducts({ form, updateForm, showErrors = false, section = "all", embedded = false, onPurchaseInventory }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; showErrors?: boolean; section?: "device" | "inventory" | "all"; embedded?: boolean; onPurchaseInventory?: () => void }) {
   const { optionsFor: jobTypeOptionsFor } = useTicketFieldOptions();
   const { can } = usePermissions();
   const { inventoryStockLayers, inventory } = useStore();
@@ -2166,10 +2258,20 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
   }, [serials, form.devices, activeDevice.parts]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className={section === "inventory" ? "w-full space-y-4" : embedded ? "" : "mx-auto max-w-5xl space-y-4"}>
       {/* Device Tabs */}
-      <div className="rounded-2xl border border-black/15 bg-card shadow-card">
-        <div className="border-b border-border px-6 py-2.5 sm:px-8">
+      <div className={section === "inventory" || embedded ? "" : "overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card"}>
+        {section !== "inventory" && !embedded && (
+        <div className="flex items-center gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-3.5 text-white sm:px-6">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><Package className="h-[18px] w-[18px]" /></span>
+          <div>
+            <h2 className="font-display text-base font-bold leading-tight">Device & Job Details</h2>
+            <p className="text-[11.5px] font-medium text-white/80">What is being repaired, the warranty and the issue.</p>
+          </div>
+        </div>
+        )}
+        {section !== "inventory" && (
+        <div className={cn("px-6 py-2.5 sm:px-8", embedded ? "pb-1" : "border-b border-border bg-[#F7F9FF]")}>
           <div className="flex items-center gap-3">
             <p className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Devices ({form.devices.length})</p>
             <div className="flex flex-1 items-center gap-1.5 overflow-x-auto">
@@ -2203,12 +2305,13 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
             <Button size="sm" className="shrink-0" onClick={addDevice}><Plus className="h-3.5 w-3.5" /> Add Device</Button>
           </div>
         </div>
-
+        )}
         {/* Active Device Form */}
-        <div className="px-6 pt-3 pb-3 sm:px-8 space-y-2.5">
+        <div className={section === "inventory" ? "space-y-2.5" : "px-6 pt-3 pb-3 sm:px-8 space-y-2.5"}>
+          {section !== "inventory" && (<>
           {/* Device Details */}
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-1.5">Device & Job Details</p>
+            
             <div className="grid grid-cols-1 gap-x-3 gap-y-2 md:grid-cols-3">
               <div className="space-y-1">
                 <Label>Category</Label>
@@ -2379,8 +2482,8 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
             </div>
           </div>
 
-          {/* ── Boundary before the Inventory Cost workspace ── */}
-          <div className="border-t border-border" />
+          </>)}
+          {section !== "device" && (<>
 
           {/* INVENTORY COST — the primary working area of the Products step.
               FOUR DISTINCT actions live here (inv-design §5.2):
@@ -2397,27 +2500,27 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                   new item is then findable in search and can be added as a line.
               Master creation is NEVER the same action as adding a line item;
               internal cost/kind never affect billed totals (FR-19). */}
-          <div className="overflow-hidden rounded-2xl border-2 border-zinc-300 bg-gradient-to-b from-[#0F766E]/[0.05] to-transparent shadow-sm">
+          <div className="overflow-hidden rounded-2xl border-2 border-zinc-300 bg-gradient-to-b from-[#4361EE]/[0.05] to-transparent shadow-sm">
             {/* Section header — clean, professional ERP inventory workspace. */}
-            <div className="flex flex-col gap-2.5 rounded-t-2xl border-b-2 border-zinc-300 bg-[#E3F3F0]/70 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex flex-col gap-2.5 rounded-t-2xl bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-4 py-3 text-white sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#0B5F59] text-white shadow-sm">
-                  <Package className="h-4 w-4" />
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/30">
+                  <Package className="h-[18px] w-[18px]" />
                 </span>
                 <div>
-                  <p className="text-[13px] font-bold uppercase tracking-wider text-[#0B4F4A]">Inventory</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[13px] font-bold uppercase tracking-wider text-white">Inventory</p>
+                  <p className="text-[11px] font-medium text-white/80">
                     {activeDevice.parts.length > 0
                       ? `${activeDevice.parts.length} line item${activeDevice.parts.length !== 1 ? "s" : ""} · ${formatINR(deviceSubtotal)}`
                       : "Search the inventory to bill items on this invoice"}
                   </p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
                 {/* ONE unified live search over BOTH parts and services. Results show a
                     Part/Service tag; on select the item's `kind` routes it to the part vs
                     service line builder (a service never touches stock). */}
-                <div className="relative z-30 w-full min-w-0 sm:w-[420px]" ref={searchWrapRef}>
+                <div className="relative z-30 w-full min-w-0 sm:w-[320px] lg:w-[300px] xl:w-[340px]" ref={searchWrapRef}>
                   <InventorySearchBox
                     groupIds={groupIds}
                     compact
@@ -2440,8 +2543,15 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                     holds an inventory create capability. Search/select stays
                     available to any invoice user regardless. Add Row (a manual
                     free-text line) lives INSIDE the line-item box below. */}
+                {onPurchaseInventory && (
+                  <Can permission={CAP.inventory.purchase}>
+                    <Button size="sm" className="shrink-0 whitespace-nowrap bg-none bg-white/15 text-white shadow-none ring-1 ring-inset ring-white/40 hover:bg-white/25" onClick={onPurchaseInventory}>
+                      <ShoppingCart className="h-3.5 w-3.5" /> Purchase Inventory
+                    </Button>
+                  </Can>
+                )}
                 <Can permission={CAP.inventory.create}>
-                  <Button size="sm" className="bg-none bg-[#0F766E] hover:bg-[#0B5F59] shadow-[0_8px_24px_-10px_rgba(15,118,110,0.55),inset_0_1px_0_rgba(255,255,255,0.18)] hover:shadow-[0_12px_32px_-10px_rgba(15,118,110,0.65)]" onClick={() => { setAddInventorySeed(""); setShowAddInventory(true); }}>
+                  <Button size="sm" className="shrink-0 whitespace-nowrap bg-none bg-white text-[#3347B8] shadow-sm hover:bg-[#EEF1FD]" onClick={() => { setAddInventorySeed(""); setShowAddInventory(true); }}>
                     <Plus className="h-3.5 w-3.5" /> Add New Inventory
                   </Button>
                 </Can>
@@ -2462,13 +2572,13 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                 // buttons here; the prompt is a one-click way to open search.
                 // "Add Row" (a manual free-text line) lives INSIDE this box so
                 // it reads as part of the line-item workspace, not a header tool.
-                <div className="grid grid-cols-1 divide-dashed divide-[#0F766E]/20 rounded-xl border border-dashed border-[#0F766E]/30 bg-card/60 sm:grid-cols-2 sm:divide-x">
+                <div className="grid grid-cols-1 divide-dashed divide-[#4361EE]/20 rounded-xl border border-dashed border-[#4361EE]/30 bg-card/60 sm:grid-cols-2 sm:divide-x">
                   <button
                     type="button"
                     onClick={() => searchWrapRef.current?.querySelector("input")?.focus()}
-                    className="flex w-full items-center justify-center gap-2.5 rounded-l-xl px-4 py-3 text-center transition hover:bg-[#E3F3F0]/40"
+                    className="flex w-full items-center justify-center gap-2.5 rounded-l-xl px-4 py-3 text-center transition hover:bg-[#EEF1FD]/40"
                   >
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#E3F3F0] text-[#0F766E]">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
                       <Search className="h-4 w-4" />
                     </span>
                     <span className="text-left">
@@ -2479,27 +2589,27 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                   <button
                     type="button"
                     onClick={addService}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-r-xl px-4 py-3 text-[13px] font-medium text-[#0F766E] transition hover:bg-[#E3F3F0]/60"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-r-xl px-4 py-3 text-[13px] font-medium text-[#4361EE] transition hover:bg-[#EEF1FD]/60"
                   >
                     <Plus className="h-3.5 w-3.5" /> Add Row
                   </button>
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-[#0F766E]/25 bg-card shadow-[0_6px_20px_-14px_rgba(67,97,238,0.45)]">
+                <div className="overflow-hidden rounded-xl border border-[#4361EE]/25 bg-card shadow-[0_6px_20px_-14px_rgba(67,97,238,0.45)]">
                   {/* Table header */}
-                  <div className="hidden grid-cols-[28px_minmax(0,2fr)_minmax(170px,0.9fr)_84px_124px_100px_36px_64px] gap-2 border-b border-[#0F766E]/15 bg-[#E3F3F0] px-3 py-2 sm:grid">
+                  <div className="hidden grid-cols-[28px_minmax(0,2fr)_minmax(170px,0.9fr)_84px_124px_100px_36px_64px] gap-2 border-b border-[#4361EE]/15 bg-[#EEF1FD] px-3 py-2 sm:grid">
                     <span />
-                    <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">SKU / Name</span>
-                    <span className="pl-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Item ID</span>
-                    <span className="pl-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Qty</span>
-                    <span className="pl-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Price</span>
-                    <span className="text-right text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">Total</span>
+                    <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">SKU / Name</span>
+                    <span className="pl-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">Item ID</span>
+                    <span className="pl-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">Qty</span>
+                    <span className="pl-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">Price</span>
+                    <span className="text-right text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">Total</span>
                     <span />
-                    <span className="whitespace-nowrap text-center text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">New row</span>
+                    <span className="whitespace-nowrap text-center text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">New row</span>
                   </div>
                   {activeDevice.parts.map((item, idx) => (
-                    <div key={item.id} className="group grid grid-cols-1 gap-2 border-t border-[#0F766E]/10 px-3 py-3 transition first:border-t-0 hover:bg-[#F1FAF8] sm:grid-cols-[28px_minmax(0,2fr)_minmax(170px,0.9fr)_84px_124px_100px_36px_64px] sm:items-start sm:gap-2">
-                      <span className="hidden h-6 w-6 place-items-center rounded-md bg-[#E3F3F0] text-[10px] font-bold text-[#0F766E] sm:mt-1.5 sm:grid">{idx + 1}</span>
+                    <div key={item.id} className="group grid grid-cols-1 gap-2 border-t border-[#4361EE]/10 px-3 py-3 transition first:border-t-0 hover:bg-[#F5F7FF] sm:grid-cols-[28px_minmax(0,2fr)_minmax(170px,0.9fr)_84px_124px_100px_36px_64px] sm:items-start sm:gap-2">
+                      <span className="hidden h-6 w-6 place-items-center rounded-md bg-[#EEF1FD] text-[10px] font-bold text-[#4361EE] sm:mt-1.5 sm:grid">{idx + 1}</span>
                       <div className="space-y-1 sm:space-y-0">
                         <Label className="sm:hidden">SKU / Name</Label>
                         <LineItemNameInput groupIds={groupIds}
@@ -2509,7 +2619,7 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                           placeholder="SKU / Name"
                           onAddInventory={allow(can, CAP.inventory.create) ? (term) => { setAddInventorySeed(term); setShowAddInventory(true); } : undefined}
                         />
-                        {item.sku && item.kind !== "service" && <p className="mt-2 truncate pl-3 font-mono text-[10.5px] font-semibold text-[#0F766E]/80" title={`SKU ${item.sku}`}>SKU · {item.sku}</p>}
+                        {item.sku && item.kind !== "service" && <p className="mt-3 truncate text-center font-mono text-[12.5px] font-bold tracking-wide text-[#4361EE]" title={`SKU ${item.sku}`}>SKU · {item.sku}</p>}
                       </div>
                       <div className="space-y-1 sm:space-y-0 sm:pl-2.5">
                         <Label className="sm:hidden">Item ID</Label>
@@ -2541,32 +2651,33 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
                       </div>
                       <div className="space-y-1 sm:space-y-0">
                         <Label className="sm:hidden">Total</Label>
-                        <div className="flex h-9 items-center justify-end rounded-xl border border-[#0F766E]/20 bg-[#E3F3F0]/60 px-3 text-sm font-bold tabular-nums text-[#0B5F59] sm:border-0 sm:bg-transparent sm:px-0">{formatINR(item.total)}</div>
+                        <div className="flex h-9 items-center justify-end rounded-xl border border-[#4361EE]/20 bg-[#EEF1FD]/60 px-3 text-sm font-bold tabular-nums text-[#3347B8] sm:border-0 sm:bg-transparent sm:px-0">{formatINR(item.total)}</div>
                       </div>
                       <div className="flex items-center justify-end sm:h-9">
                         <button onClick={() => removePart(item.id)} className="grid h-9 w-9 place-items-center rounded-lg text-rose-400 transition hover:bg-rose-50 hover:text-rose-600" aria-label="Remove line item"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                       <div className="flex items-center sm:h-9 sm:justify-center">
-                        <button type="button" onClick={addService} title="Add row" aria-label="Add row" className="grid h-8 w-8 place-items-center rounded-full border-2 border-[#0F766E] text-[#0F766E] transition hover:bg-[#0F766E] hover:text-white">
+                        <button type="button" onClick={addService} title="Add row" aria-label="Add row" className="grid h-8 w-8 place-items-center rounded-full border-2 border-[#4361EE] text-[#4361EE] transition hover:bg-[#4361EE] hover:text-white">
                           <Plus className="h-4 w-4" />
                         </button>
                       </div>
                     </div>
                   ))}
                   {/* Device subtotal sits right under the rows, inside the box. */}
-                  <div className="flex justify-end border-t border-[#0F766E]/15 bg-[#F1FAF8] px-3 py-2">
-                    <div className="rounded-xl border border-[#0F766E]/30 bg-white px-4 py-1.5 text-sm shadow-sm">
+                  <div className="flex justify-end border-t border-[#4361EE]/15 bg-[#F5F7FF] px-3 py-2">
+                    <div className="rounded-xl border border-[#4361EE]/30 bg-white px-4 py-1.5 text-sm shadow-sm">
                       <span className="text-muted-foreground">Device Subtotal: </span>
-                      <span className="font-bold tabular-nums text-[#0B5F59]">{formatINR(deviceSubtotal)}</span>
+                      <span className="font-bold tabular-nums text-[#3347B8]">{formatINR(deviceSubtotal)}</span>
                     </div>
                   </div>
                 </div>
               )}
             </div>
           </div>
+          </>)}
         </div>
       </div>
-
+      {section !== "device" && <>
       {/* Add Inventory modal — creates a canonical Inventory Master record and,
           on success, adds it to this device as a line item so the user doesn't
           have to search for what they just created. */}
@@ -2576,13 +2687,14 @@ function StepProducts({ form, updateForm, showErrors = false }: { form: InvoiceF
         initialName={addInventorySeed}
         onCreated={(item) => addInventoryLine(item)}
       />
+      </>}
     </div>
   );
 }
 
 /* ─── Step 4: Pricing ────────────────────────────────────────────────── */
 
-function StepPricing({ form, updateForm, totals }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number } }) {
+function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseInventory }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number } ; onNext: () => void; nextLabel: string; onPurchaseInventory: () => void }) {
   const { settings } = useStoreSettings();
   const { updateDeviceStatus, invoices } = useStore();
   const gstPresets = settings.invoiceGstRates?.length ? settings.invoiceGstRates : [0, 12, 18];
@@ -2633,15 +2745,12 @@ function StepPricing({ form, updateForm, totals }: { form: InvoiceFormData; upda
   };
 
   return (
-    <div className="rounded-2xl border border-black/15 bg-card p-6 shadow-card sm:p-8 max-w-2xl mx-auto">
-      <h2 className="font-display text-lg font-bold mb-1">Pricing & Payment</h2>
-      <p className="text-sm text-muted-foreground mb-6">Discount, tax, payment mode, and status.</p>
-
+    <div className="space-y-5">
       {/* Device pills — same pattern as the Products step. Lets the user switch
           devices and set each device's Repair Status. Read-only switching (add /
           remove devices lives in the Products step). */}
       {multiDevice && (
-        <div className="mb-5 -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-black/15 bg-card px-4 py-2.5 shadow-card">
           <p className="shrink-0 pr-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Device</p>
           {form.devices.map((dev, idx) => {
             const label = [dev.brand, dev.model].filter(Boolean).join(" ") || `Device ${idx + 1}`;
@@ -2666,6 +2775,18 @@ function StepPricing({ form, updateForm, totals }: { form: InvoiceFormData; upda
         </div>
       )}
 
+      <StepProducts section="inventory" form={form} updateForm={updateForm} onPurchaseInventory={onPurchaseInventory} />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        {/* Pricing & payment settings */}
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
+          <div className="flex items-center gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-3.5 text-white">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><IndianRupee className="h-[18px] w-[18px]" /></span>
+            <div>
+              <h2 className="font-display text-base font-bold leading-tight">Pricing & Payment</h2>
+              <p className="text-[11.5px] font-medium text-white/80">Discount, tax, payment mode and status.</p>
+            </div>
+          </div>
+          <div className="bg-[#F7F9FF] p-5">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-1.5">
           <Label>Status</Label>
@@ -2791,8 +2912,16 @@ function StepPricing({ form, updateForm, totals }: { form: InvoiceFormData; upda
           </div>
         )}
       </div>
-      {/* Summary */}
-      <div className="mt-6 rounded-xl border border-border bg-gradient-to-b from-indigo-50/40 to-white p-5">
+          </div>
+        </div>
+        {/* Running bill summary + Next */}
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-[72px]">
+        <div className="overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
+          <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-3.5 text-white">
+            <h2 className="font-display text-base font-bold leading-tight">Bill summary</h2>
+            <span className="text-[11px] font-semibold text-white/80">{multiDevice ? `${form.devices.length} devices` : "Live total"}</span>
+          </div>
+          <div className="p-5">
         <div className="space-y-2 text-sm">
           {multiDevice && activeDevice && (
             <div className="flex justify-between border-b border-border/60 pb-2"><span className="text-muted-foreground">{activeDeviceLabel} subtotal</span><span className="tabular-nums font-medium">{formatINR(activeDeviceSubtotal)}</span></div>
@@ -2816,49 +2945,156 @@ function StepPricing({ form, updateForm, totals }: { form: InvoiceFormData; upda
           <div className="flex justify-between border-t border-border pt-2 text-base font-bold"><span>{multiDevice ? "Grand Total" : "Total"}</span><span className="tabular-nums brand-gradient-text">{formatINR(totals.total)}</span></div>
         </div>
       </div>
-    </div>
-  );
-}
-
-/* ─── Step 5: Notes ──────────────────────────────────────────────────── */
-
-function StepNotes({ form, updateForm }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void }) {
-  const n = form.notes;
-  const set = (k: keyof typeof n, v: string) => updateForm((f) => ({ ...f, notes: { ...f.notes, [k]: v } }));
-  return (
-    <div className="mx-auto max-w-2xl rounded-2xl border border-black/15 bg-card p-6 shadow-card sm:p-8">
-      <h2 className="font-display text-lg font-bold mb-1">Notes & Terms</h2>
-      <p className="text-sm text-muted-foreground mb-6">Add any notes, warranty terms, or branding.</p>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="md:col-span-2 space-y-1.5"><Label>Notes (visible to customer)</Label><Textarea value={n.notes} onChange={(e: any) => set("notes", e.target.value)} placeholder="Any additional notes…" rows={3} /></div>
-        <div className="md:col-span-2 space-y-1.5"><Label>Terms & Conditions</Label><Textarea value={n.terms} onChange={(e: any) => set("terms", e.target.value)} rows={3} /></div>
-        <div className="space-y-1.5"><Label>Slogan</Label><Input value={n.slogan} onChange={(e: any) => set("slogan", e.target.value)} placeholder="Your invoice slogan" /></div>
-        <div className="space-y-1.5"><Label>Footer</Label><Input value={n.footer} onChange={(e: any) => set("footer", e.target.value)} placeholder="THANK YOU FOR CHOOSING…" /></div>
+        </div>
+        <div className="flex justify-end">
+          <Button size="md" onClick={onNext}>{nextLabel} <ArrowRight className="h-4 w-4" /></Button>
+        </div>
+        </div>
       </div>
     </div>
   );
 }
-
-/* ─── Step 6: Review ─────────────────────────────────────────────────── */
+/* ─── Step 5: Notes & Review ─────────────────────────────────────────── */
+/** One labelled field row: icon + label, a "prints in" tag, optional reset, then the control. */
+function NoteField({ icon: Icon, label, prints, count, onReset, children }: { icon: React.ComponentType<{ className?: string }>; label: string; prints: string; count?: string; onReset?: () => void; children: React.ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]"><Icon className="h-3.5 w-3.5" /></span>
+          <span className="text-[13px] font-semibold text-foreground">{label}</span>
+          <span className="rounded-full bg-[#EEF1FD] px-2 py-0.5 text-[10.5px] font-semibold text-[#3347B8]">Prints in: {prints}</span>
+        </div>
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          {count && <span className="tabular-nums">{count}</span>}
+          {onReset && <button type="button" onClick={onReset} className="font-semibold text-[#4361EE] hover:underline">Reset to default</button>}
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+/** The real invoice printout. Fits the panel width exactly (no sideways scroll); zoom in to read, scroll to pan. */
+const ZOOM_STEPS = [0.75, 1, 1.25, 1.5, 2, 2.5];
+function LivePrintPreview({ data }: { data: PrintDocumentData | null }) {
+  const PAGE_W = 794, PAD = 12;
+  const viewRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [viewW, setViewW] = useState(446);
+  const [pageH, setPageH] = useState(1123);
+  const [zi, setZi] = useState(1);
+  useEffect(() => {
+    const v = viewRef.current, pg = pageRef.current; if (!v || !pg) return;
+    const ro = new ResizeObserver(() => { setViewW(v.clientWidth); setPageH(pg.scrollHeight); });
+    ro.observe(v); ro.observe(pg);
+    setViewW(v.clientWidth); setPageH(pg.scrollHeight);
+    return () => ro.disconnect();
+  }, [data]);
+  if (!data) return null;
+  const zoom = ZOOM_STEPS[zi];
+  const scale = Math.max(0.2, ((viewW - PAD * 2) / PAGE_W) * zoom);
+  const btn = "grid h-7 w-7 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/30 disabled:opacity-40 disabled:hover:bg-white/15";
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+      <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-4 py-3 text-white">
+        <span className="inline-flex items-center gap-2 text-[13px] font-bold"><Printer className="h-4 w-4" />Print preview</span>
+        <div className="flex items-center gap-1.5">
+          <button type="button" className={btn} onClick={() => setZi((i) => Math.max(0, i - 1))} disabled={zi === 0} aria-label="Zoom out"><ZoomOut className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => setZi(1)} title="Fit to width" className="h-7 min-w-[52px] rounded-lg bg-white/15 px-2 text-[11.5px] font-bold tabular-nums transition hover:bg-white/30">{Math.round(zoom * 100)}%</button>
+          <button type="button" className={btn} onClick={() => setZi((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))} disabled={zi === ZOOM_STEPS.length - 1} aria-label="Zoom in"><ZoomIn className="h-3.5 w-3.5" /></button>
+          <span className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10.5px] font-semibold"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />Live</span>
+        </div>
+      </div>
+      <div ref={viewRef} className="h-[calc(100vh-250px)] min-h-[420px] overflow-auto bg-[#E9ECF5] [scrollbar-gutter:stable]">
+        <div style={{ width: PAGE_W * scale + PAD * 2, minWidth: "100%", padding: PAD }}>
+          <div className="mx-auto overflow-hidden bg-white shadow-[0_10px_30px_-12px_rgba(20,30,80,0.45)] ring-1 ring-black/10" style={{ width: PAGE_W * scale, height: pageH * scale }}>
+            <div ref={pageRef} style={{ width: PAGE_W, transform: `scale(${scale})`, transformOrigin: "top left" }}><A4Template data={data} /></div>
+          </div>
+        </div>
+      </div>
+      <p className="border-t border-border bg-muted/30 px-4 py-2 text-[11px] text-muted-foreground">Same document that prints and goes to the customer. Use the zoom buttons to read small text.</p>
+    </div>
+  );
+}
+function StepNotes({ form, updateForm, totals, isEdit, printData }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: Parameters<typeof StepReview>[0]["totals"]; isEdit: boolean; printData: PrintDocumentData | null }) {
+  const n = form.notes;
+  const { settings } = useStoreSettings();
+  const set = (k: keyof typeof n, v: string) => updateForm((f) => ({ ...f, notes: { ...f.notes, [k]: v } }));
+  const dflt = (k: "terms" | "slogan" | "footer", v?: string) => (v !== undefined && v !== n[k] ? () => set(k, v) : undefined);
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_470px] lg:items-start">
+      <div className="min-w-0 space-y-6">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+          <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-4 text-white sm:px-6">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><StickyNote className="h-5 w-5" /></span>
+              <div>
+                <h2 className="font-display text-lg font-bold leading-tight">Notes & Terms</h2>
+                <p className="text-[12px] font-medium text-white/80">What you write here prints on the invoice.</p>
+              </div>
+            </div>
+          </div>
+          <div className="space-y-5 bg-[#F7F9FF] p-5 sm:p-6">
+            <NoteField icon={StickyNote} label="Notes for the customer" prints="Notes box" count={`${n.notes.length} characters`}>
+              <Textarea value={n.notes} onChange={(e: any) => set("notes", e.target.value)} placeholder="Anything the customer should know about this job or payment…" rows={3} />
+            </NoteField>
+            <div className="h-px bg-border" />
+            <NoteField icon={FileText} label="Terms & conditions" prints="Terms & Conditions box" count={`${n.terms.split("\n").filter((l) => l.trim()).length} lines`} onReset={dflt("terms", settings.invoiceTerms)}>
+              <Textarea value={n.terms} onChange={(e: any) => set("terms", e.target.value)} placeholder="One point per line" rows={4} />
+            </NoteField>
+            <div className="h-px bg-border" />
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <NoteField icon={Sparkles} label="Slogan" prints="above footer" onReset={dflt("slogan", settings.invoiceSlogan)}>
+                <Input value={n.slogan} onChange={(e: any) => set("slogan", e.target.value)} placeholder="Your invoice slogan" />
+              </NoteField>
+              <NoteField icon={Check} label="Footer line" prints="bottom band" onReset={dflt("footer", settings.invoiceFooter)}>
+                <Input value={n.footer} onChange={(e: any) => set("footer", e.target.value)} placeholder="THANK YOU FOR CHOOSING…" />
+              </NoteField>
+            </div>
+          </div>
+        </div>
+        <StepReview form={form} totals={totals} isEdit={isEdit} />
+      </div>
+      <div className="lg:sticky lg:top-[72px]"><LivePrintPreview data={printData} /></div>
+    </div>
+  );
+}
+/* ─── Review (shown inside the Notes & Review step) ─────────────────────────────────────────────────── */
 
 function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number }; isEdit: boolean }) {
   const hasDevices = form.devices.length > 0 && form.devices.some((d) => d.brand || d.model || d.parts.length > 0 || Number(d.estimateValue) > 0 || Number(d.repairCost) > 0);
   const statusLabel = (form.details.status || "draft").replace(/\b\w/g, (c) => c.toUpperCase());
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Opening brings the whole box to the top of the screen so nobody has to scroll to it.
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (next) window.setTimeout(() => boxRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 120);
+  };
   return (
-    <div className="mx-auto w-full max-w-4xl">
+    <div ref={boxRef} className="w-full scroll-mt-24">
       <div className="overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
-        {/* Header band */}
-        <div className="flex items-center justify-between gap-3 border-b border-border bg-gradient-to-r from-[#4361EE]/[0.06] to-transparent px-6 py-3 sm:px-8">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#4361EE]/10 text-[#4361EE]"><ClipboardCheck className="h-4 w-4" /></span>
+        {/* Header band: click anywhere to collapse / expand */}
+        <button type="button" onClick={toggle} aria-expanded={open}
+          className="flex w-full items-center justify-between gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-6 py-3.5 text-left text-white transition hover:brightness-110 sm:px-8">
+          <div className="flex items-center gap-3">
+            <span className="rox-icon-breathe grid h-9 w-9 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><ClipboardCheck className="h-[18px] w-[18px]" /></span>
             <div>
               <h2 className="font-display text-base font-bold leading-tight">Review {form.details.documentType === "proforma" ? "Proforma" : "Invoice"}</h2>
-              <p className="text-[11px] text-muted-foreground">Confirm the details before {isEdit ? "saving" : "creating"}.</p>
+              <p className="text-[11.5px] font-medium text-white/80">{open ? "Confirm the details before " + (isEdit ? "saving" : "creating") + "." : "Click to open the full review."}</p>
             </div>
           </div>
-          <span className="shrink-0 rounded-full bg-[#4361EE]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">{statusLabel}</span>
-        </div>
-
+          <div className="flex items-center gap-3">
+            <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white">{statusLabel}</span>
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-white/20 ring-1 ring-inset ring-white/30" aria-label={open ? "Collapse review" : "Expand review"}>
+              <ChevronDown className={cn("h-4 w-4", open ? "rotate-180" : "rox-bob-down")} />
+            </span>
+          </div>
+        </button>
+        <AnimatePresence initial={false}>
+          {open && (
+            <motion.div key="review-body" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="overflow-hidden">
         {/* Two-column body — sections are paired row-by-row so the two boxes
             on each row share the same height. Short boxes distribute their
             content to fill the matched height. */}
@@ -3005,7 +3241,10 @@ function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: {
               </div>
             </section>
           )}
-        </div>
+            </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

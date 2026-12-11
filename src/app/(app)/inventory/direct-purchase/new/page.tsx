@@ -112,6 +112,14 @@ export default function DirectPurchaseEditorPage() {
   const [vendorOpen, setVendorOpen] = useState(false);
 
   useEffect(() => { setEditId(new URLSearchParams(window.location.search).get("edit")); }, []);
+  // Opened from another screen (e.g. the invoice form's "Purchase Inventory")? Back and the finish screen return exactly there.
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  useEffect(() => {
+    const r = new URLSearchParams(window.location.search).get("returnTo");
+    setReturnTo(r && r.startsWith("/") && !r.startsWith("//") ? r : null);
+  }, []);
+  const backHref = returnTo ?? "/inventory/direct-purchase";
+  const backLabel = returnTo ? "Back to invoice" : "Back to Direct Purchase";
   const editing: InvDoc | undefined = editId ? getDoc(editId) : undefined;
 
   useEffect(() => {
@@ -209,20 +217,22 @@ export default function DirectPurchaseEditorPage() {
       actions={[
         { label: "View purchase", sub: "Open the full record", Icon: PackageIcon, primary: true, onClick: () => router.push(`/inventory/docs/${encodeURIComponent(done.id)}`) },
         { label: "Print purchase", sub: "A4 copy / save as PDF", Icon: PrinterIcon, tone: "sky", onClick: () => window.open(`/print/inventory/${encodeURIComponent(done.id)}`, "_blank") },
-        { label: "View all purchases", sub: "Back to the table", Icon: ClipboardListIcon, tone: "violet", onClick: () => router.push("/inventory/direct-purchase") },
-        { label: "Record another", sub: "Start a new purchase", Icon: PlusIcon, tone: "emerald", onClick: () => { setDone(null); if (editing) router.push("/inventory/direct-purchase/new"); else window.location.reload(); } },
+        returnTo
+          ? { label: "Back to invoice", sub: "Continue where you left off", Icon: ClipboardListIcon, tone: "violet", onClick: () => router.push(returnTo) }
+          : { label: "View all purchases", sub: "Back to the table", Icon: ClipboardListIcon, tone: "violet", onClick: () => router.push("/inventory/direct-purchase") },
+        { label: "Record another", sub: "Start a new purchase", Icon: PlusIcon, tone: "emerald", onClick: () => { setDone(null); if (editing) router.push(returnTo ? `/inventory/direct-purchase/new?returnTo=${encodeURIComponent(returnTo)}` : "/inventory/direct-purchase/new"); else window.location.reload(); } },
       ]}
     />
   );
   if (!canPurchase) return <NoPermission subtitle="Recording purchases needs the Manage Purchases permission." />;
-  if (editId && ready && !editing) return <div className="space-y-4"><BackPill href="/inventory/direct-purchase" label="Back to Direct Purchase" /><p className="py-16 text-center text-muted-foreground">This purchase doesn&apos;t exist or you don&apos;t have access to it.</p></div>;
+  if (editId && ready && !editing) return <div className="space-y-4"><BackPill href={backHref} label={backLabel} /><p className="py-16 text-center text-muted-foreground">This purchase doesn&apos;t exist or you don&apos;t have access to it.</p></div>;
   if (editing && editing.status !== "draft") return <div className="space-y-4"><BackPill href={`/inventory/docs/${editing.id}`} label="Back to purchase" /><p className="py-16 text-center text-muted-foreground">Only draft purchases can be edited. {editing.id} is already posted.</p></div>;
 
   const gstSplit = intra ? ([["CGST", totals.tax / 2], ["SGST", totals.tax / 2]] as const) : ([["IGST", totals.tax]] as const);
 
   return (
     <div className="space-y-5 pb-10">
-      <BackPill href="/inventory/direct-purchase" label="Back to Direct Purchase" />
+      <BackPill href={backHref} label={backLabel} />
       <DetailHero>
         <div className="flex items-center gap-4">
           <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#4361EE] text-white shadow-[0_10px_24px_-10px_rgba(67,97,238,0.7)] ring-4 ring-white"><ShoppingCart className="h-6 w-6" /></span>

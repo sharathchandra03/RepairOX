@@ -50,7 +50,7 @@ export function ItemsBox({ lines, units, docId, showCost = false }: { lines: Doc
         aria-label={lines.length ? `View all ${lines.length} SKUs` : undefined} className={cn(lines.length && "cursor-pointer transition hover:[&>div]:border-violet-300 hover:[&>div]:shadow-sm")}>
         <Box tone="items" title="Click to see every item">
           <span className="line-clamp-2 break-words text-[13.5px] font-semibold leading-snug text-foreground">
-            {first}{names.length > 1 && <span className="ml-1.5 whitespace-nowrap rounded-full bg-white px-1.5 py-0.5 align-middle text-[10.5px] font-semibold text-violet-700 ring-1 ring-violet-200">+{names.length - 1}</span>}
+            {first}{names.length > 1 && <span className="ml-1.5 whitespace-nowrap rounded-full bg-orange-500 px-2 py-0.5 align-middle text-[11px] font-bold text-white shadow-sm">+{names.length - 1}</span>}
           </span>
           <span className="max-w-full truncate text-[11px] text-muted-foreground">{names.length} SKU{names.length === 1 ? "" : "s"}{units != null ? ` · ${units} item${units === 1 ? "" : "s"}` : ""}</span>
         </Box>

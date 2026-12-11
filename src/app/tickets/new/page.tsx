@@ -3713,7 +3713,7 @@ const CUSTOMER_PANEL_ACCENT: Record<"blue" | "orange", {
   blue: {
     frame: "border-l-[#4361EE] border-b-[#4361EE] border-r-border border-t-border",
     chip: "bg-white/25 text-white ring-1 ring-inset ring-white/50",
-    headerBar: "bg-gradient-to-r from-[#5B73F0] to-[#4361EE]",
+    headerBar: "bg-gradient-to-r from-[#2B3FA8] to-[#4361EE]",
     headerEdge: "border-b-[#3347D6]",
     title: "text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]",
     subtitle: "text-white/95",

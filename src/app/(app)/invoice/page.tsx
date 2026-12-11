@@ -1028,7 +1028,7 @@ export default function InvoicePage() {
                   />
                 </th>
                 {activeInvCols.map((col) => (
-                  <th key={col.id} className={cn("py-3 px-3", col.width, col.id === "store" && "pl-5", col.id === "id" && "pl-5", col.id === "actions" && "pr-5", col.id === "customer" && "pl-[40px] [[data-sidebar-collapsed=true]_&]:translate-x-[24px]", (col.id === "status" || col.id === "category") && "pl-[19px]", col.id === "date" && "pl-[5px] [[data-sidebar-collapsed=true]_&]:-translate-x-[22px]", col.align === "right" && "text-right", col.align === "center" && "text-center")}>{col.label}</th>
+                  <th key={col.id} className={cn("py-3 px-3", col.width, col.id === "store" && "pl-5", col.id === "id" && "pl-5", col.id === "actions" && "pr-5", col.id === "customer" && "pl-[40px] [[data-sidebar-collapsed=true]_&]:translate-x-[24px]", col.id === "category" && "pl-[19px]", col.id === "status" && "pl-[21px]", col.id === "date" && "pl-[7px] [[data-sidebar-collapsed=true]_&]:-translate-x-[22px]", col.align === "right" && "text-right", col.align === "center" && "text-center")}>{col.label}</th>
                 ))}
               </tr>
             </thead>
@@ -1045,7 +1045,7 @@ export default function InvoicePage() {
                     />
                   </td>
                   {activeInvCols.map((col) => (
-                    <td key={col.id} className={cn("py-4 px-3 align-middle", col.width, col.id === "store" && "pl-5", col.id === "id" && "pl-5", col.id === "actions" && "pr-5 whitespace-nowrap", col.id === "date" && "pl-[5px] [[data-sidebar-collapsed=true]_&]:-translate-x-[22px]", col.align === "right" && "text-right", col.align === "center" && "text-center")} onClick={col.id === "actions" ? (e) => e.stopPropagation() : undefined}>
+                    <td key={col.id} className={cn("py-4 px-3 align-middle", col.width, col.id === "store" && "pl-5", col.id === "id" && "pl-5", col.id === "customer" && "pl-[36px]", col.id === "actions" && "pr-5 whitespace-nowrap", col.id === "date" && "pl-[7px] [[data-sidebar-collapsed=true]_&]:-translate-x-[22px]", col.align === "right" && "text-right", col.align === "center" && "text-center")} onClick={col.id === "actions" ? (e) => e.stopPropagation() : undefined}>
                       {(() => {
                         // Resolve the TICKET column target: the real linked
                         // Ticket when one exists, else the source Estimate.
@@ -1373,7 +1373,7 @@ function renderInvCell(
       // indent — so names read "in the middle, left aligned", never ragged
       // (justify-center would stagger the avatars by name length). The indent
       // matches the "CUSTOMER" header offset so heading + content line up.
-      <div className="flex items-center gap-3 pl-[40px] [[data-sidebar-collapsed=true]_&]:translate-x-[24px]">
+      <div className="flex items-center gap-3 [[data-sidebar-collapsed=true]_&]:translate-x-[24px]">
         <Avatar name={inv.customer} size={32} ticketType={ticketType ?? "na"} />
         {/* Cap the name width so long customer names WRAP to a second line
             (then clamp) instead of widening the column and pushing the whole
@@ -1392,7 +1392,7 @@ function renderInvCell(
       if (proforma) {
         const ps = inv.proformaStatus ?? (inv.convertedInvoiceId ? "converted" : "open");
         return (
-          <span className={`ml-[7px] inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ring-1 ring-inset whitespace-nowrap ${PROFORMA_STATUS_TONE[ps]}`}>
+          <span className={`ml-[9px] inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ring-1 ring-inset whitespace-nowrap ${PROFORMA_STATUS_TONE[ps]}`}>
             <span className="h-1.5 w-1.5 rounded-full bg-current" />{PROFORMA_STATUS_LABEL[ps]}
           </span>
         );
@@ -1410,7 +1410,7 @@ function renderInvCell(
       // keeps it the same scale as a normal status pill.
       if (refunded) {
         return (
-          <div className="ml-[7px]">
+          <div className="ml-[9px]">
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset whitespace-nowrap cursor-default ${REFUND_PILL_RED_TONE}`}
               title={refundLabel}

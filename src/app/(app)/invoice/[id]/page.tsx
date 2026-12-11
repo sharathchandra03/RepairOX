@@ -529,7 +529,7 @@ export default function InvoiceDetailPage() {
             title="Customer Information"
             icon={User}
             action={
-              <button onClick={() => setActiveEditor("customer")} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
+              <button onClick={() => router.push(`/invoice/create?edit=${invoice.id}&section=customer`)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
                 <Pencil className="h-3 w-3" /> Edit
               </button>
             }
@@ -548,7 +548,7 @@ export default function InvoiceDetailPage() {
             title="Billing Details"
             icon={Tag}
             action={
-              <button onClick={() => setActiveEditor("billing")} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
+              <button onClick={() => router.push(`/invoice/create?edit=${invoice.id}&section=billing`)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
                 <Pencil className="h-3 w-3" /> Edit
               </button>
             }
@@ -628,7 +628,7 @@ export default function InvoiceDetailPage() {
             title={invoice.devices && invoice.devices.length > 0 ? `Devices & Parts (${invoice.devices.length})` : "Invoice Items"}
             icon={Receipt}
             action={
-              <button onClick={openItemsDrawer} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
+              <button onClick={() => router.push(`/invoice/create?edit=${invoice.id}&section=items`)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
                 <Pencil className="h-3 w-3" /> Edit
               </button>
             }
@@ -761,7 +761,7 @@ export default function InvoiceDetailPage() {
             title="Tax & Discounts"
             icon={CreditCard}
             action={
-              <button onClick={() => setActiveEditor("tax")} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
+              <button onClick={() => router.push(`/invoice/create?edit=${invoice.id}&section=tax`)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
                 <Pencil className="h-3 w-3" /> Edit
               </button>
             }
@@ -833,7 +833,7 @@ export default function InvoiceDetailPage() {
             title="Terms & Footer"
             icon={StickyNote}
             action={
-              <button onClick={openNotesDrawer} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
+              <button onClick={() => router.push(`/invoice/create?edit=${invoice.id}&section=terms`)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
                 <Pencil className="h-3 w-3" /> Edit
               </button>
             }

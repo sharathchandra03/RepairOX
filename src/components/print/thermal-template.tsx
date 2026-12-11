@@ -390,6 +390,7 @@ export function ThermalTemplate({ data }: { data: PrintDocumentData }) {
         <p className="text-[8px] text-gray-500 text-center">Customer Signature</p>
       </div>
 
+      {isInvoice && invoice?.slogan?.trim() && <p className="mt-2 text-center text-[8px] italic font-semibold">{invoice.slogan}</p>}
       {/* ── Footer ── */}
       {(data.printFooter || (isInvoice && invoice?.footer)) && (
         <div className="mt-3 text-center">

@@ -301,7 +301,7 @@ export function NoteDialog({ action, onClose, busy, doc, onSubmit }: { action: V
   );
 }
 
-function DispatchDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (p: Record<string, unknown>) => void }) {
+export function DispatchDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (p: Record<string, unknown>) => void }) {
   const d = doc.data;
   const [f, setF] = useState({ method: str(d.dispatchMethod), date: new Date().toISOString(), rmaNumber: str(d.rmaNumber), courierName: str(d.courierName), trackingNumber: str(d.trackingNumber), remarks: "" });
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
@@ -321,7 +321,7 @@ function DispatchDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean;
 }
 
 const OUTCOME_OPTIONS = [{ label: "Accepted", value: "accepted" }, { label: "Rejected", value: "rejected" }, { label: "Still inspecting", value: "pending_inspection" }];
-function AckDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (p: Record<string, unknown>) => void }) {
+export function AckDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (p: Record<string, unknown>) => void }) {
   const open_ = doc.lines.filter((l) => !l.outcome || l.outcome === "pending_inspection");
   const [res, setRes] = useState<Record<string, string>>({});
   const [ref, setRef] = useState(""); const [note, setNote] = useState("");
@@ -343,7 +343,7 @@ function AckDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onCl
 }
 
 const SETTLE_OPTIONS = SETTLEMENT_RESOLUTIONS.map((r) => ({ label: resolutionLabel(r), value: r }));
-function SettleDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (p: Record<string, unknown>) => void }) {
+export function SettleDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (p: Record<string, unknown>) => void }) {
   const rows = doc.lines.filter((l) => ["accepted", "credit_note_pending", "refund_pending", "replacement_pending", "repair_pending"].includes(l.outcome ?? ""));
   const requested = (str(doc.data.resolution) as Resolution) || "credit_note";
   const [pick, setPick] = useState<Set<string>>(new Set());
@@ -379,7 +379,7 @@ function SettleDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; o
   );
 }
 
-function BackDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (p: Record<string, unknown>) => void }) {
+export function BackDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (p: Record<string, unknown>) => void }) {
   const rows = doc.lines.filter((l) => l.outcome === "rejected" || l.outcome === "repair_pending");
   const [pick, setPick] = useState<Set<string>>(new Set());
   const [f, setF] = useState<Record<string, { disposition: string; condition: string }>>({});
@@ -404,7 +404,7 @@ function BackDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onC
   );
 }
 
-function ReplacementDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (keys: string[]) => void }) {
+export function ReplacementDialog({ open, onClose, busy, doc, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; doc: InvDoc; onSubmit: (keys: string[]) => void }) {
   const rows = doc.lines.filter((l) => l.outcome === "replacement_pending");
   const [pick, setPick] = useState<Set<string>>(new Set());
   return (
