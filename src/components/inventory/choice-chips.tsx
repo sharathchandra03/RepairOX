@@ -116,3 +116,26 @@ export function SwitchTile({
     </div>
   );
 }
+
+/** Compact switch for a card header: label + (i) hint + switch on one line. Use instead of a full-width SwitchTile when the toggle is a single on/off. */
+export function HeaderSwitch({
+  checked, onChange, label, hint, disabled,
+}: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <span className="whitespace-nowrap text-[12.5px] font-semibold text-foreground">{label}</span>
+      {hint && <InfoHint content={hint} label={`About ${label}`} />}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40", checked ? "bg-[#4361EE]" : "bg-zinc-300", disabled && "cursor-not-allowed opacity-60")}
+      >
+        <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all", checked ? "left-[18px]" : "left-0.5")} />
+      </button>
+    </div>
+  );
+}

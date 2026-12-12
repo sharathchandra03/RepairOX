@@ -14,6 +14,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { NoPermission } from "@/components/common/no-permission";
 import { ItemUnitsPanel } from "@/components/inventory/item-units-panel";
 import { PrintLabelsDialog } from "@/components/inventory/print-labels-dialog";
+import { useInventoryActions } from "@/lib/use-inventory-actions";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { deleteInventoryImages } from "@/lib/inventory-images";
 import { CAP, allow } from "@/lib/capabilities";
@@ -43,9 +44,14 @@ export default function AddItemPage() {
   const { settings: storeSettings } = useStoreSettings();
   const itemDefaults = storeSettings.inventoryConfig.defaults;
   const ops = useInventoryOps();
+  const { adjust: postStock } = useInventoryActions();
   const params = useSearchParams();
   const router = useRouter();
   const [labelOpen, setLabelOpen] = useState(false);
+  // After "Save & Add New" the form is blank again, so the item just saved stays one click away for its labels.
+  const [justSaved, setJustSaved] = useState<{ id: string; name: string; units: number } | null>(null);
+  const [justLabelOpen, setJustLabelOpen] = useState(false);
+  const autoLabels = useRef(false);
   const editId = params.get("edit");
   const editItem = editId ? inventory.find((i) => i.id === editId) : null;
   const isEdit = !!editItem;
@@ -75,7 +81,7 @@ export default function AddItemPage() {
     } else if (copyItem) {
       setValues({
         ...inventoryFormFromItem(copyItem, ops.suppliersFor(copyItem.id).map((s) => ({ ...s, id: crypto.randomUUID(), itemId: "", lastPurchasedAt: undefined }))),
-        sku: "", itemCode: "", serviceCode: "", barcode: "", name: `${copyItem.name} (copy)`, currentStock: "", openingUnitCost: "",
+        sku: "", itemCode: "", serviceCode: "", barcode: "", name: `${copyItem.name} (copy)`, currentStock: "", buyingQty: "", openingUnitCost: "",
       });
       setHydrated(true);
     }
@@ -170,7 +176,7 @@ export default function AddItemPage() {
 
   async function save(addNew: boolean) {
     if (saving) return;
-    const bad = invalidInventoryFields(values);
+    const bad = invalidInventoryFields(values, { requireSupplier: canSuppliers });
     if (bad.size > 0) {
       setInvalid(bad);
       focusFirstInvalidField(bad);
@@ -199,25 +205,42 @@ export default function AddItemPage() {
       const saved = await addInventoryItem(item, { cost, opening });
       if (!saved) { flashToast("The item could not be saved. Check that the SKU is not already in use."); return; }
       if (canSuppliers && values.kind === "part" && values.suppliers.length > 0) await ops.saveItemSuppliers(saved.id, values.suppliers);
+      // "Quantity buying now" is a purchase, separate from the opening balance: it is posted as a costed
+      // receipt (its own cost layer), and creates Unit IDs when the part tracks each piece.
+      const buyQty = values.kind === "part" && values.trackStock ? Math.floor(Number(values.buyingQty || 0)) : 0;
+      let buyFailed = false;
+      if (buyQty > 0) {
+        const buyCost = Number(values.openingUnitCost !== "" ? values.openingUnitCost : values.costPrice || 0);
+        const ok = await postStock({ itemId: saved.id, delta: buyQty, label: `Purchase · ${mainSupplierName(values) || "Add item"}`, type: "Inward", unitCost: buyCost, doc: `BUY-${saved.id}`, vendor: mainSupplierName(values) });
+        buyFailed = !ok;
+      }
       const repairFails = values.kind === "part" ? await saveRepairs(saved.id, values.repairs) : 0;
       const repairsSaved = values.repairs.filter((r) => r.name.trim() && !r.separate).length - repairFails;
       let msg = addNew ? "Item saved. Ready for the next one" : repairsSaved > 0 ? `Item saved with ${repairsSaved} repair${repairsSaved === 1 ? "" : "s"}` : "Item saved successfully";
       if (repairFails) msg = `Item saved, but ${repairFails} repair${repairFails === 1 ? "" : "s"} could not be saved`;
+      // Unit IDs for the pieces bought now are created by the stock posting above (one per piece).
+      const buyUnits = item.trackUnits && buyQty > 0 && !buyFailed ? buyQty : 0;
+      let openUnits = 0;
       if (item.trackUnits && opening) {
         if (saved.currentStock >= opening.qty) {
           const made = await ops.issueUnits(saved, opening.qty, { vendor: mainSupplierName(values), receivedDoc: "Opening stock", condition: values.condition, location: values.physicalLocation });
+          openUnits = made ? made.length : 0;
           msg = made ? `Item saved with ${made.length} unit ID${made.length === 1 ? "" : "s"}` : "Item saved, but its unit IDs could not be created. Open the Units tab to create them.";
         } else {
           msg = "Item saved, but opening stock was not posted, so no unit IDs were created.";
         }
       }
+      if (buyFailed) msg = "Item saved, but the quantity you are buying could not be added to stock. Receive it from Direct Purchase.";
+      const unitTotal = openUnits + buyUnits;
+      if (unitTotal > 0 && !buyFailed) msg = `Item saved with ${unitTotal} unit ID${unitTotal === 1 ? "" : "s"}. Labels are ready to print`;
       flashToast(msg);
       // Show the new unit IDs right away so the 20 pieces are visible, ready to label.
-      if (!addNew && item.trackUnits && opening && saved.currentStock >= opening.qty) {
-        router.push(`/inventory/add-item?edit=${encodeURIComponent(saved.id)}&tab=units`);
+      if (!addNew && unitTotal > 0) {
+        router.push(`/inventory/add-item?edit=${encodeURIComponent(saved.id)}&tab=units&labels=1`);
         return;
       }
       if (addNew) {
+        if (unitTotal > 0) setJustSaved({ id: saved.id, name: saved.name, units: unitTotal });
         setValues(emptyInventoryForm(itemDefaults));
         setInvalid(new Set());
         setFormKey((k) => k + 1);
@@ -293,6 +316,14 @@ export default function AddItemPage() {
   }, []);
   const railStyle = { "--rail-top": `${railTop}px`, "--rail-h": `calc(100vh - ${railTop + 16}px)` } as React.CSSProperties;
 
+  // Arrived from a save that created unit IDs (?labels=1): open the label printer once the new units are loaded.
+  const newUnitCount = editItem ? ops.serials.filter((u) => u.itemId === editItem.id && u.status === "in_stock").length : 0;
+  useEffect(() => {
+    if (params.get("labels") !== "1" || autoLabels.current || !editItem || newUnitCount === 0) return;
+    autoLabels.current = true;
+    setLabelOpen(true);
+    router.replace(`/inventory/add-item?edit=${encodeURIComponent(editItem.id)}&tab=units`);
+  }, [params, editItem, newUnitCount, router]);
   if (!canUse) {
     return (
       <NoPermission
@@ -313,29 +344,37 @@ export default function AddItemPage() {
     <>
     <div className={cn("grid grid-cols-1 gap-5", showRail && "lg:grid-cols-[minmax(0,1fr)_280px]")}>
     <div className="min-w-0 space-y-4">
+      {justSaved && !isEdit && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><CheckCircle2 className="h-5 w-5" /></span>
+          <p className="min-w-0 flex-1 text-[13px]"><b className="font-semibold">{justSaved.name}</b> saved with {justSaved.units} unit ID{justSaved.units === 1 ? "" : "s"}. <span className="text-emerald-800/80">Print the labels now, or later from Item Master.</span></p>
+          <Button size="sm" className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold" onClick={() => setJustLabelOpen(true)}><Printer className="h-3.5 w-3.5" /> Print labels</Button>
+          <button type="button" onClick={() => setJustSaved(null)} className="grid h-7 w-7 place-items-center rounded-full text-emerald-700 hover:bg-emerald-100" aria-label="Dismiss">×</button>
+        </div>
+      )}
       <PageHeader
         eyebrow="Inventory Management"
         title={isEdit ? "Edit Item" : "Add Item"}
         subtitle={isEdit ? `Editing ${editItem?.name || editId}` : "Describe the part, set its price and stock, and add the repairs you do with it."}
         actions={
-          <>
+          <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
             <BackLink href="/inventory/item-master" label="Item Master" />
             {!isEdit && (
-              <Button variant="secondary" size="sm" className="gap-1.5 rounded-full" disabled={saving} onClick={() => save(true)}>
+              <Button variant="secondary" size="sm" className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold" disabled={saving} onClick={() => save(true)}>
                 <Plus className="h-3.5 w-3.5" /> Save &amp; Add New
               </Button>
             )}
             {!isService && (
-              <Button variant="outline" size="sm" className="gap-1.5 rounded-full" disabled={!editItem} title={editItem ? "Print labels for this SKU or its units" : "Save the item first. Labels carry the item ID."} onClick={() => setLabelOpen(true)}>
+              <Button variant="outline" size="sm" className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold" disabled={!editItem} title={editItem ? "Print labels for this SKU or its units" : "Save the item first. Labels carry the item ID."} onClick={() => setLabelOpen(true)}>
                 <Printer className="h-3.5 w-3.5" /> Print labels
               </Button>
             )}
             {tab === "main" && (
-              <Button size="sm" className="gap-1.5 rounded-full" disabled={saving} onClick={() => save(false)}>
+              <Button size="sm" className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold" disabled={saving} onClick={() => save(false)}>
                 <Save className="h-3.5 w-3.5" /> {saving ? "Saving…" : "Save"}
               </Button>
             )}
-          </>
+          </div>
         }
       />
 
@@ -431,6 +470,7 @@ export default function AddItemPage() {
       )}
     </div>
 
+      {justSaved && (() => { const it = inventory.find((i) => i.id === justSaved.id); return it ? <PrintLabelsDialog open={justLabelOpen} onClose={() => setJustLabelOpen(false)} item={it} units={ops.serials.filter((u) => u.itemId === it.id)} /> : null; })()}
       {editItem && !isService && <PrintLabelsDialog open={labelOpen} onClose={() => setLabelOpen(false)} item={editItem} units={ops.serials.filter((u) => u.itemId === editItem.id)} />}
 
       {/* Success toast */}

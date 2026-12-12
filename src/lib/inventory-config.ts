@@ -30,6 +30,8 @@ export type InventoryConfig = {
     maxStock: number | null;
     /** Prefix for auto-generated SKUs, e.g. "RX" gives RX-0421. Empty = first letters of the item name. */
     skuPrefix: string;
+    /** Count stock on new parts (availability check + deduction when billing). */
+    trackStock: boolean;
   };
 };
 
@@ -40,7 +42,7 @@ export const DEFAULT_INVENTORY_CONFIG: InventoryConfig = {
   colours: DEFAULT_COLOUR_LIST,
   lossReasons: DEFAULT_LOSS_REASONS,
   damageReasons: DEFAULT_DAMAGE_REASONS,
-  defaults: { unit: "Piece", gstRate: 0, minStock: null, maxStock: null, skuPrefix: "" },
+  defaults: { unit: "Piece", gstRate: 0, minStock: null, maxStock: null, skuPrefix: "", trackStock: true },
 };
 
 export const INVENTORY_LIST_META: Record<InventoryListKey, { title: string; singular: string; hint: string; example: string }> = {
@@ -84,6 +86,7 @@ export function normalizeInventoryConfig(raw: unknown): InventoryConfig {
       minStock: numOrNull(df.minStock),
       maxStock: numOrNull(df.maxStock),
       skuPrefix: typeof df.skuPrefix === "string" ? df.skuPrefix.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) : "",
+      trackStock: typeof df.trackStock === "boolean" ? df.trackStock : true,
     },
   };
 }

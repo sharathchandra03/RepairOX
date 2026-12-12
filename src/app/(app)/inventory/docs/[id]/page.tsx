@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ClipboardList, FileText, ListChecks, PackageCheck, Pencil, Printer, Trash2 } from "lucide-react";
+import { ClipboardList, FileText, ListChecks, PackageCheck, Pencil, Printer, Tags, Trash2 } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
 import { DetailField, DetailHero, DetailSection, SectionEditButton, SummaryCard } from "@/components/common/detail-page";
 import { PinnedRail } from "@/components/common/pinned-rail";
@@ -22,6 +22,7 @@ import { StockTransferDialog } from "@/components/inventory/stock-transfer-dialo
 import { toast } from "@/components/ui/toaster";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { useInventoryActions } from "@/lib/use-inventory-actions";
+import { PrintReceiptLabelsDialog, useReceiptUnits } from "@/components/inventory/print-receipt-labels-dialog";
 import { useInventoryScope } from "@/components/inventory/inv-ui";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
@@ -51,6 +52,8 @@ export default function InventoryDocPage() {
   const [editTransfer, setEditTransfer] = useState(false);
   const [editDetails, setEditDetails] = useState(false);
   const [pending, setPending] = useState<DocAction | null>(null);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const receipt = useReceiptUnits(doc && doc.type === "grn" && doc.status === "posted" ? doc.id : null);
   const [counts, setCounts] = useState<Record<string, string>>({});
 
   const meta = doc ? DOC_META[doc.type] : null;
@@ -162,6 +165,9 @@ export default function InventoryDocPage() {
             )}
             {(doc.type === "grn" || doc.type === "purchase_order") && (
               <Button variant="outline" className="gap-2" onClick={() => window.open(printUrlFor(doc.id), "_blank")}><Printer className="h-4 w-4" />{doc.type === "purchase_order" ? "Print PO" : docIsPlainDirect(doc) ? "Print bill" : "Print GRN"}</Button>
+            )}
+            {doc.type === "grn" && receipt.units > 0 && (
+              <Button variant="outline" className="gap-2 border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100" onClick={() => setLabelsOpen(true)}><Tags className="h-4 w-4" />Print labels ({receipt.units})</Button>
             )}
             {doc.type === "transfer" && doc.status === "requested" && allow(can, CAP.inventory.transfer) && (
               <Button variant="outline" className="gap-2" onClick={() => setEditTransfer(true)}><Pencil className="h-4 w-4" />Edit transfer</Button>
@@ -317,6 +323,7 @@ export default function InventoryDocPage() {
         </RailStack>
       </div>
 
+      {doc.type === "grn" && <PrintReceiptLabelsDialog open={labelsOpen} onClose={() => setLabelsOpen(false)} docIds={doc.id} />}
       {editDetails && (
         <QuickEditDrawer open title={`Edit ${doc.id}`} subtitle="Quantities, prices and stock are locked once a document is saved; change those on a draft." fields={detailFields} width="max-w-md"
           initialValues={Object.fromEntries(detailFields.map((f) => [f.key, str(f.key)]))}

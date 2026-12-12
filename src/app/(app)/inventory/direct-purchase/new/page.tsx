@@ -47,7 +47,8 @@ import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import type { InventoryItem } from "@/lib/inventory-data";
 import { cn, formatINR } from "@/lib/utils";
 import { InventoryFinishScreen } from "@/components/inventory/finish-screen";
-import { IndianRupee, Printer as PrinterIcon, ClipboardList as ClipboardListIcon, Plus as PlusIcon, Package as PackageIcon } from "lucide-react";
+import { PrintReceiptLabelsDialog, useReceiptUnits } from "@/components/inventory/print-receipt-labels-dialog";
+import { IndianRupee, Tags as TagsIcon, Printer as PrinterIcon, ClipboardList as ClipboardListIcon, Plus as PlusIcon, Package as PackageIcon } from "lucide-react";
 
 
 type Line = DocLine & { unitCost: number; taxPct: number };
@@ -107,6 +108,8 @@ export default function DirectPurchaseEditorPage() {
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<{ id: string; vendor: string; items: number; total: number; pushed: boolean } | null>(null);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const receipt = useReceiptUnits(done?.pushed ? done.id : null);
   const [addOpen, setAddOpen] = useState(false);
   const [addName, setAddName] = useState("");
   const [vendorOpen, setVendorOpen] = useState(false);
@@ -208,6 +211,7 @@ export default function DirectPurchaseEditorPage() {
   }
 
   if (done) return (
+    <>
     <InventoryFinishScreen
       title={editing ? "Purchase updated" : "Direct purchase recorded"}
       subtitle={done.pushed ? "The stock has been added to your inventory." : "Saved as a draft. No stock is added until you save it to stock."}
@@ -216,6 +220,7 @@ export default function DirectPurchaseEditorPage() {
       value={{ label: "Purchase total (incl. GST)", amount: formatINR(done.total), icon: <IndianRupee className="h-5 w-5" /> }}
       actions={[
         { label: "View purchase", sub: "Open the full record", Icon: PackageIcon, primary: true, onClick: () => router.push(`/inventory/docs/${encodeURIComponent(done.id)}`) },
+        ...(receipt.units > 0 ? [{ label: "Print labels", sub: `${receipt.units} unit label${receipt.units === 1 ? "" : "s"} ready`, Icon: TagsIcon, tone: "emerald" as const, onClick: () => setLabelsOpen(true) }] : []),
         { label: "Print purchase", sub: "A4 copy / save as PDF", Icon: PrinterIcon, tone: "sky", onClick: () => window.open(`/print/inventory/${encodeURIComponent(done.id)}`, "_blank") },
         returnTo
           ? { label: "Back to invoice", sub: "Continue where you left off", Icon: ClipboardListIcon, tone: "violet", onClick: () => router.push(returnTo) }
@@ -223,6 +228,8 @@ export default function DirectPurchaseEditorPage() {
         { label: "Record another", sub: "Start a new purchase", Icon: PlusIcon, tone: "emerald", onClick: () => { setDone(null); if (editing) router.push(returnTo ? `/inventory/direct-purchase/new?returnTo=${encodeURIComponent(returnTo)}` : "/inventory/direct-purchase/new"); else window.location.reload(); } },
       ]}
     />
+    <PrintReceiptLabelsDialog open={labelsOpen} onClose={() => setLabelsOpen(false)} docIds={done.id} />
+    </>
   );
   if (!canPurchase) return <NoPermission subtitle="Recording purchases needs the Manage Purchases permission." />;
   if (editId && ready && !editing) return <div className="space-y-4"><BackPill href={backHref} label={backLabel} /><p className="py-16 text-center text-muted-foreground">This purchase doesn&apos;t exist or you don&apos;t have access to it.</p></div>;

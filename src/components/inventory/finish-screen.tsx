@@ -55,7 +55,7 @@ export function InventoryFinishScreen({ title, subtitle, statusLabel, stats, val
           </div>
         )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={cn("grid gap-3 sm:grid-cols-2", actions.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
         {actions.map((a) => {
           const t = ACT[a.tone ?? "violet"];
           return (

@@ -37,8 +37,7 @@
      • Short fields sit four-up on a 12-column grid and short choices (condition,
        warranty, billing basis, job time) are small chips, so nothing spans the
        row when its value is two words long.
-     • Markup % is a two-way helper between Cost and Selling price (last edit
-       wins). It is never stored: markup and margin are derived from CP and SP.
+     • Profit and margin are derived from Cost and Selling price (never stored). No markup %.
      • A SKU can have many suppliers (item-suppliers-editor); `vendor` mirrors the
        main one. `trackUnits` gives every received piece its own Unit ID.
      • Parts and Repair Services get different layouts and different pills.
@@ -53,7 +52,7 @@ import { SegmentedTabs } from "@/components/ui/tabs";
 import { HealthBadge } from "@/components/inventory/widgets";
 import { InlineCombo } from "@/components/inventory/inline-combo";
 import { ScanButton } from "@/components/inventory/barcode-scanner";
-import { ChoiceChips, SwitchRow, SwitchTile } from "@/components/inventory/choice-chips";
+import { ChoiceChips, HeaderSwitch, SwitchRow } from "@/components/inventory/choice-chips";
 import { newSupplierDraft } from "@/components/inventory/item-suppliers-editor";
 import { AddVendorModal } from "@/components/inventory/add-vendor-modal";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
@@ -109,7 +108,8 @@ export type InventoryFormValues = {
   costTax: string;                     // GST % on the cost price (CP)
   // stock — part (CREATE ONLY for opening — §2.4)
   trackStock: boolean;
-  currentStock: string;                // = Opening Quantity on CREATE only
+  currentStock: string;                // = OPENING BALANCE on CREATE only (stock already on the shelf for this SKU + supplier)
+  buyingQty: string;                   // CREATE only: pieces being bought now (posted as a purchase receipt)
   openingUnitCost: string;             // Opening Stock Unit Cost (create only)
   minStock: string;
   maxStock: string;
@@ -199,9 +199,9 @@ export function emptyInventoryForm(d?: InventoryConfig["defaults"]): InventoryFo
     costPrice: "", sellingPrice: "", mrp: "", wholesaleBuyingPrice: "", dealerPrice: "", distributorPrice: "",
     serviceCharge: "", standardLabourCost: "",
     hsn: "", tax: String(d?.gstRate ?? 0), costTax: "0",
-    trackStock: true, currentStock: "", openingUnitCost: "", minStock: d?.minStock != null ? String(d.minStock) : "", maxStock: d?.maxStock != null ? String(d.maxStock) : "", store: "",
+    trackStock: d?.trackStock ?? true, currentStock: "", buyingQty: "", openingUnitCost: "", minStock: d?.minStock != null ? String(d.minStock) : "", maxStock: d?.maxStock != null ? String(d.maxStock) : "", store: "",
     mode: "Both",
-    condition: "", physicalLocation: "", warrantyMonths: "", trackUnits: false, suppliers: [],
+    condition: "", physicalLocation: "", warrantyMonths: "", trackUnits: true, suppliers: [],
     jobDays: "", jobHours: "", jobMins: "", flagNote: "", attachedParts: [],
     showOnPos: true, showOnWidget: true, billing: "fixed",
     promoPrice: "", promoStart: "", promoEnd: "", minPrice: "", commissionType: "none", commissionValue: "", groupPrices: {}, images: [],
@@ -249,6 +249,7 @@ export function inventoryFormFromItem(item: InventoryItem, suppliers: ItemSuppli
     // Purchase/Stock In). currentStock is shown read-only; no openingUnitCost.
     trackStock: item.trackStock ?? (kind === "part"),
     currentStock: String(item.currentStock || ""),
+    buyingQty: "",
     openingUnitCost: "",
     minStock: String(item.minStock || ""),
     maxStock: String(item.maxStock || ""),
@@ -301,10 +302,10 @@ export function validateInventoryForm(v: InventoryFormValues): string | null {
   if (v.kind === "part") {
     if (v.sellingPrice !== "" && Number(v.sellingPrice) < 0) return "Selling Price can't be negative";
     if (v.costPrice !== "" && Number(v.costPrice) < 0) return "Cost Price can't be negative";
-    if (v.trackStock && v.currentStock !== "" && Number(v.currentStock) > 0 && v.openingUnitCost === "" && v.costPrice === "")
-      return "Enter the Opening Stock Unit Cost for the opening quantity";
-    if (v.trackStock && v.trackUnits && v.currentStock !== "") {
-      const q = Number(v.currentStock);
+    if (v.trackStock && (Number(v.currentStock || 0) > 0 || Number(v.buyingQty || 0) > 0) && v.openingUnitCost === "" && v.costPrice === "")
+      return "Enter the Cost price for the stock you are adding";
+    if (v.trackStock && v.trackUnits && (v.currentStock !== "" || v.buyingQty !== "")) {
+      const q = Number(v.currentStock || 0) + Number(v.buyingQty || 0);
       if (!Number.isInteger(q)) return "Opening quantity must be a whole number when every piece gets its own ID";
       if (q > 2000) return "Create at most 2000 unit IDs at once. Enter a smaller opening quantity and receive the rest as stock.";
     }
@@ -324,10 +325,11 @@ export type InventoryFieldKey = keyof InventoryFormValues;
  *  in lockstep with `validateInventoryForm` (same required rules). Only the
  *  fields marked with `*` in the UI are mandatory — everything else is
  *  implicitly optional. `0` / `₹0` stay valid (design-system rule). */
-export function invalidInventoryFields(v: InventoryFormValues): Set<InventoryFieldKey> {
+export function invalidInventoryFields(v: InventoryFormValues, opts?: { requireSupplier?: boolean }): Set<InventoryFieldKey> {
   const bad = new Set<InventoryFieldKey>();
   if (!v.name.trim()) bad.add("name");
   if (!v.category) bad.add("category");
+  if (opts?.requireSupplier && v.kind === "part" && !v.suppliers.some((s) => s.vendorName.trim())) bad.add("suppliers");
   return bad;
 }
 
@@ -576,6 +578,7 @@ const Grid = ({ children, className }: { children: React.ReactNode; className?: 
 const ACCENT_LABEL: Record<FieldAccent, string> = {
   emerald: "text-emerald-700",
   blue: "text-[#4361EE]",
+  rose: "text-rose-700",
 };
 
 function Field({
@@ -674,12 +677,12 @@ function CodeChip({ label, code }: { label: string; code: string }) {
 }
 
 /** One small figure in the price strip. */
-function Stat({ label, value, tone, strong }: { label: string; value: string; tone?: FieldAccent | "rose"; strong?: boolean }) {
+function Stat({ label, value, tone, strong }: { label: string; value: string; tone?: FieldAccent | "rose" | "cost" | "sell" | "gain" | "loss"; strong?: boolean }) {
   // One cell of the full-width price summary bar (cells share the bar's frame).
   return (
-    <div className={cn("min-w-0 px-4 py-2.5", tone === "emerald" ? "bg-emerald-50/60" : tone === "blue" ? "bg-[#EEF1FD]/70" : "bg-card")}>
+    <div className={cn("min-w-0 px-4 py-2.5", tone === "cost" || tone === "loss" ? "bg-rose-100" : tone === "sell" ? "bg-emerald-100" : tone === "gain" ? "bg-teal-50" : tone === "rose" ? "bg-rose-50" : tone === "emerald" ? "bg-emerald-100" : tone === "blue" ? "bg-[#DCE3FB]" : "bg-[#F1F3FA]")}>
       <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className={cn("tnum mt-0.5 truncate leading-tight", strong ? "font-display text-[17px] font-extrabold" : "text-[15px] font-bold text-foreground", tone === "emerald" && "text-emerald-700", tone === "blue" && "text-[#4361EE]", tone === "rose" && "text-rose-600")}>{value}</p>
+      <p className={cn("tnum mt-0.5 truncate leading-tight", strong ? "font-display text-[17px] font-extrabold" : "text-[15px] font-bold text-foreground", tone === "emerald" && "text-emerald-700", (tone === "cost" || tone === "loss") && "text-rose-700", tone === "sell" && "text-emerald-700", tone === "gain" && "text-teal-700", tone === "blue" && "text-[#4361EE]", tone === "rose" && "text-rose-600")}>{value}</p>
     </div>
   );
 }
@@ -768,9 +771,6 @@ export function InventoryItemFields({
   }
   const gradeOptions = useMemo(() => listOf("grades", inventory.map((i) => i.grade)), [invCfg, sessionExtra, inventory]); // eslint-disable-line react-hooks/exhaustive-deps
   const colorOptions = useMemo(() => listOf("colours", inventory.map((i) => i.color)), [invCfg, sessionExtra, inventory]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Last-edited-wins markup helper: null = markup is just displayed (derived from
-  // CP and SP); a string = the user is driving SP from the markup they typed.
-  const [mk, setMk] = useState<string | null>(null);
   // "custom" GST mode when the stored rate isn't one of the presets.
   const [customGst, setCustomGst] = useState(() => !GST_PRESETS.includes(values.tax));
   const [customCostGst, setCustomCostGst] = useState(() => !GST_PRESETS.includes(values.costTax));
@@ -817,33 +817,23 @@ export function InventoryItemFields({
   const costGross = costBase + Math.max(0, costBase) * (costGstRate / 100);
   const finalPrice = baseAmount + Math.max(0, baseAmount) * (gstRate / 100);
   const profit = baseAmount - costBase;
-  const derivedMarkup = costBase > 0 && spStr !== "" ? round2((profit / costBase) * 100) : null;
-  const markupShown = mk ?? (derivedMarkup === null ? "" : String(derivedMarkup));
   const marginPct = baseAmount > 0 && costStr !== "" ? round2((profit / baseAmount) * 100) : null;
 
-  const onCost = (v: string) => {
-    const patch: Partial<InventoryFormValues> = { [costKey]: v };
-    // If the markup is what the user is driving, keep it and move the price with the cost.
-    if (mk !== null && mk !== "" && v !== "" && Number(v) > 0) patch[spKey] = String(round2(Number(v) * (1 + Number(mk) / 100)));
-    set(patch);
-  };
-  const onMarkup = (t: string) => {
-    setMk(t);
-    if (t !== "" && costBase > 0 && Number.isFinite(Number(t))) set({ [spKey]: String(round2(costBase * (1 + Number(t) / 100))) });
-  };
-  const onSp = (v: string) => { setMk(null); set({ [spKey]: v }); };
-
+  const onCost = (v: string) => set({ [costKey]: v });
+  const onSp = (v: string) => set({ [spKey]: v });
   const health = useMemo(() => {
-    const c = Number(values.currentStock || 0);
+    const c = Number(values.currentStock || 0) + (purchaseMode ? 0 : Number(values.buyingQty || 0));
     const mn = Number(values.minStock || 0);
     const mx = Number(values.maxStock || 0);
     if (isService || !values.trackStock || (!values.minStock && !values.maxStock)) return null;
     return classifyStock(c, mn, mx || mn + 1);
-  }, [values.currentStock, values.minStock, values.maxStock, values.trackStock, isService]);
+  }, [values.currentStock, values.buyingQty, purchaseMode, values.minStock, values.maxStock, values.trackStock, isService]);
 
   /* Qty pill (opening stock) + one barcode per piece. Scanning or typing fills the next empty slot. */
   const showQty = !isEdit && !hideOpeningStock && values.trackStock;
-  const qtyN = Math.max(1, Math.min(500, Math.floor(Number(values.currentStock || 0)) || 1));
+  // Pieces being bought now (the barcode slots follow this). In a purchase popup the single quantity IS the buying quantity.
+  const buyKey = purchaseMode ? "currentStock" : "buyingQty";
+  const qtyN = Math.max(1, Math.min(500, Math.floor(Number(values[buyKey] || 0)) || 1));
   const multiBarcode = showQty && qtyN > 1;
   const [bcDraft, setBcDraft] = useState("");
   const scanBoxRef = useRef<HTMLDivElement>(null);
@@ -865,23 +855,40 @@ export function InventoryItemFields({
   }
 
   const money = <span className="text-[13px]">₹</span>;
+  // Selling below cost (both entered): the strip turns red and says loss instead of profit.
+  const isLoss = costStr !== "" && spStr !== "" && profit < 0;
   const priceStrip = (
-    <div className="mt-auto grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none sm:divide-y-0">
-      {canViewCost && <Stat label="Cost incl. GST" value={formatINR(costGross)} tone="emerald" />}
-      <Stat label="Selling incl. GST" value={formatINR(finalPrice)} tone="blue" strong />
-      {canViewCost && (
-        <>
-          <Stat label="Profit / unit" value={costStr === "" ? "—" : formatINR(profit)} tone={costStr !== "" && profit < 0 ? "rose" : undefined} />
-          <Stat label="Markup" value={derivedMarkup === null ? "—" : `${derivedMarkup}%`} />
-          <Stat label="Margin" value={marginPct === null ? "—" : `${marginPct}%`} />
-        </>
-      )}
+    <div className="mt-auto space-y-2">
+      <div className="grid grid-cols-2 divide-x-2 divide-y-2 divide-[#8E9CE8] overflow-hidden rounded-xl border-2 border-[#8E9CE8] sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none sm:divide-y-0">
+        {canViewCost && <Stat label="Cost Price" value={formatINR(costGross)} tone="cost" strong />}
+        <Stat label="Selling Price" value={formatINR(finalPrice)} tone={isLoss ? "loss" : "sell"} strong />
+        {canViewCost && (
+          <>
+            <Stat label={isLoss ? "Gross Loss" : "Gross Profit"} value={costStr === "" ? "—" : formatINR(profit)} tone={costStr === "" ? undefined : isLoss ? "loss" : "gain"} strong />
+            <Stat label={isLoss ? "Loss Margin" : "Profit Margin"} value={marginPct === null ? "—" : `${marginPct}%`} tone={marginPct === null ? undefined : isLoss ? "loss" : "gain"} strong />
+          </>
+        )}
+      </div>
     </div>
   );
-  const markupHint = "Markup = (Selling − Cost) ÷ Cost. Type a markup % to fill the selling price, or type the selling price and the markup updates. Margin = Profit ÷ Selling price. Neither is stored; both are worked out from Cost and Selling price.";
+  /** GST breakup in rupees for a price + rate: CGST + SGST halves, and the total. */
+  const gstBreak = (base: number, rate: number) => {
+    const gst = Math.max(0, base) * (rate / 100);
+    return { half: gst / 2, gst, total: Math.max(0, base) + gst };
+  };
+  const GstBreakup = ({ base, rate, tone }: { base: number; rate: number; tone: "rose" | "emerald" }) => {
+    const b = gstBreak(base, rate);
+    return (
+      <div className={cn("rounded-xl border-2 bg-white/80 px-3 py-2 text-[12px]", tone === "rose" ? "border-rose-400" : "border-emerald-400")}>
+        <div className="flex justify-between text-muted-foreground"><span>CGST ({rate / 2}%)</span><span className="tabular-nums">{formatINR(b.half)}</span></div>
+        <div className="flex justify-between text-muted-foreground"><span>SGST ({rate / 2}%)</span><span className="tabular-nums">{formatINR(b.half)}</span></div>
+        <div className="mt-1 flex justify-between border-t border-border/70 pt-1 text-[12.5px] font-bold text-foreground"><span>Total incl. GST</span><span className={cn("tabular-nums", tone === "rose" ? "text-rose-700" : "text-emerald-700")}>{formatINR(b.total)}</span></div>
+      </div>
+    );
+  };
 
   const unitCode = values.sku.trim() || "SKU";
-  const openingQty = Number(values.currentStock || 0);
+  const openingQty = Number(values.currentStock || 0) + (purchaseMode ? 0 : Number(values.buyingQty || 0));
   const pad = (n: number) => String(n).padStart(4, "0");
 
   return (
@@ -932,17 +939,12 @@ export function InventoryItemFields({
             </Grid>
           </Card>
 
-          <Card id="sec-pricing" icon={IndianRupee} title="Repair charges" hint={markupHint}
+          <Card id="sec-pricing" icon={IndianRupee} title="Repair charges"
             action={<ChoiceChips ariaLabel="Billing basis" value={values.billing} onChange={(v) => set({ billing: v })} options={[{ label: "Fixed price", value: "fixed" }, { label: "Per hour", value: "hourly" }]} />}>
             <Grid>
               {canViewCost && (
                 <Field label="Labour cost" hint="Standard / estimated cost to you. Not the actual job cost." accent="emerald" className={C3}>
                   <Input type="number" inputMode="decimal" value={values.standardLabourCost} onChange={(e) => onCost(e.target.value)} placeholder="Not set" disabled={!canEditCost} accent="emerald" iconLeft={money} />
-                </Field>
-              )}
-              {canViewCost && (
-                <Field label="Markup %" hint={markupHint} className={C3}>
-                  <Input type="number" inputMode="decimal" value={markupShown} onChange={(e) => onMarkup(e.target.value)} placeholder="0" disabled={!canEditCost} iconRight={<span className="text-[12px] text-muted-foreground">%</span>} />
                 </Field>
               )}
               <Field label={values.billing === "hourly" ? "Sale price / hr" : "Sale price"} hint="What the customer pays, before GST." accent="blue" className={C3}>
@@ -1004,7 +1006,9 @@ export function InventoryItemFields({
               {isEdit && <CodeChip label="SKU" code={values.sku} />}
               {showSuppliers && (
                 <>
-                  <Select value={mainSupplier?.vendorName ?? ""} onChange={(e) => pickSupplier(e.target.value)} options={supplierOptions} placeholder="Select supplier" disabled={!canEdit} className="h-[34px] w-[210px]" />
+                  <div data-field="suppliers">
+                    <Select value={mainSupplier?.vendorName ?? ""} onChange={(e) => pickSupplier(e.target.value)} options={supplierOptions} placeholder="Select supplier" required disabled={!canEdit} className={cn("h-[34px] w-[230px] shadow-[0_0_0_3px_rgba(67,97,238,0.10)]", bad("suppliers") ? "border-rose-500 bg-rose-50/60 shadow-[0_0_0_3px_rgba(244,63,94,0.15)]" : "border-[#4361EE]/60 bg-[#EEF1FD]/70 hover:border-[#4361EE]")} />
+                  </div>
                   <Button type="button" variant="soft" size="md" className="h-[34px] shrink-0 gap-1 rounded-xl px-3 text-[12.5px]" disabled={!canEdit} onClick={() => setAddVendorOpen(true)}><Plus className="h-3.5 w-3.5" /> Add supplier</Button>
                 </>
               )}
@@ -1037,7 +1041,7 @@ export function InventoryItemFields({
                   <InlineCombo value={values.color} onChange={(v) => set({ color: v })} options={colorOptions} onCreate={(n) => { addOpt("colours", n); set({ color: n }); }} placeholder="Select colour" createLabel="Add colour" />
                 </Field>
               </div>
-              <div className="mt-4 grid grid-cols-1 gap-x-4 gap-y-3.5 border-t border-[#B3BFF6]/50 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+              <div className="mt-4 grid grid-cols-1 gap-x-4 gap-y-3.5 border-t border-[#B3BFF6]/50 pt-4 sm:grid-cols-[minmax(0,2.6fr)_minmax(0,1fr)_auto]">
                 <Field
                   label="Item name"
                   required
@@ -1094,8 +1098,8 @@ export function InventoryItemFields({
                 <InlineCombo value={values.uom} onChange={(v) => set({ uom: v })} options={uoms} onCreate={(n) => addOpt("units", n)} placeholder="Unit" createLabel="Create unit" />
               </Field>
               {showQty && (
-                <Field label="Qty" hint="How many pieces you are adding. The barcode list below gets one slot per piece." className="col-span-1">
-                  <Input type="number" inputMode="numeric" min={0} value={values.currentStock} onChange={(e) => set({ currentStock: e.target.value })} placeholder="0" disabled={!canEdit} />
+                <Field label="Qty" hint="How many pieces you are buying now. The barcode list below gets one slot per piece." className="col-span-1">
+                  <Input type="number" inputMode="numeric" min={0} value={values[buyKey]} onChange={(e) => set({ [buyKey]: e.target.value })} placeholder="0" disabled={!canEdit} />
                 </Field>
               )}
               <Field
@@ -1122,7 +1126,7 @@ export function InventoryItemFields({
                 <Field label={`Scanned barcodes (${(multiBarcode ? barcodeList.length : values.barcode ? 1 : 0)} of ${qtyN})`} className="col-span-full">
                   <div
                     ref={scanBoxRef}
-                    className="flex h-[76px] flex-wrap content-start gap-1.5 overflow-y-scroll rounded-xl border border-input bg-muted/20 p-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#B3BFF6] [&::-webkit-scrollbar-track]:my-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-[#EEF1FD]"
+                    className="flex h-[46px] flex-wrap content-start gap-1.5 overflow-y-scroll rounded-xl border border-input bg-muted/20 px-2 py-[9px] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#B3BFF6] [&::-webkit-scrollbar-track]:my-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-[#EEF1FD]"
                   >
                     {(multiBarcode ? barcodeList : values.barcode ? [values.barcode] : []).map((c, i) => (
                       <span key={c} title={c} className="inline-flex h-6 shrink-0 cursor-default items-center gap-1 rounded-full bg-[#EEF1FD] pl-2.5 pr-1 text-[11.5px] font-semibold text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60">
@@ -1137,40 +1141,34 @@ export function InventoryItemFields({
             </Grid>
           </Card>
           <Card id="sec-pricing" icon={IndianRupee} title="Pricing & tax">
-            <div className={cn("grid grid-cols-1 gap-3", canViewCost ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
+            <div className={cn("grid grid-cols-1 gap-3", canViewCost && "lg:grid-cols-2")}>
               {canViewCost && (
-                <div className="flex flex-col gap-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                <div className="flex flex-col gap-3.5 rounded-xl border border-2 border-rose-400 bg-rose-100/70 p-3.5 [&_input]:!border-2 [&_input]:!border-rose-400 [&_button[data-filled]]:!border-2 [&_button[data-filled]]:!border-rose-400">
                   <div>
-                    <p className="text-[13px] font-bold text-emerald-800">What you pay</p>
+                    <p className="text-[13px] font-bold text-rose-800">What you pay</p>
                     <p className="text-[11.5px] text-muted-foreground">Your buying cost</p>
                   </div>
-                  <Field label="Cost price" hint="What you pay for one piece, before GST. Never printed for the customer." accent="emerald">
-                    <Input type="number" inputMode="decimal" value={values.costPrice} onChange={(e) => onCost(e.target.value)} placeholder="Not set" disabled={!canEditCost} accent="emerald" iconLeft={money} />
+                  <Field label="Cost price" hint="What you pay for one piece, before GST. Never printed for the customer." accent="rose">
+                    <Input type="number" inputMode="decimal" value={values.costPrice} onChange={(e) => onCost(e.target.value)} placeholder="Not set" disabled={!canEditCost} accent="rose" iconLeft={money} />
                   </Field>
-                  <GstField label="GST on cost" value={values.costTax} onChange={(v) => set({ costTax: v })} custom={customCostGst} setCustom={setCustomCostGst} disabled={!canEditCost} accent="emerald" />
+                  <div className="grid grid-cols-[minmax(0,130px)_minmax(0,1fr)] items-start gap-3">
+                    <GstField label="GST on cost" value={values.costTax} onChange={(v) => set({ costTax: v })} custom={customCostGst} setCustom={setCustomCostGst} disabled={!canEditCost} accent="rose" />
+                    <GstBreakup base={costBase} rate={costGstRate} tone="rose" />
+                  </div>
                 </div>
               )}
-              <div className="flex flex-col gap-3.5 rounded-xl border border-[#B3BFF6]/70 bg-[#EEF1FD]/50 p-3.5">
+              <div className="flex flex-col gap-3.5 rounded-xl border border-2 border-emerald-400 bg-emerald-100/70 p-3.5 [&_input]:!border-2 [&_input]:!border-emerald-400 [&_button[data-filled]]:!border-2 [&_button[data-filled]]:!border-emerald-400">
                 <div>
-                  <p className="text-[13px] font-bold text-[#3450D8]">What the customer pays</p>
+                  <p className="text-[13px] font-bold text-emerald-800">What the customer pays</p>
                   <p className="text-[11.5px] text-muted-foreground">Your selling price</p>
                 </div>
-                <Field label="Selling price" hint="Price for one piece, before GST." accent="blue">
-                  <Input type="number" inputMode="decimal" value={values.sellingPrice} onChange={(e) => onSp(e.target.value)} placeholder="0" accent="blue" iconLeft={money} />
+                <Field label="Selling price" hint="Price for one piece, before GST." accent="emerald">
+                  <Input type="number" inputMode="decimal" value={values.sellingPrice} onChange={(e) => onSp(e.target.value)} placeholder="0" accent="emerald" iconLeft={money} />
                 </Field>
-                <GstField label="GST on selling" value={values.tax} onChange={(v) => set({ tax: v })} custom={customGst} setCustom={setCustomGst} accent="blue" />
-              </div>
-              <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-muted/30 p-3.5">
-                <div>
-                  <p className="text-[13px] font-bold text-foreground">Price label & tax code</p>
-                  <p className="text-[11.5px] text-muted-foreground">Both optional</p>
+                <div className="grid grid-cols-[minmax(0,130px)_minmax(0,1fr)] items-start gap-3">
+                  <GstField label="GST on selling" value={values.tax} onChange={(v) => set({ tax: v })} custom={customGst} setCustom={setCustomGst} accent="emerald" />
+                  <GstBreakup base={baseAmount} rate={gstRate} tone="emerald" />
                 </div>
-                <Field label="MRP" hint="Maximum retail price printed on the pack.">
-                  <Input type="number" inputMode="decimal" value={values.mrp} onChange={(e) => set({ mrp: e.target.value })} placeholder="0" iconLeft={money} />
-                </Field>
-                <Field label="HSN / SAC" hint="Tax code used on invoices.">
-                  <Input value={values.hsn} onChange={(e) => set({ hsn: e.target.value })} placeholder="8517xx" className="font-mono" />
-                </Field>
               </div>
             </div>
             {priceStrip}
@@ -1180,28 +1178,20 @@ export function InventoryItemFields({
               <RepairsEditor value={values.repairs} onChange={(v) => set({ repairs: v })} onSaveSeparate={onSaveSeparateRepair} partLabel={values.category} canSeeCost={canViewCost} canEditCost={canEditCost} disabled={!canEdit} />
             </Card>
           )}
-          <Card id="sec-stock" icon={Boxes} title="Stock & units">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <SwitchTile
-                icon={Boxes}
-                checked={values.trackStock}
-                onChange={(v) => set({ trackStock: v, ...(v ? {} : { trackUnits: false }) })}
-                title="Track stock quantity"
-                summary={values.trackStock ? "Stock is counted and checked when billing" : "Sold without counting stock"}
-                hint="Off means a sellable item with no availability check and no deduction, for example a service-like good."
+          <Card
+            id="sec-stock"
+            icon={Boxes}
+            title="Stock & units"
+            action={!hideOpeningStock ? (
+              <HeaderSwitch
+                checked={values.trackUnits && values.trackStock}
+                disabled={!values.trackStock || !canEdit}
+                onChange={(v) => set({ trackUnits: v })}
+                label="Unit ID for each piece"
+                hint="On (the default): the item keeps one SKU and every piece you buy gets its own Unit ID (your SKU plus a number, for example IPH-0802-U0001), created automatically when the stock is added, with labels ready to print. Turn it off for bulk parts such as screws or tape that are only counted."
               />
-              {!hideOpeningStock && (
-                <SwitchTile
-                  icon={Hash}
-                  checked={values.trackUnits && values.trackStock}
-                  disabled={!values.trackStock}
-                  onChange={(v) => set({ trackUnits: v })}
-                  title="Track each piece (Unit ID)"
-                  summary={values.trackUnits && values.trackStock ? "Each piece gets an ID, oldest used first" : "Quantity only, no per-piece IDs"}
-                  hint="Turn on for high-value or serial-numbered parts (phones, logic boards, screens you may claim on). Each piece received gets an ID like your SKU plus a number (IPH-0802-U0001), with an optional serial / IMEI. When the part goes on a ticket or invoice, the oldest unit is used first. Turn it off for bulk parts such as screws or tape."
-                />
-              )}
-            </div>
+            ) : undefined}
+          >
             {values.trackStock && (
               <>
                 <div className="rounded-xl border border-border">
@@ -1211,8 +1201,13 @@ export function InventoryItemFields({
                   </div>
                   <div className="space-y-3.5 p-3.5">
                     <Grid>
+                      {!hideOpeningStock && !isEdit && !purchaseMode && (
+                        <Field label="Quantity buying now" hint="How many pieces you are buying right now. They are added to stock as a purchase when you save, and every piece gets its own Unit ID (SKU plus a number) automatically." className={C3}>
+                          <Input type="number" inputMode="numeric" min={0} value={values.buyingQty} onChange={(e) => set({ buyingQty: e.target.value })} placeholder="0" />
+                        </Field>
+                      )}
                       {!hideOpeningStock && (
-                        <Field label={isEdit ? "On hand" : purchaseMode ? "Quantity buying now" : "Quantity in stock now"} hint={isEdit ? "Stock changes only through Receive Stock, Stock Audit or a bill. It can't be typed here." : purchaseMode ? "How many pieces you are buying on this purchase. Stock is added when the purchase is received." : "How many pieces you have on the shelf today. Buying new stock instead? Leave this empty and add it through Direct Purchase or a Purchase Order."} className={C3}>
+                        <Field label={isEdit ? "On hand" : purchaseMode ? "Quantity buying now" : "Opening balance"} hint={isEdit ? "Stock changes only through Receive Stock, Stock Audit or a bill. It can't be typed here." : purchaseMode ? "How many pieces you are buying on this purchase. Stock is added when the purchase is received." : "Stock you already have on the shelf for this same item, SKU and supplier, before today's purchase. Leave empty if there is none."} className={C3}>
                           <Input type="number" inputMode="numeric" value={values.currentStock} onChange={(e) => set({ currentStock: e.target.value })} placeholder="0" disabled={isEdit} />
                         </Field>
                       )}
@@ -1222,14 +1217,9 @@ export function InventoryItemFields({
                       <Field label="Reorder up to" hint="Target stock level when you reorder." className={C3}>
                         <Input type="number" inputMode="numeric" value={values.maxStock} onChange={(e) => set({ maxStock: e.target.value })} placeholder="0" />
                       </Field>
-                      {!hideOpeningStock && !isEdit && canViewCost && (
-                        <Field label="Cost per piece" hint={purchaseMode ? "What you pay for each piece on this purchase. Leave blank to use the Cost price." : "Buying price per piece of the stock you have now. Leave blank to use the Cost price. It becomes the item's latest cost."} className={C3}>
-                          <Input type="number" inputMode="decimal" value={values.openingUnitCost} onChange={(e) => set({ openingUnitCost: e.target.value })} placeholder={values.costPrice !== "" ? values.costPrice : "0"} disabled={!canEditCost} iconLeft={money} />
-                        </Field>
-                      )}
                     </Grid>
                     {(() => {
-                      const have = Number(values.currentStock || 0), lo = Number(values.minStock || 0), hi = Number(values.maxStock || 0);
+                      const have = Number(values.currentStock || 0) + (isEdit || purchaseMode ? 0 : Number(values.buyingQty || 0)), lo = Number(values.minStock || 0), hi = Number(values.maxStock || 0);
                       if (!(have > 0 || lo > 0 || hi > 0)) return null;
                       const top = Math.max(hi, lo, have, 1);
                       const pct = (n: number) => `${Math.min(100, Math.max(0, (n / top) * 100))}%`;
@@ -1240,7 +1230,7 @@ export function InventoryItemFields({
                             {lo > 0 && <span className="absolute top-0 h-full w-0.5 bg-zinc-700/70" style={{ left: pct(lo) }} />}
                           </div>
                           <div className="mt-1.5 flex justify-between text-[11.5px] tabular-nums text-muted-foreground">
-                            <span><b className="text-foreground">{have}</b> {isEdit ? "on hand" : "opening"}</span>
+                            <span><b className="text-foreground">{have}</b> {isEdit ? "on hand" : "in stock after saving"}</span>
                             {lo > 0 && <span>alert at <b className="text-foreground">{lo}</b></span>}
                             {hi > 0 && <span>reorder up to <b className="text-foreground">{hi}</b></span>}
                           </div>
@@ -1254,8 +1244,8 @@ export function InventoryItemFields({
                   <div className="flex items-center gap-3 rounded-xl border border-[#B3BFF6]/60 bg-[#EEF1FD]/60 px-3.5 py-2.5 text-[12.5px]">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60"><Hash className="h-4 w-4" /></span>
                     {openingQty >= 1 && Number.isInteger(openingQty)
-                      ? <div className="min-w-0"><p className="font-semibold">{openingQty} Unit ID{openingQty === 1 ? "" : "s"} will be created {purchaseMode ? "when this purchase is received" : "on save"}</p><p className="truncate font-mono text-[11.5px] text-muted-foreground">{unitCode}-U0001{openingQty > 1 && <> → {unitCode}-U{pad(openingQty)}</>}</p></div>
-                      : <p className="text-muted-foreground">Enter the quantity to create its Unit IDs now. Otherwise they are created each time you receive stock.</p>}
+                      ? <div className="min-w-0"><p className="font-semibold">{openingQty} Unit ID{openingQty === 1 ? "" : "s"} will be created {purchaseMode ? "when this purchase is received" : "automatically on save"}, one per piece</p><p className="truncate font-mono text-[11.5px] text-muted-foreground">{unitCode}-U0001{openingQty > 1 && <> → {unitCode}-U{pad(openingQty)}</>}</p></div>
+                      : <p className="text-muted-foreground">One SKU for the item, one Unit ID per piece. Enter the quantity and the Unit IDs are created for you when the stock is added. Labels are ready to print right after.</p>}
                   </div>
                 )}
               </>

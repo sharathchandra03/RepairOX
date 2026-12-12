@@ -7,11 +7,12 @@ import { useAnimatedPlaceholder } from "@/hooks/use-animated-placeholder";
 
 /** Optional semantic border accent for a field (idle + hover + focus border).
  *  Used e.g. to colour-distinguish Cost vs Selling inputs. */
-export type FieldAccent = "emerald" | "blue";
+export type FieldAccent = "emerald" | "blue" | "rose";
 
 const ACCENT_INPUT: Record<FieldAccent, string> = {
   emerald: "border-emerald-400/70 hover:border-emerald-500 focus:border-emerald-500 focus:ring-emerald-500/15",
   blue: "border-[#4361EE]/60 hover:border-[#4361EE] focus:border-[#4361EE] focus:ring-[#4361EE]/15",
+  rose: "border-rose-400/70 hover:border-rose-500 focus:border-rose-500 focus:ring-rose-500/15",
 };
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -123,6 +124,7 @@ Label.displayName = "Label";
 const ACCENT_SELECT: Record<FieldAccent, { idle: string; open: string }> = {
   emerald: { idle: "border-emerald-400/70 hover:border-emerald-500", open: "border-emerald-500 ring-2 ring-emerald-500/15" },
   blue: { idle: "border-[#4361EE]/60 hover:border-[#4361EE]", open: "border-[#4361EE] ring-2 ring-[#4361EE]/15" },
+  rose: { idle: "border-rose-400/70 hover:border-rose-500", open: "border-rose-500 ring-2 ring-rose-500/15" },
 };
 
 interface SelectProps {
@@ -132,6 +134,8 @@ interface SelectProps {
   options: { label: string; value: string }[];
   className?: string;
   placeholder?: string;
+  /** Mandatory field: shows a red * after the placeholder. */
+  required?: boolean;
   id?: string;
   disabled?: boolean;
   /** Semantic colour accent for the border (overrides the default). */
@@ -142,7 +146,7 @@ interface SelectProps {
   /** Footer label, e.g. "Add supplier". Defaults to "Add new". */
   addLabel?: string;
 }
-export function Select({ value, defaultValue, onChange, options, className, placeholder, disabled, accent, onAddNew, addLabel }: SelectProps) {
+export function Select({ value, defaultValue, onChange, options, className, placeholder, disabled, accent, onAddNew, addLabel, required }: SelectProps) {
   const [open, setOpen] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
   const [internalValue, setInternalValue] = React.useState(defaultValue || "");
@@ -218,7 +222,7 @@ export function Select({ value, defaultValue, onChange, options, className, plac
         )}
       >
         <span className={cn("truncate text-left", isFilled ? "rox-filled-text" : "rox-placeholder-text")}>
-          {selected ? selected.label : (placeholder || "Select…")}
+          {selected ? selected.label : (placeholder || "Select…")}{required && !isFilled && <span className="ml-0.5 not-italic text-rose-500">*</span>}
         </span>
         <span className={cn("text-muted-foreground transition-transform duration-200", open && "rotate-180")}>▾</span>
       </button>

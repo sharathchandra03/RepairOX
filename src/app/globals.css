@@ -1798,6 +1798,7 @@ html[data-chrome-head="light"] .rox-chrome-head input { color: var(--chrome-head
    ══════════════════════════════════════════════════════════════════════════ */
 :is(input, textarea):not(:is(.rox-sidebar, .rox-chrome-head) *)::placeholder {
   color: hsl(var(--placeholder)) !important;
+  font-family: var(--font-sans) !important; /* same face in every pill, even font-mono (SKU, barcode) inputs */
   font-style: italic;
   font-weight: 400;
   opacity: 1;
@@ -1816,12 +1817,19 @@ html :where(input, textarea):where(:placeholder-shown) {
 /* Dropdown trigger placeholder ("Select…") — same look as text placeholders. */
 .rox-placeholder-text {
   color: hsl(var(--placeholder));
+  font-family: var(--font-sans);
   font-style: italic;
   font-weight: 400;
 }
 .rox-filled-text {
   color: hsl(var(--foreground));
   font-weight: 500;
+}
+/* Anti-clipping: a truncating (overflow:hidden) label cuts the slanted tail of the last
+   italic letter and the last digit's edge. A little end padding keeps every glyph whole. */
+.rox-placeholder-text,
+.rox-filled-text {
+  padding-inline-end: 0.3em;
 }
 
 /* Profile chip: avatar flips to reveal the store logo on hover / focus. */

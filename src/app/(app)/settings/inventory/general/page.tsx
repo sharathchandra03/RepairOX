@@ -10,6 +10,7 @@ import { useStoreSettings } from "@/lib/store-settings";
 import { useCanEdit } from "@/lib/use-can-edit";
 import { CAP } from "@/lib/capabilities";
 import { formatINR } from "@/lib/utils";
+import { SwitchRow } from "@/components/inventory/choice-chips";
 
 const GST_RATES = [0, 5, 12, 18, 28];
 const numOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -23,6 +24,7 @@ export default function InventorySettingsPage() {
   const [minStock, setMinStock] = useState(cfg.defaults.minStock != null ? String(cfg.defaults.minStock) : "");
   const [maxStock, setMaxStock] = useState(cfg.defaults.maxStock != null ? String(cfg.defaults.maxStock) : "");
   const [prefix, setPrefix] = useState(cfg.defaults.skuPrefix);
+  const [trackStock, setTrackStock] = useState(cfg.defaults.trackStock);
   const [poLimit, setPoLimit] = useState(settings.poApprovalLimit ? String(settings.poApprovalLimit) : "");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -30,6 +32,7 @@ export default function InventorySettingsPage() {
     setMinStock(cfg.defaults.minStock != null ? String(cfg.defaults.minStock) : "");
     setMaxStock(cfg.defaults.maxStock != null ? String(cfg.defaults.maxStock) : "");
     setPrefix(cfg.defaults.skuPrefix);
+    setTrackStock(cfg.defaults.trackStock);
   }, [cfg]);
   useEffect(() => { setPoLimit(settings.poApprovalLimit ? String(settings.poApprovalLimit) : ""); }, [settings.poApprovalLimit]);
 
@@ -46,7 +49,7 @@ export default function InventorySettingsPage() {
     if (hasError) { toast.error("Fix the highlighted fields first"); return; }
     setSaving(true);
     updateSettings({
-      inventoryConfig: { ...cfg, defaults: { unit, gstRate: Number(gst), minStock: min, maxStock: max, skuPrefix: prefix.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) } },
+      inventoryConfig: { ...cfg, defaults: { unit, gstRate: Number(gst), minStock: min, maxStock: max, skuPrefix: prefix.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6), trackStock } },
       poApprovalLimit: po && po > 0 ? po : null,
     });
     toast.success("Inventory settings saved");
