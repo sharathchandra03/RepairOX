@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown, Check, Plus, Search } from "lucide-react";
+import { ChevronDown, Check, Search } from "lucide-react";
+import { AddNewFooter } from "@/components/ui/add-new-footer";
 import { Dropdown } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ export function InlineCombo({
   invalid?: boolean;
 }) {
   const [q, setQ] = React.useState("");
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const filtered = options.filter((o) => o.toLowerCase().includes(q.trim().toLowerCase()));
   const exactExists = options.some((o) => o.toLowerCase() === q.trim().toLowerCase());
 
@@ -54,10 +56,12 @@ export function InlineCombo({
           <div className="relative mb-1.5">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
+              ref={inputRef}
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search or create…"
+              placeholder="Search or type a new name…"
+              onKeyDown={(e) => { if (e.key === "Enter" && q.trim() && !exactExists) { e.preventDefault(); onCreate(q.trim()); onChange(q.trim()); setQ(""); close(); } }}
               className="h-9 w-full rounded-lg border border-border bg-card pl-8 pr-2 text-[13px] focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200/50"
             />
           </div>
@@ -79,15 +83,16 @@ export function InlineCombo({
               <p className="px-2.5 py-3 text-center text-[12px] text-muted-foreground">No options yet</p>
             )}
           </div>
-          {q.trim() && !exactExists && (
-            <button
-              type="button"
-              onClick={() => { onCreate(q.trim()); onChange(q.trim()); setQ(""); close(); }}
-              className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-border px-2.5 py-2 text-left text-[13px] font-medium text-[#4361EE] hover:bg-[#EEF1FD]"
-            >
-              <Plus className="h-3.5 w-3.5" /> {createLabel} “{q.trim()}”
-            </button>
-          )}
+          {/* Footer: always visible, never scrolls away with a long list. */}
+          <AddNewFooter
+            className="-mx-1.5 -mb-1.5 mt-1.5 w-[calc(100%+0.75rem)] rounded-b-xl"
+            label={q.trim() && !exactExists ? `${createLabel} “${q.trim()}”` : createLabel}
+            hint={q.trim() && !exactExists ? "Enter ↵" : "type its name above"}
+            onClick={() => {
+              if (q.trim() && !exactExists) { onCreate(q.trim()); onChange(q.trim()); setQ(""); close(); }
+              else inputRef.current?.focus();
+            }}
+          />
         </div>
       )}
     </Dropdown>

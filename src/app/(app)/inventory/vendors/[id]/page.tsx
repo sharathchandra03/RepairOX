@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Building2, ClipboardList, Contact, Eye, FileText, HandCoins, Mail, MapPin, MoreVertical, Pencil, Phone, Plus, Receipt, Trash2, Truck, Wallet } from "lucide-react";
+import { Building2, ClipboardList, Contact, Eye, FileText, HandCoins, Mail, MapPin, MoreVertical, Pencil, Phone, Plus, Receipt, Trash2, Truck, Wallet, FileCheck2, PackageCheck, BadgeIndianRupee, ReceiptText } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
 import { DetailField, DetailHero, DetailSection, SectionEditButton, SummaryCard } from "@/components/common/detail-page";
 import { PinnedRail } from "@/components/common/pinned-rail";
@@ -27,12 +27,12 @@ import { usePayables } from "@/lib/payables-context";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { DOC_META, docValue, type Vendor } from "@/lib/inventory-ops";
-import { KIND_LABEL, PAY_STATE_CHIP, billOutstanding, billState, netOwed, vendorSummaries } from "@/lib/supplier-payables";
+import { KIND_LABEL, PAY_STATE_CHIP, billOutstanding, billState, creditNoteDue, netOwed, vendorSummaries } from "@/lib/supplier-payables";
 import { addressLines, blankAddress, blankContact, checkGstin, gstTypeNeedsNumber, isEmail, isPincode, type PartyAddress, type PartyContact } from "@/lib/supplier-profile";
 import { cn, formatINR } from "@/lib/utils";
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const ledgerHref = (name: string, tab?: string) => `/accounts/payables?supplier=${encodeURIComponent(name)}${tab ? `&tab=${tab}` : ""}`;
+const ledgerHref = (name: string, tab?: string, vendorId?: string) => `/accounts/payables?supplier=${encodeURIComponent(name)}${tab ? `&tab=${tab}` : ""}${vendorId ? `&from=${encodeURIComponent(vendorId)}` : ""}`;
 
 function CardMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
   return (
@@ -80,7 +80,9 @@ export default function SupplierPage() {
   const contacts = vendor.contacts ?? [], billing = vendor.billingAddresses ?? [], delivery = vendor.deliveryLocations ?? [];
   const owedNet = summary ? netOwed(summary) : 0;
   const netPayable = Math.max(owedNet, 0);
-  const netReceivable = Math.max(-owedNet, 0) + (summary?.refundDue ?? 0);
+  // Credit notes only (no cash refunds): unused credit already booked in Accounts, plus credit agreed on purchase returns that Accounts has not recorded yet.
+  const creditBooked = summary?.credits ?? 0;
+  const creditPending = mine.filter((d) => d.type === "vendor_return" && d.status !== "cancelled").reduce((n, d) => n + creditNoteDue(d, bills), 0);
   const openPOs = mine.filter((d) => d.type === "purchase_order" && (d.status === "sent" || d.status === "partial")).length;
   const pan = vendor.gstNumber && checkGstin(vendor.gstNumber).pan;
   const canDelete = canManage && mine.length === 0 && myBills.length === 0 && myPays.length === 0;
@@ -132,7 +134,7 @@ export default function SupplierPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canPayables && <Button variant="outline" className="gap-2" onClick={() => router.push(ledgerHref(vendor.name))}><Eye className="h-4 w-4" />View Ledger</Button>}
+            {canPayables && <Button variant="outline" className="gap-2" onClick={() => router.push(ledgerHref(vendor.name, undefined, vendor.id))}><Eye className="h-4 w-4" />View Ledger</Button>}
             {canManage && <Button className="gap-2" onClick={() => setEditOpen(true)}><Pencil className="h-4 w-4" />Edit Company Details</Button>}
             {canDelete && <Button variant="outline" className="gap-2 text-rose-600" onClick={() => setConfirm({ kind: "supplier", id: vendor.id })}><Trash2 className="h-4 w-4" />Delete</Button>}
           </div>
@@ -212,11 +214,36 @@ export default function SupplierPage() {
           </DetailSection>
 
           {canPayables && (
-            <DetailSection id="balance" icon={Wallet} title="Balance" accent="emerald" delay={0.1} action={<Link href={ledgerHref(vendor.name)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline"><Eye className="h-3 w-3" />View Ledger</Link>}>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-[11px] font-medium text-muted-foreground">Net payables</p><p className="mt-1 text-xl font-extrabold tabular-nums">{formatINR(netPayable)}</p><p className="mt-0.5 text-[11.5px] text-muted-foreground">Invoices owed + received not yet invoiced, less advances and credit notes</p></div>
-                <div className="rounded-xl border border-border bg-muted/20 p-4"><p className="text-[11px] font-medium text-muted-foreground">Net receivables</p><p className="mt-1 text-xl font-extrabold tabular-nums">{formatINR(netReceivable)}</p><p className="mt-0.5 text-[11.5px] text-muted-foreground">What the supplier owes you: advances above what is owed and refunds due</p></div>
+            <DetailSection id="balance" icon={Wallet} title="Balance" accent="emerald" delay={0.1} action={<Link href={ledgerHref(vendor.name, undefined, vendor.id)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline"><Eye className="h-3 w-3" />View Ledger</Link>}>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 to-white p-5">
+                  <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-rose-100 text-rose-600"><Wallet className="h-[18px] w-[18px]" /></span><p className="text-[12.5px] font-semibold text-rose-700">Net payables</p></div>
+                  <p className="mt-3 text-[1.75rem] font-extrabold leading-none tabular-nums text-rose-700">{formatINR(netPayable)}</p>
+                  <p className="mt-2 text-[12px] leading-snug text-muted-foreground">What you owe this supplier: invoices owed + received not yet invoiced, less advances and credit notes.</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-5">
+                  <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-100 text-emerald-600"><ReceiptText className="h-[18px] w-[18px]" /></span><p className="text-[12.5px] font-semibold text-emerald-700">Credit note value</p></div>
+                  <p className="mt-3 text-[1.75rem] font-extrabold leading-none tabular-nums text-emerald-700">{formatINR(creditBooked)}</p>
+                  <p className="mt-2 text-[12px] leading-snug text-muted-foreground">Unused credit notes from purchase returns. Already taken off Net payables and applied to your next supplier invoice.</p>
+                  {creditPending > 0 && <p className="mt-2.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11.5px] font-medium text-amber-800">{formatINR(creditPending)} more agreed on purchase returns, not recorded in Accounts yet. <Link className="underline" href="/inventory/vendor-returns">Open returns</Link></p>}
+                </div>
               </div>
+              {summary && (
+                <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {([
+                    { label: "Supplier invoices owed", value: summary.outstanding, hint: "Billed, not yet paid", Icon: FileCheck2, box: "border-rose-200 bg-rose-50/60", chip: "bg-rose-100 text-rose-600", text: "text-rose-700" },
+                    { label: "Received, not invoiced", value: summary.unbilled, hint: "GRNs and direct purchases", Icon: PackageCheck, box: "border-amber-200 bg-amber-50/60", chip: "bg-amber-100 text-amber-600", text: "text-amber-700" },
+                    { label: "Less: advances paid", value: summary.advances, hint: "Paid, not yet applied", Icon: BadgeIndianRupee, box: "border-sky-200 bg-sky-50/60", chip: "bg-sky-100 text-sky-600", text: "text-sky-700" },
+                    { label: "Less: credit notes", value: summary.credits, hint: "From purchase returns", Icon: ReceiptText, box: "border-emerald-200 bg-emerald-50/60", chip: "bg-emerald-100 text-emerald-600", text: "text-emerald-700" },
+                  ] as const).map((t) => (
+                    <div key={t.label} className={`flex min-h-[104px] flex-col rounded-2xl border p-4 ${t.box}`}>
+                      <div className="flex items-center gap-2"><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${t.chip}`}><t.Icon className="h-3.5 w-3.5" /></span><p className="text-[12px] font-semibold text-foreground/80">{t.label}</p></div>
+                      <p className={`mt-2.5 text-[1.2rem] font-extrabold leading-none tabular-nums ${t.text}`}>{formatINR(t.value)}</p>
+                      <p className="mt-auto pt-2 text-[11px] text-muted-foreground">{t.hint}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </DetailSection>
           )}
 
@@ -245,7 +272,7 @@ export default function SupplierPage() {
           </DetailSection>
 
           {canPayables && (
-            <DetailSection id="bills" icon={Receipt} title="Supplier Invoices & Payments" accent="teal" delay={0.14} action={<Link href={ledgerHref(vendor.name)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline"><Eye className="h-3 w-3" />Open in Payables</Link>}>
+            <DetailSection id="bills" icon={Receipt} title="Supplier Invoices & Payments" accent="teal" delay={0.14} action={<Link href={ledgerHref(vendor.name, undefined, vendor.id)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline"><Eye className="h-3 w-3" />Open in Payables</Link>}>
               {myBills.length || myPays.length ? (
                 <div className="space-y-4">
                   {myBills.length > 0 && (
@@ -256,7 +283,7 @@ export default function SupplierPage() {
                             <td className="px-3 py-2 text-right font-semibold tabular-nums">{b.kind === "credit_note" ? "−" : ""}{formatINR(b.total)}</td><td className="px-3 py-2 text-right font-bold tabular-nums">{b.kind === "invoice" ? formatINR(billOutstanding(b, allocations)) : "—"}</td><td className="w-36 px-3 py-2"><ToneChip tone={chip.tone} label={chip.label} /></td></tr>); })}</tbody></table>
                     </div>
                   )}
-                  {myPays.length > 0 && <p className="text-[12.5px] text-muted-foreground">{myPays.filter((p) => p.status === "posted").length} payment{myPays.filter((p) => p.status === "posted").length === 1 ? "" : "s"} recorded, {formatINR(myPays.filter((p) => p.status === "posted").reduce((n, p) => n + p.amount, 0))} paid in total. <Link className="font-semibold text-[#4361EE] hover:underline" href={ledgerHref(vendor.name, "payments")}>See payments</Link></p>}
+                  {myPays.length > 0 && <p className="text-[12.5px] text-muted-foreground">{myPays.filter((p) => p.status === "posted").length} payment{myPays.filter((p) => p.status === "posted").length === 1 ? "" : "s"} recorded, {formatINR(myPays.filter((p) => p.status === "posted").reduce((n, p) => n + p.amount, 0))} paid in total. <Link className="font-semibold text-[#4361EE] hover:underline" href={ledgerHref(vendor.name, "payments", vendor.id)}>See payments</Link></p>}
                 </div>
               ) : <p className="rounded-xl border border-dashed border-border p-4 text-center text-[13px] text-muted-foreground">No supplier invoices or payments yet.</p>}
             </DetailSection>
@@ -267,7 +294,7 @@ export default function SupplierPage() {
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Quick actions</h3>
             <div className="mt-3 space-y-2">
-              {canPayables && <Link href={ledgerHref(vendor.name)} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]"><Eye className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">View ledger</span><span className="block text-[11.5px] text-muted-foreground">Invoices, payments and balance in Payables</span></span></Link>}
+              {canPayables && <Link href={ledgerHref(vendor.name, undefined, vendor.id)} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]"><Eye className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">View ledger</span><span className="block text-[11.5px] text-muted-foreground">Invoices, payments and balance in Payables</span></span></Link>}
               {canPO && <Link href={`/inventory/purchase-orders/new?vendor=${encodeURIComponent(vendor.name)}`} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-700"><ClipboardList className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">New purchase order</span><span className="block text-[11.5px] text-muted-foreground">Starts with this supplier selected</span></span></Link>}
               {canRecord && <Link href={`/accounts/payables?new=invoice&vendor=${encodeURIComponent(vendor.name)}`} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-teal-50 text-teal-700"><FileText className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">Record supplier bill</span><span className="block text-[11.5px] text-muted-foreground">When this supplier's invoice arrives</span></span></Link>}
               {canPay && <Link href={`/accounts/payables?pay=1&vendor=${encodeURIComponent(vendor.name)}`} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><HandCoins className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">Record payment</span><span className="block text-[11.5px] text-muted-foreground">Pay or advance to this supplier</span></span></Link>}

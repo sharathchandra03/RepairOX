@@ -49,6 +49,7 @@ export default function PayablesPage() {
   const [query, setQuery] = useState("");
   // ?supplier=NAME (from a supplier page → View Ledger) narrows every list to that one supplier.
   const [supplier, setSupplier] = useState("");
+  const [fromVendorId, setFromVendorId] = useState("");
   const dateF = useInvDateFilter();
   const [billOpen, setBillOpen] = useState(false);
   const [billPre, setBillPre] = useState<BillPrefill | undefined>();
@@ -64,6 +65,7 @@ export default function PayablesPage() {
     const kind = q.get("new");
     if (kind && canRecord) { setBillPre({ kind: kind === "credit" ? "credit_note" : (kind as BillPrefill["kind"]), vendorName: q.get("vendor") ?? "", poRef: q.get("po") ?? "", grnRefs: (q.get("grn") ?? "").split(",").filter(Boolean), proformaId: q.get("proforma") ?? "", returnRef: q.get("return") ?? "", settleAs: q.get("settle") === "refund" ? "refund" : "offset", total: Number(q.get("total")) || undefined }); setBillOpen(true); }
     else if (q.get("pay") && canPay) { setPayPre({ vendorName: q.get("vendor") ?? "", poRef: q.get("po") ?? "", proformaId: q.get("proforma") ?? "", billId: q.get("bill") ?? "" }); setPayOpen(true); }
+    if (q.get("from")) setFromVendorId(q.get("from") ?? "");
     if (q.get("supplier")) { setSupplier(q.get("supplier") ?? ""); if (!q.get("tab")) setTab("invoices"); }
     if (q.get("tab")) setTab(q.get("tab") as Tab);
   }, [canRecord, canPay]);
@@ -147,7 +149,7 @@ export default function PayablesPage() {
   if (!canView) return <NoPermission title="Supplier payables" subtitle="Ask an administrator for the View Payables permission." />;
   return (
     <div className="rox-lock-root space-y-4">
-      {supplier && vendors.some((v) => inSup(v.name)) && <BackPill href={`/inventory/vendors/${encodeURIComponent(vendors.find((v) => inSup(v.name))!.id)}`} label="Back to Supplier" />}
+      {supplier && <BackPill href={`/inventory/vendors/${encodeURIComponent(fromVendorId || vendors.find((v) => inSup(v.name))?.id || "")}`.replace(/\/$/, "") || "/inventory/vendors"} label="Back to Supplier" />}
       <InvPageHeader icon={HandCoins} title="Payables" subtitle="What you owe suppliers: proformas, invoices, advances and payments, linked to purchase orders and goods received"
         actions={<>
           {canRecord && <Button variant="outline" className="gap-2" onClick={() => openBill({ kind: "invoice" })}><Receipt className="h-4 w-4" />Record supplier bill</Button>}

@@ -136,7 +136,7 @@ function classifyLine(
   } else {
     kind = "product";
   }
-  const category = (master?.category || "").trim() || (kind === "service" ? "Services" : "Uncategorised");
+  const category = (master?.category || "").trim() || (kind === "service" ? "Service" : "Uncategorised");
   return { kind, category, classified };
 }
 

@@ -15,6 +15,7 @@
    don't need to know which mode is active.
    ────────────────────────────────────────────────────────────────────────── */
 
+import { DEFAULT_INVENTORY_CONFIG, normalizeInventoryConfig, type InventoryConfig } from "@/lib/inventory-config";
 import {
   createContext,
   useContext,
@@ -266,6 +267,8 @@ export type StoreSettings = {
     /** Default disposition proposed for a returned item. */
     restockDefault: "restock" | "inspection_required" | "damaged_non_saleable" | "do_not_restock";
   };
+  /** Inventory lists + new-item defaults (Settings → Inventory). */
+  inventoryConfig: InventoryConfig;
 };
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -457,6 +460,7 @@ CLAIM PROCEDURE:
     allowPartial: true,
     restockDefault: "inspection_required",
   },
+  inventoryConfig: DEFAULT_INVENTORY_CONFIG,
 };
 
 /* ─── DB ↔ Client field mapping ──────────────────────────────────────── */
@@ -548,6 +552,7 @@ function dbRowToSettings(row: Record<string, unknown>): StoreSettings {
     productivityConfig: parseJsonColumn(row.productivity_config, DEFAULT_STORE_SETTINGS.productivityConfig),
     loyaltyConfig: parseJsonColumn(row.loyalty_config, DEFAULT_STORE_SETTINGS.loyaltyConfig),
     refundConfig: parseJsonColumn(row.refund_config, DEFAULT_STORE_SETTINGS.refundConfig),
+    inventoryConfig: normalizeInventoryConfig(row.inventory_config),
   };
 }
 
@@ -651,6 +656,7 @@ function settingsToDbPayload(updates: Partial<StoreSettings>): Record<string, un
     productivityConfig: "productivity_config",
     loyaltyConfig: "loyalty_config",
     refundConfig: "refund_config",
+    inventoryConfig: "inventory_config",
   };
   const payload: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(updates)) {

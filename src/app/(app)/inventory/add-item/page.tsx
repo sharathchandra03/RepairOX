@@ -1,4 +1,5 @@
 "use client";
+import { useStoreSettings } from "@/lib/store-settings";
 import { BackLink } from "@/components/common/back-pill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -39,6 +40,8 @@ import {
 export default function AddItemPage() {
   const { can } = usePermissions();
   const { addInventoryItem, updateInventoryItem, inventory } = useStore();
+  const { settings: storeSettings } = useStoreSettings();
+  const itemDefaults = storeSettings.inventoryConfig.defaults;
   const ops = useInventoryOps();
   const params = useSearchParams();
   const router = useRouter();
@@ -50,7 +53,7 @@ export default function AddItemPage() {
   const copyId = params.get("copy");
   const copyItem = !editId && copyId ? inventory.find((i) => i.id === copyId) : null;
 
-  const [values, setValues] = useState<InventoryFormValues>(() => emptyInventoryForm());
+  const [values, setValues] = useState<InventoryFormValues>(() => emptyInventoryForm(itemDefaults));
   const [toast, setToast] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -114,7 +117,7 @@ export default function AddItemPage() {
     const existing = r.serviceId ? inventory.find((i) => i.id === r.serviceId) : undefined;
     const base: InventoryFormValues = existing
       ? inventoryFormFromItem(existing)
-      : { ...emptyInventoryForm(), kind: "service", category: partId ? values.category : "Services", brandModel: partId ? values.brandModel : "", tax: values.tax, nameAuto: false };
+      : { ...emptyInventoryForm(itemDefaults), kind: "service", category: partId ? values.category : "Service", brandModel: partId ? values.brandModel : "", tax: values.tax, nameAuto: false };
     const v: InventoryFormValues = {
       ...base,
       name: r.name.trim(),
@@ -215,7 +218,7 @@ export default function AddItemPage() {
         return;
       }
       if (addNew) {
-        setValues(emptyInventoryForm());
+        setValues(emptyInventoryForm(itemDefaults));
         setInvalid(new Set());
         setFormKey((k) => k + 1);
         if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });

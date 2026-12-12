@@ -33,8 +33,8 @@ const HEADERS = [
 type H = (typeof HEADERS)[number];
 
 const EXAMPLES: (string | number)[][] = [
-  ["IP15-DSP-OEM", "iPhone 15 Display (OEM)", "Display Modules", "Apple / iPhone 15", "Mobile Parts Co", "Piece", 18900, 21000, 14500, "85177090", 18, 3, 12, 6, 14500, "", "Main Store"],
-  ["IP15-BAT-01", "iPhone 15 Battery", "Batteries", "Apple / iPhone 15", "Mobile Parts Co", "Piece", 2900, 3500, 1700, "85076000", 18, 5, 20, 10, 1700, "", "Main Store"],
+  ["IP15-DSP-OEM", "iPhone 15 Display (OEM)", "Display Module", "Apple / iPhone 15", "Mobile Parts Co", "Piece", 18900, 21000, 14500, "85177090", 18, 3, 12, 6, 14500, "", "Main Store"],
+  ["IP15-BAT-01", "iPhone 15 Battery", "Battery", "Apple / iPhone 15", "Mobile Parts Co", "Piece", 2900, 3500, 1700, "85076000", 18, 5, 20, 10, 1700, "", "Main Store"],
 ];
 
 type PlanRow =

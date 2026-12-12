@@ -4,6 +4,7 @@
    starts as "Awaiting verification" and a different approver verifies and
    approves it before any quantity is written off. */
 
+import { useStoreSettings } from "@/lib/store-settings";
 import { useMemo, useState } from "react";
 import { MapPin, Package, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,9 @@ export function ReportIncidentDialog({ open, onClose, initialItem }: { open: boo
   const [photos, setPhotos] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const reasons = reasonsFor(kind);
+  const { settings: storeSettings } = useStoreSettings();
+  const configured = kind === "loss" ? storeSettings.inventoryConfig.lossReasons : storeSettings.inventoryConfig.damageReasons;
+  const reasons: readonly string[] = configured.length ? configured : reasonsFor(kind);
   const effReason = reasons.includes(reason) ? reason : reasons[0];
   const claimed = useMemo(() => (item ? pendingQtyFor(buildIncidents(docsOfType("write_off"), []), item.id) : 0), [item, docsOfType]);
   const room = item ? Math.max(item.currentStock - claimed, 0) : 0;

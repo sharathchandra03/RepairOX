@@ -129,8 +129,8 @@ export type InventoryItem = {
 };
 
 export const CATEGORIES = [
-  "Display Modules", "Batteries", "Charging Ports", "Cameras", "Logic Boards",
-  "Accessories", "Tools & Consumables", "Speakers & Mics", "Back Glass", "Services",
+  "Display Module", "Battery", "Charging Port", "Camera", "Logic Board",
+  "Accessory", "Tool & Consumable", "Speaker & Mic", "Back Glass", "Service",
 ];
 export const UOMS = ["Piece", "Set", "Box", "Pack", "Metre", "Unit", "Hour"];
 

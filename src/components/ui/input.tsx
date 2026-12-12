@@ -1,4 +1,5 @@
 "use client";
+import { AddNewFooter } from "@/components/ui/add-new-footer";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -135,8 +136,13 @@ interface SelectProps {
   disabled?: boolean;
   /** Semantic colour accent for the border (overrides the default). */
   accent?: FieldAccent;
+  /** Pins a "+ Add …" action to the footer of the menu (always visible, even on a long list).
+   *  Pass it for every dropdown whose list can grow (RepairOX dropdown standard). */
+  onAddNew?: () => void;
+  /** Footer label, e.g. "Add supplier". Defaults to "Add new". */
+  addLabel?: string;
 }
-export function Select({ value, defaultValue, onChange, options, className, placeholder, disabled, accent }: SelectProps) {
+export function Select({ value, defaultValue, onChange, options, className, placeholder, disabled, accent, onAddNew, addLabel }: SelectProps) {
   const [open, setOpen] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
   const [internalValue, setInternalValue] = React.useState(defaultValue || "");
@@ -224,8 +230,9 @@ export function Select({ value, defaultValue, onChange, options, className, plac
           <div className="fixed inset-0 z-[10040]" onClick={() => setOpen(false)} />
           <div
             style={{ left: pos.left, width: Math.max(pos.width, 160), top: pos.top, bottom: pos.bottom }}
-            className="fixed z-[10041] max-h-60 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-[0_20px_50px_-12px_rgba(20,30,80,0.35)]"
+            className="fixed z-[10041] flex max-h-72 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_20px_50px_-12px_rgba(20,30,80,0.35)]"
           >
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
             {options.map((o) => {
               const isSelected = o.value === currentValue;
               return (
@@ -243,6 +250,8 @@ export function Select({ value, defaultValue, onChange, options, className, plac
                 </button>
               );
             })}
+            </div>
+            {onAddNew && <AddNewFooter label={addLabel || "Add new"} onClick={() => { setOpen(false); onAddNew(); }} />}
           </div>
         </>,
         document.body,

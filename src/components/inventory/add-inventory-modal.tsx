@@ -20,6 +20,7 @@
    Gate the trigger with CAP.inventory.create per the permission-matrix steering.
    ────────────────────────────────────────────────────────────────────────── */
 
+import { useStoreSettings } from "@/lib/store-settings";
 import { useState } from "react";
 import { PackagePlus } from "lucide-react";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
@@ -62,9 +63,11 @@ export function AddInventoryModal({
 }) {
   const { can } = usePermissions();
   const { addInventoryItem } = useStore();
+  const { settings: storeSettings } = useStoreSettings();
+  const itemDefaults = storeSettings.inventoryConfig.defaults;
   const canCreate = allow(can, CAP.inventory.create);
 
-  const [values, setValues] = useState<InventoryFormValues>(() => ({ ...emptyInventoryForm(), name: initialName ?? "", ...initialValues }));
+  const [values, setValues] = useState<InventoryFormValues>(() => ({ ...emptyInventoryForm(itemDefaults), name: initialName ?? "", ...initialValues }));
   const [saving, setSaving] = useState(false);
   const [invalid, setInvalid] = useState<Set<InventoryFieldKey>>(() => new Set());
 
@@ -73,7 +76,7 @@ export function AddInventoryModal({
   const [lastOpen, setLastOpen] = useState(open);
   if (open !== lastOpen) {
     setLastOpen(open);
-    if (open) { setValues({ ...emptyInventoryForm(), name: initialName ?? "", ...initialValues }); setInvalid(new Set()); }
+    if (open) { setValues({ ...emptyInventoryForm(itemDefaults), name: initialName ?? "", ...initialValues }); setInvalid(new Set()); }
   }
 
   const patch = (p: Partial<InventoryFormValues>) => {

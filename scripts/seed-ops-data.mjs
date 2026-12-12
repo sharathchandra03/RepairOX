@@ -158,7 +158,7 @@ if (doInv) {
   const V = { mp: "Mobile Parts Co", sp: "SP Road Components", ap: "Apex Mobile Spares", or: "Orion Battery Works", tn: "TechNova Distributors", bt: "Bench Tools & Supplies" };
 
   // [sku, name, category, brand/model, vendor, cost, sell, mrp, min, max, stock, store(I|K|M), grade, variantGroup, warrantyMonths, hsn, barcode(price-list part no)]
-  const D = "Display Modules", B = "Batteries", P = "Charging Ports", C = "Cameras", L = "Logic Boards", A = "Accessories", T = "Tools & Consumables", S = "Speakers & Mics", G = "Back Glass";
+  const D = "Display Module", B = "Battery", P = "Charging Port", C = "Camera", L = "Logic Board", A = "Accessory", T = "Tool & Consumable", S = "Speaker & Mic", G = "Back Glass";
   const items = [
     // iPhone 16 Pro Max (linked to the Price List by part number)
     ["IP16PM-DSP-OLED", "iPhone 16 Pro Max Display Assembly (OLED)", D, "Apple / iPhone 16 Pro Max", V.mp, 21800, 28500, 32000, 3, 10, 7, "I", "OLED", "iPhone 16 Pro Max · Display", 6, "85177090", "661-30001"],

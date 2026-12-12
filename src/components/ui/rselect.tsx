@@ -1,5 +1,6 @@
 "use client";
 
+import { AddNewFooter } from "@/components/ui/add-new-footer";
 import * as React from "react";
 import { Check, ChevronDown, Plus, Search } from "lucide-react";
 import { Dropdown } from "@/components/ui/dropdown";
@@ -23,7 +24,7 @@ export function RSelect({
   className,
   onAddNew,
   addLabel,
-  alwaysShowAddNew = false,
+  alwaysShowAddNew = true,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -42,9 +43,9 @@ export function RSelect({
   onAddNew?: (name: string) => void;
   /** Custom label for the add-new button. Use "{name}" as placeholder for the query text. Defaults to '+ Add "{name}"'. */
   addLabel?: string;
-  /** When true, the add-new action is always pinned at the bottom of the menu
-   *  (even with a full list and no query). Pairs with a static addLabel like
-   *  "+ Add Person". If the user has typed, the query is passed to onAddNew. */
+  /** The add-new action is pinned to the footer of the menu whenever `onAddNew` is given (RepairOX
+   *  dropdown standard). Pass `false` only for a list that must never grow from here. If the user has
+   *  typed, the query is passed to onAddNew. */
   alwaysShowAddNew?: boolean;
 }) {
   const [q, setQ] = React.useState("");
@@ -149,20 +150,13 @@ export function RSelect({
             )}
           </div>
           {(showAddNew || showAddNewEmpty || showAddNewAlways) && (
-            <button
-              type="button"
+            <AddNewFooter
+              className="-mx-1.5 -mb-1.5 mt-1.5 w-[calc(100%+0.75rem)] rounded-b-xl"
+              label={addLabel
+                ? (trimmedQ ? addLabel.replace("{name}", trimmedQ) : addLabel.replace(/\s*[“"']?\{name\}[”"']?/, "").trim() || "Add new")
+                : trimmedQ ? `Add "${trimmedQ}"` : "Add new"}
               onClick={() => { onAddNew!(trimmedQ || ""); setQ(""); close(); }}
-              className="flex w-full items-center gap-2 border-t border-border px-2.5 py-2.5 text-left text-[13px] font-medium text-[#4361EE] hover:bg-[#EEF1FD]/60 transition-colors shrink-0"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>
-                {addLabel
-                  ? addLabel.replace("{name}", trimmedQ)
-                  : trimmedQ
-                    ? `Add "${trimmedQ}"`
-                    : "Add New"}
-              </span>
-            </button>
+            />
           )}
         </div>
       )}

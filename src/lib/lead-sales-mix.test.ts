@@ -52,7 +52,7 @@ test("sales mix sums finalized invoice line items with units and net revenue", (
     ticketId: "t1", total: 15000, paidAmount: 15000,
     items: [line("SCR", { sku: "SCR", qty: 1, price: 10000, total: 10000 }), line("LAB", { sku: "LAB", qty: 2, price: 2500, total: 5000 })],
   })];
-  const inventory = [inv("SCR", "part", "Display Modules"), inv("LAB", "service", "Services")];
+  const inventory = [inv("SCR", "part", "Display Module"), inv("LAB", "service", "Service")];
 
   const result = calculateLeadSalesMix({ cohort: leads, tickets, invoices, inventory });
   assert.equal(result.finalizedInvoices, 1);
@@ -75,7 +75,7 @@ test("proforma, unpaid and cancelled invoices never count as sales", () => {
     invoice("unpaid", { ticketId: "t1", status: "sent", total: 5000, items: [line("y", { sku: "SCR", total: 5000 })] }),
     invoice("cancelled", { ticketId: "t1", status: "cancelled", total: 5000, items: [line("z", { sku: "SCR", total: 5000 })] }),
   ];
-  const result = calculateLeadSalesMix({ cohort: leads, tickets, invoices, inventory: [inv("SCR", "part", "Display Modules")] });
+  const result = calculateLeadSalesMix({ cohort: leads, tickets, invoices, inventory: [inv("SCR", "part", "Display Module")] });
   assert.equal(result.finalizedInvoices, 0);
   assert.equal(result.netRevenue, 0);
 });

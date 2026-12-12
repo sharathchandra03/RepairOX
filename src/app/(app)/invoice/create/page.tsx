@@ -55,9 +55,9 @@ import { NoPermission } from "@/components/common/no-permission";
 
 const STEPS = [
   { id: 1, label: "Customer", icon: User },
-  { id: 2, label: "Products", icon: Package },
-  { id: 3, label: "Pricing", icon: IndianRupee },
-  { id: 4, label: "Notes & Review", icon: StickyNote },
+  { id: 2, label: "Job Details", icon: Package },
+  { id: 3, label: "Inventory & Pricing", icon: IndianRupee },
+  { id: 4, label: "Notes", icon: StickyNote },
   { id: 5, label: "Complete", icon: Sparkles },
 ];
 
@@ -1004,7 +1004,8 @@ function InvoiceWizard() {
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[400px] w-[700px] -translate-x-1/2 rounded-full bg-gradient-to-br from-[#B3BFF6]/20 to-[#4361EE]/8 blur-3xl" />
 
       {/* Top bar */}
-      <div className="relative mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="relative w-full ">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <div>
           {isEdit && <BackPill label="Back to Invoice" onClick={() => attemptNav(`/invoice/${editId}`)} />}
         </div>
@@ -1017,16 +1018,16 @@ function InvoiceWizard() {
         </button>
 
         {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-sm text-muted-foreground">
-          <button onClick={() => attemptNav("/dashboard")} className="hover:text-foreground transition">Dashboard</button>
+        <nav className="flex items-center gap-2 rounded-full border border-[#4361EE] bg-card px-4 py-1.5 text-sm font-medium text-foreground shadow-card">
+          <button onClick={() => attemptNav("/dashboard")} className="text-foreground/80 hover:text-[#4361EE] transition">Dashboard</button>
           <span>/</span>
-          <button onClick={() => attemptNav("/invoice")} className="hover:text-foreground transition">Invoices</button>
+          <button onClick={() => attemptNav("/invoice")} className="text-foreground/80 hover:text-[#4361EE] transition">Invoices</button>
           <span>/</span>
-          <span className="text-foreground font-semibold">{isEdit ? `Edit ${editId}` : (form.details.documentType === "proforma" ? "Create Proforma Invoice" : "Create Invoice")}</span>
+          <span className="text-[#4361EE] font-semibold">{isEdit ? `Edit ${editId}` : (form.details.documentType === "proforma" ? "Create Proforma Invoice" : "Create Invoice")}</span>
         </nav>
         </div>
         <div className="flex items-center justify-end gap-3">
-        <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={savingDraft} className="border-[#4361EE]/60 bg-[#EEF1FD] text-[#4361EE] hover:border-[#4361EE] hover:bg-[#E0E6FC]">
+        <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={savingDraft} className="border-[#4361EE]/60 bg-white text-[#4361EE] hover:border-[#4361EE] hover:bg-[#E0E6FC]">
           <Save className="h-3.5 w-3.5" /> {savingDraft ? "Saving…" : "Save Draft"}
         </Button>
         {step === 4 && (
@@ -1041,6 +1042,7 @@ function InvoiceWizard() {
           <X className="h-4 w-4" />
         </button>
         </div>
+      </div>
       </div>
 
       {/* Stepper */}
@@ -2619,7 +2621,7 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
                           placeholder="SKU / Name"
                           onAddInventory={allow(can, CAP.inventory.create) ? (term) => { setAddInventorySeed(term); setShowAddInventory(true); } : undefined}
                         />
-                        {item.sku && item.kind !== "service" && <p className="mt-3 truncate text-center font-mono text-[12.5px] font-bold tracking-wide text-[#4361EE]" title={`SKU ${item.sku}`}>SKU · {item.sku}</p>}
+                        {item.sku && item.kind !== "service" && <p className="mt-3 truncate text-left pl-[35px] font-mono text-[12.5px] font-bold tracking-wide text-[#4361EE]" title={`SKU ${item.sku}`}>SKU · {item.sku}</p>}
                       </div>
                       <div className="space-y-1 sm:space-y-0 sm:pl-2.5">
                         <Label className="sm:hidden">Item ID</Label>

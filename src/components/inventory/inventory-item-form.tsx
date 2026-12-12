@@ -44,8 +44,8 @@
      • Parts and Repair Services get different layouts and different pills.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { useMemo, useState } from "react";
-import { Wand2, Package, IndianRupee, Boxes, Info, Wrench, Lock, ChevronDown, Truck, Tag, Clock, Flag, X, Hash, Sparkles, ShieldCheck, Layers, Image as ImageIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Wand2, Package, IndianRupee, Boxes, Info, Wrench, Lock, ChevronDown, Truck, Tag, Clock, Flag, X, Hash, Sparkles, ShieldCheck, Layers, Image as ImageIcon, StickyNote, Plus } from "lucide-react";
 import { Input, Label, Select, Textarea, type FieldAccent } from "@/components/ui/input";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Button } from "@/components/ui/button";
@@ -54,17 +54,21 @@ import { HealthBadge } from "@/components/inventory/widgets";
 import { InlineCombo } from "@/components/inventory/inline-combo";
 import { ScanButton } from "@/components/inventory/barcode-scanner";
 import { ChoiceChips, SwitchRow, SwitchTile } from "@/components/inventory/choice-chips";
-import { ItemSuppliersEditor } from "@/components/inventory/item-suppliers-editor";
+import { newSupplierDraft } from "@/components/inventory/item-suppliers-editor";
+import { AddVendorModal } from "@/components/inventory/add-vendor-modal";
+import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { RepairsEditor } from "@/components/inventory/repairs-editor";
 import { DEFAULT_GRADES } from "@/components/inventory/price-rules";
 import { SupplierSkuDialog } from "@/components/inventory/supplier-sku-dialog";
 import { PhotosEditor, PriceRules, VariantsEditor } from "@/components/inventory/price-rules";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
-import { CATEGORIES, UOMS, classifyStock, type InventoryItem } from "@/lib/inventory-data";
+import { classifyStock, type InventoryItem } from "@/lib/inventory-data";
 import type { ItemSupplier } from "@/lib/inventory-ops";
 import { useCatalog } from "@/lib/catalog-context";
 import { useStore } from "@/lib/store";
 import { usePermissions } from "@/lib/permissions-context";
+import { useStoreSettings } from "@/lib/store-settings";
+import { addToList, withInUse, type InventoryConfig, type InventoryListKey } from "@/lib/inventory-config";
 import { CAP, allow } from "@/lib/capabilities";
 import { formatINR, cn } from "@/lib/utils";
 
@@ -83,6 +87,7 @@ export type InventoryFormValues = {
   name: string;
   sku: string;                         // optional external ref (NOT the id for new parts)
   barcode: string;                     // barcode / UPC
+  barcodes: string[];                  // UI only: one barcode per piece when Qty > 1 (first one is saved as `barcode`)
   description: string;
   category: string;
   brandModel: string;                  // "Brand · Model" (the two pickers write this one string)
@@ -185,16 +190,16 @@ const JOB_PRESETS = [
   { label: "2 hr", d: "", h: "2", m: "" }, { label: "1 day", d: "1", h: "", m: "" },
 ];
 
-export function emptyInventoryForm(): InventoryFormValues {
+export function emptyInventoryForm(d?: InventoryConfig["defaults"]): InventoryFormValues {
   return {
     kind: "part",
     itemCode: "", serviceCode: "",
-    name: "", sku: "", barcode: "", description: "", category: "", brandModel: "", vendor: "",
-    uom: "Piece",
+    name: "", sku: "", barcode: "", barcodes: [], description: "", category: "", brandModel: "", vendor: "",
+    uom: d?.unit ?? "Piece",
     costPrice: "", sellingPrice: "", mrp: "", wholesaleBuyingPrice: "", dealerPrice: "", distributorPrice: "",
     serviceCharge: "", standardLabourCost: "",
-    hsn: "", tax: "0", costTax: "0",
-    trackStock: true, currentStock: "", openingUnitCost: "", minStock: "", maxStock: "", store: "",
+    hsn: "", tax: String(d?.gstRate ?? 0), costTax: "0",
+    trackStock: true, currentStock: "", openingUnitCost: "", minStock: d?.minStock != null ? String(d.minStock) : "", maxStock: d?.maxStock != null ? String(d.maxStock) : "", store: "",
     mode: "Both",
     condition: "", physicalLocation: "", warrantyMonths: "", trackUnits: false, suppliers: [],
     jobDays: "", jobHours: "", jobMins: "", flagNote: "", attachedParts: [],
@@ -222,6 +227,7 @@ export function inventoryFormFromItem(item: InventoryItem, suppliers: ItemSuppli
     name: item.name,
     sku: item.id,
     barcode: item.barcode ?? "",
+    barcodes: item.barcode ? [item.barcode] : [],
     description: item.description ?? "",
     category: item.category,
     brandModel: item.brandModel ?? "",
@@ -537,16 +543,29 @@ export function itemSectionNav(kind: "part" | "service", opts: { suppliers: bool
         { id: "sec-pricing", label: "Pricing & tax" },
         ...(opts.repairs ? [{ id: "sec-repairs", label: "Repairs" }] : []),
         { id: "sec-stock", label: "Stock & units" },
-        ...(opts.suppliers ? [{ id: "sec-suppliers", label: "Suppliers" }] : []),
         { id: "sec-more", label: "Additional details" },
         { id: "sec-variants", label: "Variants" },
         { id: "sec-photos", label: "Photos" },
+        { id: "sec-notes", label: "Notes" },
       ];
 }
 
 /* ── layout helpers: a 12-column grid so short fields sit four-up ── */
 const C2 = "col-span-6 sm:col-span-2";
 const C3 = "col-span-6 sm:col-span-3";
+/** SKU built from Brand, Model, Item, Quality and Colour, plus a stable 4-digit suffix. */
+function buildAutoSku(v: Pick<InventoryFormValues, "brandModel" | "category" | "grade" | "color" | "sku">): string {
+  const [brand = "", ...m] = v.brandModel.split(" · ");
+  const clean = (t: string) => t.toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim();
+  const tok = (t: string, n = 3) => clean(t).replace(/\s+/g, "").slice(0, n);
+  // Drop the brand from the model ("Acer Nitro" -> "Nitro") so it is not repeated.
+  const modelRaw = m.join(" ");
+  const model = modelRaw.toLowerCase().startsWith(brand.toLowerCase()) ? modelRaw.slice(brand.length) : modelRaw;
+  const base = [tok(brand), tok(model, 4), tok(v.category), tok(v.grade), tok(v.color)].filter(Boolean).join("-");
+  if (!base) return "";
+  const keep = /-(\d{4})$/.exec(v.sku);
+  return `${base}-${keep ? keep[1] : String(Date.now() % 10000).padStart(4, "0")}`;
+}
 const C4 = "col-span-12 sm:col-span-4";
 const C6 = "col-span-12 sm:col-span-6";
 const C12 = "col-span-12";
@@ -717,15 +736,38 @@ export function InventoryItemFields({
   const canEditCost = canEdit && allow(can, CAP.sensitive.editCost);
   const showSuppliers = !hideOpeningStock && allow(can, CAP.inventory.vendors);
   const isEdit = lockItemType;
-  const [categories, setCategories] = useState<string[]>(CATEGORIES);
-  const [uoms, setUoms] = useState<string[]>(UOMS);
+  // Item lists come from Settings → Inventory. A value added here is saved to that list for everyone
+  // when the user may manage inventory settings, otherwise it stays for this session only.
+  const { settings, updateSettings } = useStoreSettings();
+  const invCfg = settings.inventoryConfig;
+  const canManageLists = allow(can, CAP.settings.inventorySettings);
+  const [sessionExtra, setSessionExtra] = useState<Partial<Record<InventoryListKey, string[]>>>({});
+  const addOpt = (key: InventoryListKey, value: string) => {
+    if (canManageLists) updateSettings({ inventoryConfig: { ...invCfg, [key]: addToList(invCfg[key], value) } });
+    else setSessionExtra((e) => ({ ...e, [key]: addToList(e[key] ?? [], value) }));
+  };
+  const listOf = (key: InventoryListKey, inUse: (string | undefined | null)[] = []) => withInUse([...invCfg[key], ...(sessionExtra[key] ?? [])], inUse);
+  const categories = useMemo(() => listOf("categories", inventory.map((i) => i.category)), [invCfg, sessionExtra, inventory]); // eslint-disable-line react-hooks/exhaustive-deps
+  const uoms = useMemo(() => ["Quantity", ...listOf("units", inventory.map((i) => i.uom)).filter((u) => u.toLowerCase() !== "quantity")], [invCfg, sessionExtra, inventory]); // eslint-disable-line react-hooks/exhaustive-deps
   const [extraBrands, setExtraBrands] = useState<string[]>([]);
   const [extraModels, setExtraModels] = useState<string[]>([]);
   const [skuDialog, setSkuDialog] = useState(false);
-  const [extraGrades, setExtraGrades] = useState<string[]>([]);
-  const [extraColors, setExtraColors] = useState<string[]>([]);
-  const gradeOptions = useMemo(() => [...new Set([...extraGrades, ...DEFAULT_GRADES, ...inventory.map((i) => i.grade).filter(Boolean) as string[]])], [extraGrades, inventory]);
-  const colorOptions = useMemo(() => [...new Set([...extraColors, ...COLORS, ...inventory.map((i) => i.color).filter(Boolean) as string[]])], [extraColors, inventory]);
+  const { vendors } = useInventoryOps();
+  const [addVendorOpen, setAddVendorOpen] = useState(false);
+  const mainSupplier = values.suppliers.find((x) => x.isPreferred) ?? values.suppliers[0];
+  const supplierOptions = useMemo(() => {
+    const names = new Set(vendors.filter((v) => v.active).map((v) => v.name));
+    if (mainSupplier?.vendorName) names.add(mainSupplier.vendorName);
+    return [...names].sort((a, b) => a.localeCompare(b)).map((n) => ({ label: n, value: n }));
+  }, [vendors, mainSupplier?.vendorName]);
+  function pickSupplier(name: string) {
+    const v = vendors.find((x) => x.name === name);
+    const base = mainSupplier ?? newSupplierDraft(true);
+    const row = { ...base, vendorName: name, vendorId: v?.id ?? "", leadTimeDays: v?.leadTimeDays ?? base.leadTimeDays, isPreferred: true };
+    set({ suppliers: [row, ...values.suppliers.filter((x) => x.id !== base.id).map((x) => ({ ...x, isPreferred: false }))] });
+  }
+  const gradeOptions = useMemo(() => listOf("grades", inventory.map((i) => i.grade)), [invCfg, sessionExtra, inventory]); // eslint-disable-line react-hooks/exhaustive-deps
+  const colorOptions = useMemo(() => listOf("colours", inventory.map((i) => i.color)), [invCfg, sessionExtra, inventory]); // eslint-disable-line react-hooks/exhaustive-deps
   // Last-edited-wins markup helper: null = markup is just displayed (derived from
   // CP and SP); a string = the user is driving SP from the markup they typed.
   const [mk, setMk] = useState<string | null>(null);
@@ -741,7 +783,12 @@ export function InventoryItemFields({
   const set = (patch: Partial<InventoryFormValues>) => {
     if ("name" in patch && !("nameAuto" in patch)) { onChange({ ...patch, nameAuto: false }); return; }
     const next = { ...values, ...patch };
-    if (next.kind === "part" && next.nameAuto && NAME_PARTS.some((k) => k in patch)) { onChange({ ...patch, name: buildItemName(next) }); return; }
+    if (next.kind === "part" && next.nameAuto && NAME_PARTS.some((k) => k in patch)) {
+      const auto: Partial<InventoryFormValues> = { ...patch, name: buildItemName(next) };
+      if (!isEdit) auto.sku = buildAutoSku(next);
+      onChange(auto);
+      return;
+    }
     onChange(patch);
   };
   // Custom warranty: on while the user picked it, or when a saved value isn't one of the presets.
@@ -794,10 +841,27 @@ export function InventoryItemFields({
     return classifyStock(c, mn, mx || mn + 1);
   }, [values.currentStock, values.minStock, values.maxStock, values.trackStock, isService]);
 
-  function generateSku() {
-    const base = (values.name || "ITM").slice(0, 3).toUpperCase().replace(/[^A-Z]/g, "X");
-    const n = (Date.now() % 10000).toString().padStart(4, "0");
-    set({ sku: `${base}-${n}` });
+  /* Qty pill (opening stock) + one barcode per piece. Scanning or typing fills the next empty slot. */
+  const showQty = !isEdit && !hideOpeningStock && values.trackStock;
+  const qtyN = Math.max(1, Math.min(500, Math.floor(Number(values.currentStock || 0)) || 1));
+  const multiBarcode = showQty && qtyN > 1;
+  const [bcDraft, setBcDraft] = useState("");
+  const scanBoxRef = useRef<HTMLDivElement>(null);
+  const scanCount = values.barcodes.length;
+  useEffect(() => { const el = scanBoxRef.current; if (el) el.scrollTop = el.scrollHeight; }, [scanCount]);
+  const barcodeList = values.barcodes.slice(0, qtyN);
+  function addBarcode(raw: string) {
+    const code = raw.trim();
+    if (!code) return;
+    if (!multiBarcode) { set({ barcode: code, barcodes: [code] }); setBcDraft(""); return; }
+    if (barcodeList.length >= qtyN || barcodeList.includes(code)) { setBcDraft(""); return; }
+    const next = [...barcodeList, code];
+    set({ barcodes: next, barcode: next[0] });
+    setBcDraft("");
+  }
+  function removeBarcode(i: number) {
+    const next = barcodeList.filter((_, k) => k !== i);
+    set({ barcodes: next, barcode: next[0] ?? "" });
   }
 
   const money = <span className="text-[13px]">₹</span>;
@@ -842,7 +906,7 @@ export function InventoryItemFields({
                 <Input value={values.name} onChange={(e) => set({ name: e.target.value })} invalid={bad("name")} placeholder="e.g. Water damage treatment" />
               </Field>
               <Field label="Category" required invalid={bad("category")} fieldKey="category" className={C3}>
-                <InlineCombo value={values.category} onChange={(v) => set({ category: v })} options={categories} onCreate={(n) => setCategories((c) => [n, ...c])} placeholder="Select category" createLabel="Create category" invalid={bad("category")} />
+                <InlineCombo value={values.category} onChange={(v) => set({ category: v })} options={categories} onCreate={(n) => addOpt("categories", n)} placeholder="Select category" createLabel="Create category" invalid={bad("category")} />
               </Field>
               <Field label="Brand" className={C3}>
                 <InlineCombo value={brand ?? ""} onChange={(v) => setBrandModel(v, "")} options={brandOptions} onCreate={(n) => { setExtraBrands((b) => [n, ...b]); setBrandModel(n, ""); }} placeholder="Any brand" createLabel="Add brand" />
@@ -935,14 +999,24 @@ export function InventoryItemFields({
       ) : (
         <>
           {/* ───────────────────────── PART / PRODUCT ───────────────────────── */}
-          <Card id="sec-info" icon={Package} title="Details" action={isEdit ? <CodeChip label="SKU" code={values.sku} /> : undefined}>
+          <Card id="sec-info" icon={Package} title="Details" action={
+            <div className="flex items-center gap-2">
+              {isEdit && <CodeChip label="SKU" code={values.sku} />}
+              {showSuppliers && (
+                <>
+                  <Select value={mainSupplier?.vendorName ?? ""} onChange={(e) => pickSupplier(e.target.value)} options={supplierOptions} placeholder="Select supplier" disabled={!canEdit} className="h-[34px] w-[210px]" />
+                  <Button type="button" variant="soft" size="md" className="h-[34px] shrink-0 gap-1 rounded-xl px-3 text-[12.5px]" disabled={!canEdit} onClick={() => setAddVendorOpen(true)}><Plus className="h-3.5 w-3.5" /> Add supplier</Button>
+                </>
+              )}
+            </div>
+          }>
             <div className="rounded-2xl border border-[#B3BFF6]/60 bg-gradient-to-br from-[#F5F7FF] via-white to-[#EEF1FD]/60 p-4">
               <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#4361EE] text-white shadow-[0_4px_12px_-4px_rgba(67,97,238,0.7)]"><Wand2 className="h-3.5 w-3.5" /></span>
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#4361EE] text-white shadow-[0_4px_12px_-4px_rgba(67,97,238,0.7)]"><Wand2 className="h-3.5 w-3.5" /></span>
                   <div>
                     <p className="text-[13px] font-bold text-foreground">Describe the part</p>
-                    <p className="text-[11.5px] text-muted-foreground">Fill these in order. The item name is built from them.</p>
+                    <p className="text-[11.5px] text-muted-foreground">Fill these in order. The item name and SKU are built from them.</p>
                   </div>
                 </div>
               </div>
@@ -954,65 +1028,113 @@ export function InventoryItemFields({
                   <InlineCombo value={model} onChange={(v) => setBrandModel(brand ?? "", v)} options={modelOptions} onCreate={(n) => { setExtraModels((m) => [n, ...m]); setBrandModel(brand ?? "", n); }} placeholder={brand ? "Select model" : "Pick a brand first"} createLabel="Add model" />
                 </Field>
                 <Field step={3} label="Item" required invalid={bad("category")} fieldKey="category" hint="What the part is, for example Display, Battery or Back glass. It is also the item's category.">
-                  <InlineCombo value={values.category} onChange={(v) => set({ category: v })} options={categories} onCreate={(n) => setCategories((c) => [n, ...c])} placeholder="Select item" createLabel="Add item" invalid={bad("category")} />
+                  <InlineCombo value={values.category} onChange={(v) => set({ category: v })} options={categories} onCreate={(n) => addOpt("categories", n)} placeholder="Select item" createLabel="Add item" invalid={bad("category")} />
                 </Field>
                 <Field step={4} label="Quality" hint="Quality grade, for example OEM, Premium or Incell.">
-                  <InlineCombo value={values.grade} onChange={(v) => set({ grade: v })} options={gradeOptions} onCreate={(n) => { setExtraGrades((g) => [n, ...g]); set({ grade: n }); }} placeholder="Select quality" createLabel="Add quality" />
+                  <InlineCombo value={values.grade} onChange={(v) => set({ grade: v })} options={gradeOptions} onCreate={(n) => { addOpt("grades", n); set({ grade: n }); }} placeholder="Select quality" createLabel="Add quality" />
                 </Field>
                 <Field step={5} label="Colour" className="col-span-2 sm:col-span-1">
-                  <InlineCombo value={values.color} onChange={(v) => set({ color: v })} options={colorOptions} onCreate={(n) => { setExtraColors((c) => [n, ...c]); set({ color: n }); }} placeholder="Select colour" createLabel="Add colour" />
+                  <InlineCombo value={values.color} onChange={(v) => set({ color: v })} options={colorOptions} onCreate={(n) => { addOpt("colours", n); set({ color: n }); }} placeholder="Select colour" createLabel="Add colour" />
                 </Field>
               </div>
-              <div className="mt-4 border-t border-[#B3BFF6]/50 pt-4">
-                <Field label="Item name" required invalid={bad("name")} fieldKey="name" hint="Built automatically from Brand, Model, Item, Quality and Colour. You can type your own; press the wand to go back to the automatic name.">
-                  <div className="flex gap-1.5">
-                    <div className="relative min-w-0 flex-1">
-                    <Input
-                      value={values.name}
-                      onChange={(e) => set({ name: e.target.value })}
-                      invalid={bad("name")}
-                      placeholder="Fills in from the fields above"
-                      className={cn("h-10 text-[14.5px] font-semibold", values.nameAuto && values.name && "pr-16")}
-                    />
-                    {values.nameAuto && values.name && <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-[#EEF1FD] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60">Auto</span>}
-                    </div>
-                    <Button type="button" variant="soft" size="md" className="h-10 shrink-0 gap-1.5 rounded-xl px-3.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => set({ nameAuto: true })} disabled={!canEdit || (values.nameAuto && !!values.name)} title="Build the name from Brand, Model, Item, Quality and Colour"><Wand2 className="h-4 w-4" /> Auto name</Button>
+              <div className="mt-4 grid grid-cols-1 gap-x-4 gap-y-3.5 border-t border-[#B3BFF6]/50 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <Field
+                  label="Item name"
+                  required
+                  invalid={bad("name")}
+                  fieldKey="name"
+                  hint="With Auto name on, the name is built from Brand, Model, Item, Quality and Colour and cannot be edited. Turn it off to type your own."
+                  className=""
+                >
+                  <Input
+                    value={values.name}
+                    onChange={(e) => set({ name: e.target.value })}
+                    readOnly={values.nameAuto}
+                    invalid={bad("name")}
+                    placeholder={values.nameAuto ? "Fills in from the fields above" : "Type the item name"}
+                    className={cn("h-10 text-[14.5px] font-semibold", values.nameAuto && "cursor-not-allowed bg-muted/40")}
+                  />
+                </Field>
+                <Field
+                  label="SKU"
+                  hint="Your own stock code. Leave blank to let the system create one. One SKU is one kind of part; each piece can also get its own Unit ID (see Stock & units)."
+                  aside={isEdit && showSuppliers ? (() => {
+                    const n = values.suppliers.reduce((a, s) => a + s.supplierSku.split(/[,;]+/).filter((x) => x.trim()).length, 0);
+                    return (
+                      <button type="button" onClick={() => setSkuDialog(true)} title="Add the SKU codes your suppliers use for this part" className="block max-w-full truncate text-[11px] font-semibold leading-tight text-[#4361EE] underline underline-offset-2 hover:text-[#3450D8]">
+                        Multiple Supplier SKU{n > 0 ? ` (${n})` : ""}
+                      </button>
+                    );
+                  })() : undefined}
+                  className=""
+                >
+                  <div className="w-full">
+                    <Input value={values.sku} onChange={(e) => set({ sku: e.target.value })} readOnly={values.nameAuto && !isEdit} placeholder={values.nameAuto ? "Fills in from the fields above" : "SKU-0001"} className={cn("h-10 w-full font-mono", values.nameAuto && !isEdit && "cursor-not-allowed bg-muted/40")} disabled={isEdit} />
                   </div>
                 </Field>
+                <div className="flex h-10 items-center justify-end gap-1.5 self-end whitespace-nowrap sm:pl-4">
+                  <span className="text-[12px] font-semibold text-[#4361EE]">Auto generate</span>
+                  <InfoHint content="When on, the item name and the SKU are both generated from Brand, Model, Item, Quality and Colour, and cannot be edited. Turn it off to type your own name and SKU." label="About Auto generate" />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={values.nameAuto}
+                    aria-label="Auto generate name and SKU"
+                    disabled={!canEdit}
+                    onClick={() => set({ nameAuto: !values.nameAuto })}
+                    className={cn("relative h-[22px] w-10 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40", values.nameAuto ? "bg-[#34C759]" : "bg-zinc-300", !canEdit && "cursor-not-allowed opacity-60")}
+                  >
+                    <span className={cn("absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow-md transition-all", values.nameAuto ? "left-[20px]" : "left-0.5")} />
+                  </button>
+                </div>
               </div>
             </div>
-            <Grid>
-              <Field label="Unit" hint="Unit of measurement for stock and billing." className={C4}>
-                <InlineCombo value={values.uom} onChange={(v) => set({ uom: v })} options={uoms} onCreate={(n) => setUoms((u) => [n, ...u])} placeholder="Unit" createLabel="Create unit" />
+            <Grid className={showQty ? "!grid-cols-1 sm:!grid-cols-[170px_100px_minmax(0,1fr)]" : "!grid-cols-1 sm:!grid-cols-[170px_minmax(0,1fr)]"}>
+              <Field label="Unit" hint="Unit of measurement for stock and billing." className="col-span-1">
+                <InlineCombo value={values.uom} onChange={(v) => set({ uom: v })} options={uoms} onCreate={(n) => addOpt("units", n)} placeholder="Unit" createLabel="Create unit" />
               </Field>
+              {showQty && (
+                <Field label="Qty" hint="How many pieces you are adding. The barcode list below gets one slot per piece." className="col-span-1">
+                  <Input type="number" inputMode="numeric" min={0} value={values.currentStock} onChange={(e) => set({ currentStock: e.target.value })} placeholder="0" disabled={!canEdit} />
+                </Field>
+              )}
               <Field
-                label="SKU"
-                hint="Your own stock code. Leave blank to let the system create one. One SKU is one kind of part; each piece can also get its own Unit ID (see Stock & units)."
-                aside={isEdit && showSuppliers ? (() => {
-                  const n = values.suppliers.reduce((a, s) => a + s.supplierSku.split(/[,;]+/).filter((x) => x.trim()).length, 0);
-                  return (
-                    <button type="button" onClick={() => setSkuDialog(true)} title="Add the SKU codes your suppliers use for this part" className="block max-w-full truncate text-[11px] font-semibold leading-tight text-[#4361EE] underline underline-offset-2 hover:text-[#3450D8]">
-                      Multiple Supplier SKU{n > 0 ? ` (${n})` : ""}
-                    </button>
-                  );
-                })() : undefined}
-                className={C4}
+                label="Barcode / UPC"
+                hint={multiBarcode ? "Scan or type one barcode per piece and press Enter. Each one fills the next empty slot." : undefined}
+                className="col-span-1"
               >
                 <div className="flex gap-1.5">
-                  <Input value={values.sku} onChange={(e) => set({ sku: e.target.value })} placeholder="SKU-0001" className="min-w-0 flex-1 font-mono" disabled={isEdit} />
-                  <Button type="button" variant="soft" size="md" className="h-[34px] w-[34px] shrink-0 rounded-xl px-0 disabled:cursor-not-allowed disabled:opacity-50" onClick={generateSku} disabled={isEdit || !canEdit} aria-label="Generate SKU" title={isEdit ? "SKU is fixed once the item is saved (it links to the Price List)" : "Generate SKU automatically"}><Wand2 className="h-4 w-4" /></Button>
+                  <div className="min-w-0 flex-1">
+                  <Input
+                    value={multiBarcode ? bcDraft : values.barcode}
+                    onChange={(e) => (multiBarcode ? setBcDraft(e.target.value) : set({ barcode: e.target.value, barcodes: e.target.value ? [e.target.value] : [] }))}
+                    onKeyDown={(e) => { if (multiBarcode && e.key === "Enter") { e.preventDefault(); addBarcode(bcDraft); } }}
+                    onBlur={() => { if (multiBarcode && bcDraft.trim()) addBarcode(bcDraft); }}
+                    disabled={multiBarcode && barcodeList.length >= qtyN}
+                    placeholder={multiBarcode ? (barcodeList.length >= qtyN ? "All barcodes filled" : `Barcode ${barcodeList.length + 1}: scan or type`) : "Scan or type"}
+                    className="w-full font-mono"
+                  />
+                  </div>
+                  <ScanButton onDetect={(v) => addBarcode(v)} disabled={!canEdit || (multiBarcode && barcodeList.length >= qtyN)} />
                 </div>
               </Field>
-              <Field label="Barcode / UPC" className={C4}>
-                <div className="flex gap-1.5">
-                  <Input value={values.barcode} onChange={(e) => set({ barcode: e.target.value })} placeholder="Scan or type" className="min-w-0 flex-1 font-mono" />
-                  <ScanButton onDetect={(v) => set({ barcode: v })} disabled={!canEdit} />
-                </div>
-              </Field>
+              {showQty && (
+                <Field label={`Scanned barcodes (${(multiBarcode ? barcodeList.length : values.barcode ? 1 : 0)} of ${qtyN})`} className="col-span-full">
+                  <div
+                    ref={scanBoxRef}
+                    className="flex h-[76px] flex-wrap content-start gap-1.5 overflow-y-scroll rounded-xl border border-input bg-muted/20 p-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#B3BFF6] [&::-webkit-scrollbar-track]:my-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-[#EEF1FD]"
+                  >
+                    {(multiBarcode ? barcodeList : values.barcode ? [values.barcode] : []).map((c, i) => (
+                      <span key={c} title={c} className="inline-flex h-6 shrink-0 cursor-default items-center gap-1 rounded-full bg-[#EEF1FD] pl-2.5 pr-1 text-[11.5px] font-semibold text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60">
+                        Scan {i + 1}
+                        <button type="button" aria-label={`Remove barcode ${c}`} onClick={() => (multiBarcode ? removeBarcode(i) : set({ barcode: "", barcodes: [] }))} className="grid h-4 w-4 place-items-center rounded-full hover:bg-[#4361EE]/15"><X className="h-3 w-3" /></button>
+                      </span>
+                    ))}
+                    {!(multiBarcode ? barcodeList.length : values.barcode ? 1 : 0) && <span className="self-center px-1 text-[12px] italic text-muted-foreground">Scans appear here</span>}
+                  </div>
+                </Field>
+              )}
             </Grid>
-            <Field label="Description" hint="Shown to staff when they pick this part. Compatible models, anything useful.">
-              <Textarea rows={2} value={values.description} onChange={(e) => set({ description: e.target.value })} placeholder="Short description" />
-            </Field>
           </Card>
           <Card id="sec-pricing" icon={IndianRupee} title="Pricing & tax">
             <div className={cn("grid grid-cols-1 gap-3", canViewCost ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
@@ -1140,11 +1262,6 @@ export function InventoryItemFields({
             )}
           </Card>
 
-          {showSuppliers && (
-            <Card id="sec-suppliers" icon={Truck} title="Suppliers" hint="One SKU can be bought from several vendors. The star marks the main supplier; its name shows in the item list. Receiving stock from a vendor adds or updates its row with the latest cost.">
-              <ItemSuppliersEditor value={values.suppliers} onChange={(v) => set({ suppliers: v })} canSeeCost={canViewCost} canEditCost={canEditCost} disabled={!canEdit} />
-            </Card>
-          )}
 
           <Card id="sec-more" icon={Tag} title="Additional details">
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -1231,14 +1348,37 @@ export function InventoryItemFields({
               </div>
             </div>
           </Card>
-          <Card id="sec-variants" icon={Layers} title="Variants">
-            <VariantsEditor values={values} set={set} existingGroups={[...new Set(inventory.map((i) => i.variantGroup).filter(Boolean) as string[])]} existingGrades={[...new Set(inventory.map((i) => i.grade).filter(Boolean) as string[])]} canEdit={canEdit} />
-          </Card>
-          <Card id="sec-photos" icon={ImageIcon} title="Photos" hint="Shown in item lists and when picking the part on a bill. The first photo is the main one. Up to 5.">
-            <PhotosEditor images={values.images} onChange={(v) => set({ images: v })} disabled={!canEdit} />
-          </Card>
+          <section className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border bg-card shadow-card md:grid-cols-2 md:divide-x md:divide-border/70">
+            <div id="sec-variants" className="min-w-0 scroll-mt-24">
+              <div className="flex items-center gap-2.5 border-b border-border/70 px-4 py-3">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60"><Layers className="h-3.5 w-3.5" /></span>
+                <h3 className="font-display text-[14px] font-bold tracking-tight">Variants</h3>
+                
+              </div>
+              <div className="space-y-3.5 p-4"><VariantsEditor values={values} set={set} existingGroups={[...new Set(inventory.map((i) => i.variantGroup).filter(Boolean) as string[])]} existingGrades={[...new Set(inventory.map((i) => i.grade).filter(Boolean) as string[])]} canEdit={canEdit} /></div>
+            </div>
+            <div id="sec-photos" className="min-w-0 scroll-mt-24 border-t border-border/70 md:border-t-0">
+              <div className="flex items-center gap-2.5 border-b border-border/70 px-4 py-3">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60"><ImageIcon className="h-3.5 w-3.5" /></span>
+                <h3 className="font-display text-[14px] font-bold tracking-tight">Photos</h3>
+                <InfoHint content="Shown in item lists and when picking the part on a bill. The first photo is the main one. Up to 5." label="About Photos" />
+              </div>
+              <div className="space-y-3.5 p-4"><PhotosEditor images={values.images} onChange={(v) => set({ images: v })} disabled={!canEdit} /></div>
+            </div>
+          </section>
+          <section id="sec-notes" className="scroll-mt-24 overflow-hidden rounded-2xl border border-amber-300/70 bg-amber-50/60 shadow-card">
+            <div className="flex items-center gap-2.5 border-b border-amber-200/80 bg-amber-100/60 px-4 py-3">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-amber-200/70 text-amber-800 ring-1 ring-inset ring-amber-300"><StickyNote className="h-3.5 w-3.5" /></span>
+              <h3 className="font-display text-[14px] font-bold tracking-tight text-amber-900">Notes</h3>
+              <InfoHint content="Shown to staff when they pick this part. Compatible models, anything useful." label="About Notes" />
+            </div>
+            <div className="p-4">
+              <Textarea rows={3} value={values.description} onChange={(e) => set({ description: e.target.value })} placeholder="Write a note about this part" className="border-amber-300 bg-amber-50 focus-visible:border-amber-500" />
+            </div>
+          </section>
         </>
       )}
+      {showSuppliers && <AddVendorModal open={addVendorOpen} onClose={() => setAddVendorOpen(false)} onSaved={(v) => { setAddVendorOpen(false); pickSupplier(v.name); }} />}
       {showSuppliers && <SupplierSkuDialog open={skuDialog} onClose={() => setSkuDialog(false)} value={values.suppliers} onChange={(v) => set({ suppliers: v })} itemSku={values.sku || undefined} />}
     </div>
   );
