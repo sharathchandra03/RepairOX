@@ -27,6 +27,8 @@ import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useStore } from "@/lib/store";
+import { useInventoryOps } from "@/lib/inventory-ops-context";
+import { newSupplierDraft } from "@/components/inventory/item-suppliers-editor";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import type { InventoryItem } from "@/lib/inventory-data";
@@ -49,6 +51,8 @@ export function AddInventoryModal({
   initialName,
   initialValues,
   purchase = false,
+  supplierName,
+  onSupplierChange,
 }: {
   open: boolean;
   onClose: () => void;
@@ -57,6 +61,10 @@ export function AddInventoryModal({
   onCreated?: (item: InventoryItem, purchase?: { qty: number; unitCost: number }) => void;
   /** Opened from Direct Purchase / PO: quantity + cost go to the purchase line, not to opening stock. */
   purchase?: boolean;
+  /** Supplier already chosen on the parent PO / GRN / Direct Purchase form: pre-selected here. */
+  supplierName?: string;
+  /** Fired when the user picks a different main supplier inside this form, so the parent form follows. */
+  onSupplierChange?: (name: string) => void;
   initialName?: string;
   /** Prefill more fields (SKU, selling price, category, brand/model…). */
   initialValues?: Partial<InventoryFormValues>;
@@ -67,7 +75,16 @@ export function AddInventoryModal({
   const itemDefaults = storeSettings.inventoryConfig.defaults;
   const canCreate = allow(can, CAP.inventory.create);
 
-  const [values, setValues] = useState<InventoryFormValues>(() => ({ ...emptyInventoryForm(itemDefaults), name: initialName ?? "", ...initialValues }));
+  const { vendors } = useInventoryOps();
+  const seed = (): InventoryFormValues => {
+    const base = { ...emptyInventoryForm(itemDefaults), name: initialName ?? "", ...initialValues };
+    const sn = supplierName?.trim();
+    if (!sn || base.suppliers.some((x) => x.vendorName === sn)) return base;
+    const v = vendors.find((x) => x.name === sn);
+    const row = { ...newSupplierDraft(true), vendorName: sn, vendorId: v?.id ?? "", ...(v?.leadTimeDays != null ? { leadTimeDays: v.leadTimeDays } : {}), isPreferred: true };
+    return { ...base, suppliers: [row, ...base.suppliers.map((x) => ({ ...x, isPreferred: false }))] };
+  };
+  const [values, setValues] = useState<InventoryFormValues>(seed);
   const [saving, setSaving] = useState(false);
   const [invalid, setInvalid] = useState<Set<InventoryFieldKey>>(() => new Set());
 
@@ -76,11 +93,15 @@ export function AddInventoryModal({
   const [lastOpen, setLastOpen] = useState(open);
   if (open !== lastOpen) {
     setLastOpen(open);
-    if (open) { setValues({ ...emptyInventoryForm(itemDefaults), name: initialName ?? "", ...initialValues }); setInvalid(new Set()); }
+    if (open) { setValues(seed()); setInvalid(new Set()); }
   }
 
   const patch = (p: Partial<InventoryFormValues>) => {
     setValues((v) => ({ ...v, ...p }));
+    if (p.suppliers && onSupplierChange) {
+      const main = (p.suppliers.find((x) => x.isPreferred) ?? p.suppliers[0])?.vendorName?.trim();
+      if (main && main !== supplierName) onSupplierChange(main);
+    }
     // Clear a field's error as soon as the user edits it again.
     if (invalid.size) {
       setInvalid((prev) => {

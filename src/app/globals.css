@@ -2000,3 +2000,29 @@ input[type="number"] {
 
 /* RepairOX brand header: the ONE header fill for forms, dialogs and section cards (steering: brand-header-standard). */
 .rox-head-brand { background-image: linear-gradient(to right, #2B3FA8, #4361EE); color: #fff; }
+
+/* DetailHero starfield: three layers of drifting stars (box-shadow dots) rising slowly.
+   The shadow list is passed in as --stars; the :after copy sits one tile below so the loop is seamless.
+   Static under prefers-reduced-motion. */
+@keyframes rox-star-rise { from { transform: translateY(0); } to { transform: translateY(-400px); } }
+.rox-stars { position: absolute; left: 0; top: 0; background: transparent; box-shadow: var(--stars); animation: rox-star-rise var(--star-dur, 20s) linear infinite; }
+.rox-stars::after { content: " "; position: absolute; left: 0; top: 400px; width: inherit; height: inherit; background: transparent; box-shadow: var(--stars); }
+@media (prefers-reduced-motion: reduce) { .rox-stars { animation: none; } }
+
+/* Highlighted hero CTA (e.g. Inventory "Direct Purchase"): a white halo that breathes in and out, plus a soft
+   light band that glides across INSIDE the button. The button itself never moves. Static under reduced motion. */
+@keyframes rox-cta-breathe {
+  0%, 100% { box-shadow: 0 8px 20px -10px rgba(0,0,0,.45), 0 0 0 0 rgba(255,255,255,.55); }
+  50%      { box-shadow: 0 8px 20px -10px rgba(0,0,0,.45), 0 0 0 7px rgba(255,255,255,0), 0 0 22px 2px rgba(255,255,255,.55); }
+}
+@keyframes rox-cta-shine {
+  0%   { transform: translateX(-140%) skewX(-20deg); }
+  55%, 100% { transform: translateX(340%) skewX(-20deg); }
+}
+.rox-cta-pulse { position: relative; overflow: hidden; isolation: isolate; animation: rox-cta-breathe 2.6s ease-in-out infinite; }
+.rox-cta-pulse::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(67,97,238,.22), transparent);
+  animation: rox-cta-shine 2.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .rox-cta-pulse, .rox-cta-pulse::after { animation: none; } }

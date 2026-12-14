@@ -473,7 +473,7 @@ function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocTyp
         )}
       </div>
       <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => setParty(v.name)} />
-      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} purchase onCreated={(item, buy) => { addItem(item, buy); setAddOpen(false); }} />
+      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} supplierName={vendorParty ? party : undefined} onSupplierChange={vendorParty ? setParty : undefined} purchase onCreated={(item, buy) => { addItem(item, buy); setAddOpen(false); }} />
     </RoxCenteredForm>
   );
 }

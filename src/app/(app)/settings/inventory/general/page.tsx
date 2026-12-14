@@ -1,4 +1,5 @@
 "use client";
+import { GstRateSelect } from "@/components/inventory/gst-rate-select";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Boxes, ListChecks, ShoppingCart } from "lucide-react";
@@ -12,7 +13,6 @@ import { CAP } from "@/lib/capabilities";
 import { formatINR } from "@/lib/utils";
 import { SwitchRow } from "@/components/inventory/choice-chips";
 
-const GST_RATES = [0, 5, 12, 18, 28];
 const numOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
 
 export default function InventorySettingsPage() {
@@ -73,7 +73,7 @@ export default function InventorySettingsPage() {
           </div>
           <div>
             <Label>GST rate <InfoHint>Tax % pre-filled on the selling price of a new item.</InfoHint></Label>
-            <Select className="mt-1.5 h-[34px]" value={gst} onChange={(e) => setGst(e.target.value)} options={GST_RATES.map((r) => ({ label: `${r}%`, value: String(r) }))} />
+            <GstRateSelect className="mt-1.5" value={Number(gst)} onChange={(r) => setGst(String(r))} />
           </div>
           <div>
             <Label>SKU prefix <InfoHint>Used when the system generates a SKU. With RX the next SKU looks like RX-0421. Leave empty to use the first letters of the item name.</InfoHint></Label>

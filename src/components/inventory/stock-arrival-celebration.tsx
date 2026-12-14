@@ -53,7 +53,7 @@ export function StockArrivalBadge() {
           <motion.span className="absolute inset-0 rounded-full border-2 border-[#4361EE]" initial={{ scale: 1, opacity: 0.6 }} animate={{ scale: 1.7, opacity: 0 }} transition={{ duration: 0.8, delay: 0.12, ease: "easeOut" }} />
         </>}
         <motion.span
-          className="relative grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br from-[#EEF1FD] to-emerald-50 text-[#4361EE] shadow-card ring-1 ring-[#4361EE]/15"
+          className="relative grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br from-[#EEF1FD] to-emerald-50 text-[#4361EE] border-2 border-emerald-400/70 shadow-[0_8px_22px_-10px_rgba(16,185,129,0.6)] ring-4 ring-white"
           initial={reduce ? false : { scale: 1 }}
           animate={reduce ? undefined : { scale: [1, 1.08, 0.96, 1.18, 1] }}
           transition={{ duration: 1.9, times: [0, 0.35, 0.6, 0.92, 1], ease: "easeOut" }}

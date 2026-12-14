@@ -1,4 +1,5 @@
 "use client";
+import { HeroStars } from "@/components/common/detail-page";
 import { useStoreSettings } from "@/lib/store-settings";
 import { BackLink } from "@/components/common/back-pill";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -416,8 +417,9 @@ export default function AddItemPage() {
       {/* ── Right rail: pinned under the header from the top of the page; only the form scrolls ── */}
       {showRail && (
           <aside style={railStyle} className="flex flex-col gap-3 lg:sticky lg:self-start lg:[top:var(--rail-top)] lg:[height:var(--rail-h)]">
-            <div className="hidden rounded-2xl border border-[#4361EE]/15 bg-gradient-to-br from-white via-[#F3F6FF] to-[#E8EDFF] p-4 shadow-[0_18px_50px_-30px_rgba(67,97,238,0.5)] lg:block">
-              <div className="flex items-center gap-3">
+            <div className="relative hidden overflow-hidden rounded-2xl border border-[#B3BFF6]/70 bg-gradient-to-br from-white via-[#F3F6FF] to-[#E8EDFF] p-4 shadow-[0_18px_50px_-30px_rgba(67,97,238,0.5)] lg:block">
+              <HeroStars />
+              <div className="relative z-10 flex items-center gap-3">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#4361EE] text-white shadow-md shadow-[#4361EE]/30">
                   {isService ? <Wrench className="h-5 w-5" /> : <Package className="h-5 w-5" />}
                 </span>
@@ -426,12 +428,12 @@ export default function AddItemPage() {
                   <p className="truncate font-mono text-[11px] text-muted-foreground">{isService ? values.serviceCode || "Code on save" : values.sku || "SKU not set yet"}</p>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <div className="relative z-10 mt-3 flex flex-wrap gap-1.5">
                 <Badge tone={isService ? "violet" : "info"}>{isService ? "Service" : "Part"}</Badge>
                 {values.category && <Badge tone="brand"><Tag className="h-3 w-3" />{values.category}</Badge>}
                 {!isService && values.trackUnits && <Badge tone="success"><Hash className="h-3 w-3" />Unit IDs</Badge>}
               </div>
-              <div className="mt-3.5 flex items-baseline justify-between rounded-xl bg-white/70 px-3 py-2.5 ring-1 ring-inset ring-[#4361EE]/10">
+              <div className="relative z-10 mt-3.5 flex items-baseline justify-between rounded-xl bg-white/70 px-3 py-2.5 ring-1 ring-inset ring-[#4361EE]/10">
                 <span className="text-[11.5px] font-medium text-muted-foreground">Price incl. GST</span>
                 <span className="tnum font-display text-[18px] font-extrabold text-[#4361EE]">{sp ? formatINR(gross) : "—"}</span>
               </div>

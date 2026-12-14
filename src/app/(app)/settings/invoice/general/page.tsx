@@ -1,5 +1,6 @@
 "use client";
 
+import { GstRateSelect } from "@/components/inventory/gst-rate-select";
 import { useState, useCallback } from "react";
 import { Palette, SlidersHorizontal, RotateCcw } from "lucide-react";
 import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
@@ -149,16 +150,7 @@ export default function InvoiceGeneralSettingsPage() {
 
           <div className="space-y-1.5">
             <Label className="flex min-h-[2.1em] items-end">Default GST Rate (%)</Label>
-            <Select
-              value={String(defaults.gstRate)}
-              onChange={(e) => setDefaults((d) => ({ ...d, gstRate: Number(e.target.value) }))}
-              options={[
-                { label: "0% (No GST)", value: "0" },
-                { label: "12%", value: "12" },
-                { label: "18%", value: "18" },
-                { label: "28%", value: "28" },
-              ]}
-            />
+            <GstRateSelect value={defaults.gstRate} onChange={(r) => setDefaults((d) => ({ ...d, gstRate: r }))} />
             <p className="text-[11px] text-muted-foreground">
               Split evenly into SGST + CGST at billing time. Configure rates in{" "}
               <a href="/settings/invoice/tax" className="text-[#4361EE] hover:underline">Tax</a>.

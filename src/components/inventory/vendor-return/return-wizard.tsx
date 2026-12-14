@@ -23,7 +23,6 @@ import { DateTimeField } from "@/components/ui/date-time-picker";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
-import { AddVendorLink, AddVendorModal } from "@/components/inventory/add-vendor-modal";
 import { PurchaseRefPicker } from "@/components/inventory/vendor-return/purchase-ref-picker";
 import { GstinBadge, InfoTile } from "@/components/inventory/supplier-summary";
 import { useInventoryScope } from "@/components/inventory/inv-ui";
@@ -70,7 +69,6 @@ export function ReturnWizard({ editId }: { editId?: string }) {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
-  const [vendorOpen, setVendorOpen] = useState(false);
   const [pendingVendor, setPendingVendor] = useState<Vendor | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [loaded, setLoaded] = useState(!editId);
@@ -184,6 +182,7 @@ export function ReturnWizard({ editId }: { editId?: string }) {
 
   if (done) {
     const st = DOC_META.vendor_return.statuses[done.status]?.label ?? done.status;
+    const doneVendor = ops.vendors.find((v) => v.name === done.vendor);
     return (
       <InventoryFinishScreen
         title="Purchase return created"
@@ -193,10 +192,11 @@ export function ReturnWizard({ editId }: { editId?: string }) {
         value={{ label: "Estimated return value (incl. GST)", amount: formatINR(done.value), icon: <IndianRupee className="h-5 w-5" /> }}
         actions={[
           { label: "View purchase return", sub: "Open the full record", Icon: Package, primary: true, onClick: () => router.push(`/inventory/docs/${done.id}`) },
-          { label: "Print return note", sub: "A4 note / save as PDF", Icon: Printer, tone: "sky", onClick: () => window.open(`/print/inventory/${encodeURIComponent(done.id)}`, "_blank") },
-          { label: "View all returns", sub: "Back to the table", Icon: ClipboardList, tone: "violet", onClick: () => router.push("/inventory/vendor-returns") },
-          { label: "Create another", sub: "Start a new return", Icon: Plus, tone: "emerald", onClick: reset },
+          { label: "View all returns", sub: "Back to the table", Icon: ClipboardList, role: "list", onClick: () => router.push("/inventory/vendor-returns") },
+          { label: "Create another", sub: "Start a new return", Icon: Plus, role: "new", onClick: reset },
         ]}
+        share={{ printUrl: `/print/inventory/${encodeURIComponent(done.id)}`, subject: `Purchase return ${done.id}`, phone: doneVendor?.phone, email: doneVendor?.email || doneVendor?.contactEmail,
+          message: `Purchase return ${done.id}\nVendor: ${done.vendor}\nItems: ${done.items} · Value ${formatINR(done.value)} (incl. GST)` }}
       />
     );
   }
@@ -234,7 +234,7 @@ export function ReturnWizard({ editId }: { editId?: string }) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
         <div className="min-w-0 space-y-5">
-          {step === 0 && <StepVendor draft={draft} errors={errors} vendors={ops.vendors} docs={ops.docs} onPick={chooseVendor} onPatch={patch} onAdd={() => setVendorOpen(true)} onClear={() => (draft.lines.length ? setPendingVendor({ id: "", name: "" } as Vendor) : patch({ vendorId: "", vendorName: "", purchaseRefs: [] }))} vendor={vendor} />}
+          {step === 0 && <StepVendor draft={draft} errors={errors} vendors={ops.vendors} docs={ops.docs} onPick={chooseVendor} onPatch={patch} onClear={() => (draft.lines.length ? setPendingVendor({ id: "", name: "" } as Vendor) : patch({ vendorId: "", vendorName: "", purchaseRefs: [] }))} vendor={vendor} />}
           {step === 1 && <StepReason draft={draft} errors={errors} onPatch={patch} />}
           {step === 2 && <StepItems draft={draft} errors={errors} onPatch={patch} />}
           {step === 3 && <StepDispatch draft={draft} errors={errors} onPatch={patch} totals={totals} />}
@@ -264,7 +264,6 @@ export function ReturnWizard({ editId }: { editId?: string }) {
         </aside>
       </div>
 
-      <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => chooseVendor(v)} />
       <ConfirmDialog
         open={!!pendingVendor}
         title="Change vendor?"
@@ -339,39 +338,67 @@ function SummaryPanel({ draft, totals }: { draft: ReturnDraft; totals: ReturnTyp
 }
 
 /* ── Step 1: vendor ─────────────────────────────────────────────────────── */
-function StepVendor({ draft, errors, vendors, docs, vendor, onPick, onPatch, onAdd, onClear }: {
+function StepVendor({ draft, errors, vendors, docs, vendor, onPick, onPatch, onClear }: {
   draft: ReturnDraft; errors: StepErrors; vendors: Vendor[]; docs: InvDoc[]; vendor?: Vendor;
-  onPick: (v: Vendor) => void; onPatch: (p: Partial<ReturnDraft>) => void; onAdd: () => void; onClear: () => void;
+  onPick: (v: Vendor) => void; onPatch: (p: Partial<ReturnDraft>) => void; onClear: () => void;
 }) {
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState(false);
+  // Vendors you have actually bought from come first (a return can only go to one of them), then the rest.
+  const stats = useMemo(() => {
+    const m = new Map<string, { n: number; last: string }>();
+    for (const d of docs) {
+      if (d.type !== "grn" && d.type !== "purchase_order") continue;
+      const k = d.party.trim().toLowerCase();
+      const cur = m.get(k) ?? { n: 0, last: "" };
+      cur.n += 1; if (d.createdAt > cur.last) cur.last = d.createdAt;
+      m.set(k, cur);
+    }
+    return m;
+  }, [docs]);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return vendors.filter((v) => v.active && (!s || `${v.name} ${v.id} ${v.phone} ${v.contactPerson} ${v.gstNumber}`.toLowerCase().includes(s))).slice(0, 30);
-  }, [vendors, q]);
+    return vendors
+      .filter((v) => v.active && (!s || `${v.name} ${v.id} ${v.phone} ${v.contactPerson} ${v.gstNumber}`.toLowerCase().includes(s)))
+      .map((v) => ({ v, st: stats.get(v.name.trim().toLowerCase()) }))
+      .sort((x, y) => (y.st?.n ? 1 : 0) - (x.st?.n ? 1 : 0) || (y.st?.last ?? "").localeCompare(x.st?.last ?? "") || x.v.name.localeCompare(y.v.name))
+      .slice(0, 12);
+  }, [vendors, q, stats]);
   const refs = useMemo(() => purchaseRefsFor(draft.vendorName, docs), [draft.vendorName, docs]);
   const toggleRef = (id: string) => onPatch({ purchaseRefs: draft.purchaseRefs.includes(id) ? draft.purchaseRefs.filter((x) => x !== id) : [...draft.purchaseRefs, id] });
   return (
     <section className={cn(card, "space-y-5")}>
-      <div>
-        <h2 className="flex items-center gap-2 text-[15px] font-bold"><Building2 className="h-4 w-4 text-[#4361EE]" />Which vendor are you returning stock to?</h2>
-        <p className="mt-1 text-[12.5px] text-muted-foreground">Only items bought from this vendor can be returned. Stock from another vendor is never offered.</p>
+      <div className="flex items-start gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#2B3FA8] to-[#4361EE] text-white shadow-[0_10px_22px_-10px_rgba(67,97,238,0.8)]"><Building2 className="h-5 w-5" /></span>
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-bold leading-tight">Which vendor are you returning stock to?</h2>
+          <p className="mt-1 text-[12.5px] text-muted-foreground">Only items bought from this vendor can be returned. Stock from another vendor is never offered.</p>
+        </div>
       </div>
       {!draft.vendorName ? (
-        <div className="relative">
-          <div className="flex items-center justify-between"><Label htmlFor="vr-vendor">Vendor</Label><AddVendorLink onClick={onAdd} /></div>
+        <div>
+          <Label htmlFor="vr-vendor">Find the vendor</Label>
           <div className="mt-1.5">
-            <Input id="vr-vendor" value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} autoComplete="off" iconLeft={<Search className="h-4 w-4" />}
-              placeholder="Search vendors…" animatedPrefix="Search by " animatedWords={["vendor name", "vendor ID", "mobile number", "contact person", "GSTIN"]} aria-expanded={open} aria-controls="vr-vendor-list" />
+            <Input id="vr-vendor" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" iconLeft={<Search className="h-4 w-4" />}
+              placeholder="Search vendors…" animatedPrefix="Search by " animatedWords={["vendor name", "vendor ID", "mobile number", "contact person", "GSTIN"]} />
           </div>
-          {open && (
-            <ul id="vr-vendor-list" role="listbox" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-border bg-card p-1 shadow-lg">
-              {list.length === 0 && <li className="px-3 py-4 text-center text-[13px] text-muted-foreground">No vendor matches “{q}”.</li>}
-              {list.map((v) => (
-                <li key={v.id} role="option" aria-selected={false}>
-                  <button type="button" onClick={() => { onPick(v); setOpen(false); setQ(""); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-[#EEF1FD]">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[11px] font-bold text-[#4361EE]">{v.name.charAt(0).toUpperCase()}</span>
-                    <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{v.name}</span><span className="block truncate text-[11.5px] text-muted-foreground">{[v.id, v.contactPerson, v.phone, v.gstNumber].filter(Boolean).join(" · ")}</span></span>
+          <p className="mb-2.5 mt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{q.trim() ? `${list.length} vendor${list.length === 1 ? "" : "s"} found` : "Vendors you buy from"}</p>
+          {list.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-[13px] text-muted-foreground">No vendor matches “{q}”. A return can only go to a vendor you bought from.</div>
+          ) : (
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {list.map(({ v, st }) => (
+                <li key={v.id}>
+                  <button type="button" onClick={() => { onPick(v); setQ(""); }} className="group flex h-full w-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[#4361EE]/50 hover:bg-[#F5F7FF] hover:shadow-card">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#EEF1FD] text-[15px] font-bold text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60 transition group-hover:bg-[#4361EE] group-hover:text-white">{v.name.charAt(0).toUpperCase()}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13.5px] font-semibold" title={v.name}>{v.name}</span>
+                      <span className="block truncate text-[11.5px] text-muted-foreground">{[v.id, v.phone].filter(Boolean).join(" · ")}</span>
+                      <span className="mt-1 block">
+                        {st?.n ? <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">{st.n} purchase{st.n === 1 ? "" : "s"}</span>
+                          : <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">No purchases yet</span>}
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-[#4361EE]" />
                   </button>
                 </li>
               ))}

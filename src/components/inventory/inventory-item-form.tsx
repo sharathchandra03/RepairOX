@@ -59,6 +59,7 @@ import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { RepairsEditor } from "@/components/inventory/repairs-editor";
 import { DEFAULT_GRADES } from "@/components/inventory/price-rules";
 import { SupplierSkuDialog } from "@/components/inventory/supplier-sku-dialog";
+import { FormSectionCard } from "@/components/common/form-section-card";
 import { PhotosEditor, PriceRules, VariantsEditor } from "@/components/inventory/price-rules";
 import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
 import { classifyStock, type InventoryItem } from "@/lib/inventory-data";
@@ -620,25 +621,16 @@ function Field({
   );
 }
 
-/** A compact section card with an anchor id for the left jump list. */
-function Card({ id, icon: Icon, title, hint, action, children }: {
+/** A compact section card with an anchor id for the left jump list (shared form card). */
+function Card({ id, icon, title, hint, action, children }: {
   id: string; icon: React.ComponentType<{ className?: string }>; title: string; hint?: string; action?: React.ReactNode; children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-24 rounded-2xl border border-border bg-card shadow-card">
-      <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60"><Icon className="h-3.5 w-3.5" /></span>
-          <h3 className="font-display text-[14px] font-bold tracking-tight">{title}</h3>
-          {hint && <InfoHint content={hint} label={`About ${title}`} />}
-        </div>
-        {action}
-      </div>
-      <div className="space-y-3.5 p-4">{children}</div>
-    </section>
+    <FormSectionCard id={id} icon={icon} title={title} tone="blue" uppercase={false} action={action} hint={hint ? <InfoHint content={hint} label={`About ${title}`} /> : undefined} bodyClassName="space-y-3.5 p-4">
+      {children}
+    </FormSectionCard>
   );
 }
-
 /** A GST-rate control: preset dropdown (0/8/12/24) or a free "Custom %" input. */
 function GstField({
   label, value, onChange, custom, setCustom, disabled, accent, className,
@@ -1006,10 +998,11 @@ export function InventoryItemFields({
               {isEdit && <CodeChip label="SKU" code={values.sku} />}
               {showSuppliers && (
                 <>
+                  <span className="hidden text-[12.5px] font-semibold text-[#3347B8] sm:inline">Select Supplier<span className="text-rose-500">*</span></span>
                   <div data-field="suppliers">
-                    <Select value={mainSupplier?.vendorName ?? ""} onChange={(e) => pickSupplier(e.target.value)} options={supplierOptions} placeholder="Select supplier" required disabled={!canEdit} className={cn("h-[34px] w-[230px] shadow-[0_0_0_3px_rgba(67,97,238,0.10)]", bad("suppliers") ? "border-rose-500 bg-rose-50/60 shadow-[0_0_0_3px_rgba(244,63,94,0.15)]" : "border-[#4361EE]/60 bg-[#EEF1FD]/70 hover:border-[#4361EE]")} />
+                    <Select value={mainSupplier?.vendorName ?? ""} onChange={(e) => pickSupplier(e.target.value)} options={supplierOptions} placeholder="Choose a supplier" required disabled={!canEdit} className={cn("h-[34px] w-[230px] rounded-xl bg-white shadow-[0_0_0_3px_rgba(67,97,238,0.10)]", bad("suppliers") ? "border-rose-500 bg-rose-50/60 shadow-[0_0_0_3px_rgba(244,63,94,0.15)]" : "border-[#4361EE]/60 hover:border-[#4361EE]")} />
                   </div>
-                  <Button type="button" variant="soft" size="md" className="h-[34px] shrink-0 gap-1 rounded-xl px-3 text-[12.5px]" disabled={!canEdit} onClick={() => setAddVendorOpen(true)}><Plus className="h-3.5 w-3.5" /> Add supplier</Button>
+                  <Button type="button" variant="primary" size="md" className="h-[34px] shrink-0 gap-1 rounded-xl border border-[#4361EE] bg-[#4361EE] px-3 text-[12.5px] font-semibold text-white hover:bg-[#3450D8]" disabled={!canEdit} onClick={() => setAddVendorOpen(true)}><Plus className="h-3.5 w-3.5" /> Add supplier</Button>
                 </>
               )}
             </div>
@@ -1338,34 +1331,17 @@ export function InventoryItemFields({
               </div>
             </div>
           </Card>
-          <section className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border bg-card shadow-card md:grid-cols-2 md:divide-x md:divide-border/70">
-            <div id="sec-variants" className="min-w-0 scroll-mt-24">
-              <div className="flex items-center gap-2.5 border-b border-border/70 px-4 py-3">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60"><Layers className="h-3.5 w-3.5" /></span>
-                <h3 className="font-display text-[14px] font-bold tracking-tight">Variants</h3>
-                
-              </div>
-              <div className="space-y-3.5 p-4"><VariantsEditor values={values} set={set} existingGroups={[...new Set(inventory.map((i) => i.variantGroup).filter(Boolean) as string[])]} existingGrades={[...new Set(inventory.map((i) => i.grade).filter(Boolean) as string[])]} canEdit={canEdit} /></div>
-            </div>
-            <div id="sec-photos" className="min-w-0 scroll-mt-24 border-t border-border/70 md:border-t-0">
-              <div className="flex items-center gap-2.5 border-b border-border/70 px-4 py-3">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60"><ImageIcon className="h-3.5 w-3.5" /></span>
-                <h3 className="font-display text-[14px] font-bold tracking-tight">Photos</h3>
-                <InfoHint content="Shown in item lists and when picking the part on a bill. The first photo is the main one. Up to 5." label="About Photos" />
-              </div>
-              <div className="space-y-3.5 p-4"><PhotosEditor images={values.images} onChange={(v) => set({ images: v })} disabled={!canEdit} /></div>
-            </div>
-          </section>
-          <section id="sec-notes" className="scroll-mt-24 overflow-hidden rounded-2xl border border-amber-300/70 bg-amber-50/60 shadow-card">
-            <div className="flex items-center gap-2.5 border-b border-amber-200/80 bg-amber-100/60 px-4 py-3">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-amber-200/70 text-amber-800 ring-1 ring-inset ring-amber-300"><StickyNote className="h-3.5 w-3.5" /></span>
-              <h3 className="font-display text-[14px] font-bold tracking-tight text-amber-900">Notes</h3>
-              <InfoHint content="Shown to staff when they pick this part. Compatible models, anything useful." label="About Notes" />
-            </div>
-            <div className="p-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormSectionCard id="sec-variants" icon={Layers} title="Variants" tone="blue" uppercase={false} bodyClassName="space-y-3.5 p-4">
+              <VariantsEditor values={values} set={set} existingGroups={[...new Set(inventory.map((i) => i.variantGroup).filter(Boolean) as string[])]} existingGrades={[...new Set(inventory.map((i) => i.grade).filter(Boolean) as string[])]} canEdit={canEdit} />
+            </FormSectionCard>
+            <FormSectionCard id="sec-photos" icon={ImageIcon} title="Photos" tone="blue" uppercase={false} hint={<InfoHint content="Shown in item lists and when picking the part on a bill. The first photo is the main one. Up to 5." label="About Photos" />} bodyClassName="space-y-3.5 p-4">
+              <PhotosEditor images={values.images} onChange={(v) => set({ images: v })} disabled={!canEdit} />
+            </FormSectionCard>
+          </div>
+          <FormSectionCard id="sec-notes" icon={StickyNote} title="Notes" tone="amber" uppercase={false} hint={<InfoHint content="Shown to staff when they pick this part. Compatible models, anything useful." label="About Notes" />} bodyClassName="p-4">
               <Textarea rows={3} value={values.description} onChange={(e) => set({ description: e.target.value })} placeholder="Write a note about this part" className="border-amber-300 bg-amber-50 focus-visible:border-amber-500" />
-            </div>
-          </section>
+            </FormSectionCard>
         </>
       )}
       {showSuppliers && <AddVendorModal open={addVendorOpen} onClose={() => setAddVendorOpen(false)} onSaved={(v) => { setAddVendorOpen(false); pickSupplier(v.name); }} />}

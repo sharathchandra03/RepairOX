@@ -10,13 +10,14 @@
    Both are `inventory_docs` rows of type "grn" with no PO reference (lib/direct-purchase.ts).
    Stock only moves when the purchase is saved to stock (a dialog asks on Save Stock; drafts can be saved later from the list). Create: /inventory/direct-purchase/new  Edit a draft: ?edit=GRN-0007
    ────────────────────────────────────────────────────────────────────────── */
-import { LineItemsCard, LineItemsEmpty } from "@/components/inventory/line-items-card";
+import { LineItemsCard, LineItemsEmpty, PurchaseLinesTable } from "@/components/inventory/line-items-card";
 import { PriceSummary } from "@/components/inventory/price-summary";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Calculator, Check, FileCheck2, Plus, PackagePlus, PackageCheck, Save, ShoppingCart, Trash2, Truck } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
+import { FormSectionCard, type FormTone } from "@/components/common/form-section-card";
 import { DetailHero, SummaryCard, ACCENT } from "@/components/common/detail-page";
 import { NoPermission } from "@/components/common/no-permission";
 import { Button } from "@/components/ui/button";
@@ -55,21 +56,9 @@ type Line = DocLine & { unitCost: number; taxPct: number };
 const inputCls = "h-[32px] w-full rounded-lg border border-input bg-card px-2 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15";
 const TH = "px-2 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]";
 
-const NOTE_PHRASES = ["Goods received in good condition", "Box damaged, parts OK", "Some items short", "Bill to follow"];
-function Card({ title, icon: Icon, accent, children, className, action }: {  action?: React.ReactNode; title: string; icon: React.ComponentType<{ className?: string }>; accent: keyof typeof ACCENT; children: React.ReactNode; className?: string }) {
-  const a = ACCENT[accent];
-  return (
-    <section className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-[1.5px] border-border bg-card shadow-card", className)}>
-      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", a.bar)} />
-      <div className="flex items-center justify-between gap-2.5 border-b border-border/70 px-5 py-3">
-        <h2 className="flex items-center gap-2.5 text-[12.5px] font-bold uppercase tracking-wider">
-          <span className={cn("grid h-7 w-7 place-items-center rounded-lg", a.chip)}><Icon className="h-4 w-4" /></span>{title}
-        </h2>
-        {action}
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-5 text-[13px]">{children}</div>
-    </section>
-  );
+const NOTE_PHRASES = ["Goods received in good condition", "Box damaged, parts OK", "Some items short", "Bill to follow", "Wrong item received", "Extra items received"];
+function Card({ title, icon, accent, children, className, action }: {  action?: React.ReactNode; title: string; icon: React.ComponentType<{ className?: string }>; accent: FormTone; children: React.ReactNode; className?: string }) {
+  return <FormSectionCard title={title} icon={icon} tone={accent} action={action} className={className} bodyClassName="flex flex-col gap-3 p-5">{children}</FormSectionCard>;
 }
 function Row({ label, value, muted }: { label: string; value: number; muted?: boolean }) {
   return (
@@ -160,12 +149,21 @@ export default function DirectPurchaseEditorPage() {
       itemId: it.id, name: it.name, qty, description: it.brandModel ?? "",
       hsn: it.hsnCode && it.hsnCode !== "—" ? it.hsnCode : "", uom: it.uom || "Piece",
       unitCost: it.costState === "configured" ? it.costPrice ?? 0 : 0, taxPct: Number(it.costTax ?? it.tax ?? 0),
+      ...(showSelling ? { sellPrice: it.sellingPrice ?? 0, sellTaxPct: Number(it.tax ?? 0) } : {}),
     };
   }
   function addItem(it: InventoryItem) {
     setLines((p) => (p.some((l) => l.itemId === it.id) ? (toast.error(`${it.name} is already on this purchase`), p) : [...p, lineFrom(it)]));
   }
   const patch = (i: number, v: Partial<Line>) => setLines((p) => p.map((l, idx) => (idx === i ? { ...l, ...v } : l)));
+  // "Add selling price" adds Selling price / GST / total columns; existing items are pre-filled from the inventory master.
+  const [showSellingFlag, setShowSelling] = useState(false);
+  const showSelling = showSellingFlag || lines.some((l) => l.sellPrice != null);
+  function toggleSelling() {
+    if (showSelling) { setShowSelling(false); setLines((p) => p.map(({ sellPrice, sellTaxPct, ...rest }) => rest as Line)); return; }
+    setShowSelling(true);
+    setLines((p) => p.map((l) => { const it = inventory.find((x) => x.id === l.itemId); return { ...l, sellPrice: l.sellPrice ?? it?.sellingPrice ?? 0, sellTaxPct: l.sellTaxPct ?? Number(it?.tax ?? 0) }; }));
+  }
   function openAdd(term = "") { setAddName(term); setAddOpen(true); }
 
   const invalidLine = lines.find((l) => !(Number.isInteger(l.qty) && l.qty > 0) || l.unitCost < 0);
@@ -221,12 +219,13 @@ export default function DirectPurchaseEditorPage() {
       actions={[
         { label: "View purchase", sub: "Open the full record", Icon: PackageIcon, primary: true, onClick: () => router.push(`/inventory/docs/${encodeURIComponent(done.id)}`) },
         ...(receipt.units > 0 ? [{ label: "Print labels", sub: `${receipt.units} unit label${receipt.units === 1 ? "" : "s"} ready`, Icon: TagsIcon, tone: "emerald" as const, onClick: () => setLabelsOpen(true) }] : []),
-        { label: "Print purchase", sub: "A4 copy / save as PDF", Icon: PrinterIcon, tone: "sky", onClick: () => window.open(`/print/inventory/${encodeURIComponent(done.id)}`, "_blank") },
         returnTo
-          ? { label: "Back to invoice", sub: "Continue where you left off", Icon: ClipboardListIcon, tone: "violet", onClick: () => router.push(returnTo) }
-          : { label: "View all purchases", sub: "Back to the table", Icon: ClipboardListIcon, tone: "violet", onClick: () => router.push("/inventory/direct-purchase") },
-        { label: "Record another", sub: "Start a new purchase", Icon: PlusIcon, tone: "emerald", onClick: () => { setDone(null); if (editing) router.push(returnTo ? `/inventory/direct-purchase/new?returnTo=${encodeURIComponent(returnTo)}` : "/inventory/direct-purchase/new"); else window.location.reload(); } },
+          ? { label: "Back to invoice", sub: "Continue where you left off", Icon: ClipboardListIcon, role: "list", onClick: () => router.push(returnTo) }
+          : { label: "View all purchases", sub: "Back to the table", Icon: ClipboardListIcon, role: "list", onClick: () => router.push("/inventory/direct-purchase") },
+        { label: "Record another", sub: "Start a new purchase", Icon: PlusIcon, role: "new", onClick: () => { setDone(null); if (editing) router.push(returnTo ? `/inventory/direct-purchase/new?returnTo=${encodeURIComponent(returnTo)}` : "/inventory/direct-purchase/new"); else window.location.reload(); } },
       ]}
+      share={{ printUrl: `/print/inventory/${encodeURIComponent(done.id)}`, subject: `Purchase ${done.id}`, phone: vendor?.phone, email: vendor?.email || vendor?.contactEmail,
+        message: `Purchase ${done.id}\nSupplier: ${done.vendor}\nItems: ${done.items} · Total ${formatINR(done.total)} (incl. GST)` }}
     />
     <PrintReceiptLabelsDialog open={labelsOpen} onClose={() => setLabelsOpen(false)} docIds={done.id} />
     </>
@@ -282,55 +281,18 @@ export default function DirectPurchaseEditorPage() {
 
       <LineItemsCard
         count={lines.length}
-        units={lines.reduce((n, l) => n + (Number(l.qty) || 0), 0)}
-        total={totals.subtotal}
-        search={<>{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" autoFocus={false} onSelect={addItem} onAddInventory={canCreateItem ? openAdd : undefined} placeholder="Search a part by name, SKU or HSN…" />}</>}
+        sellingOn={showSelling}
+        onToggleSelling={toggleSelling}
+        search={<>{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" autoFocus={false} onSelect={addItem} onAddInventory={canCreateItem ? openAdd : undefined} placeholder="Search a part by name or SKU…" />}</>}
         actions={<>
           {canCreateItem && <Button size="sm" variant="outline" className="gap-1.5 border-white bg-white font-bold text-[#4361EE] shadow-[0_6px_16px_-8px_rgba(10,20,80,0.6)] hover:bg-[#EEF1FD] hover:text-[#3450D8]" onClick={() => openAdd()}><Plus className="h-3.5 w-3.5" />New inventory item</Button>}
         </>}
       >
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[980px] table-fixed text-[13px]">
-            <colgroup>
-              <col style={{ width: 36 }} /><col style={{ width: "26%" }} /><col style={{ width: 90 }} /><col style={{ width: 76 }} /><col style={{ width: 70 }} />
-              <col style={{ width: 104 }} /><col style={{ width: 84 }} /><col style={{ width: 104 }} /><col style={{ width: 108 }} /><col style={{ width: 40 }} />
-            </colgroup>
-            <thead>
-              <tr className="bg-[#EEF1FD] text-left">
-                <th className={TH}>#</th><th className={TH}>Item</th><th className={TH}>HSN/SAC</th>
-                <th className={cn(TH, "text-center")}>Qty</th><th className={cn(TH, "text-center")}>In stock</th>
-                <th className={cn(TH, "text-right")}>Unit cost</th><th className={cn(TH, "text-center")}>GST %</th>
-                <th className={cn(TH, "text-right")}>Before tax</th><th className={cn(TH, "text-right")}>Total</th><th />
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l, i) => {
-                const it = inventory.find((x) => x.id === l.itemId);
-                const t = totals.lines[i];
-                const bad = !(Number.isInteger(l.qty) && l.qty > 0);
-                return (
-                  <tr key={l.itemId} className="border-t border-border align-middle even:bg-muted/20">
-                    <td className="px-2 py-2 text-[12px] font-semibold text-muted-foreground">{i + 1}</td>
-                    <td className="px-2 py-2"><p className="truncate font-semibold" title={l.name}>{l.name}</p><p className="truncate font-mono text-[11px] text-muted-foreground">{l.itemId}</p></td>
-                    <td className="px-2 py-2"><input value={l.hsn ?? ""} onChange={(e) => patch(i, { hsn: e.target.value })} className={cn(inputCls, "font-mono")} /></td>
-                    <td className="px-2 py-2"><input inputMode="numeric" value={l.qty || ""} onChange={(e) => patch(i, { qty: Number(e.target.value.replace(/[^0-9]/g, "")) })} className={cn(inputCls, "text-center tabular-nums", bad && "border-rose-400")} /></td>
-                    <td className="px-2 py-2 text-center tabular-nums text-muted-foreground">{it ? availableStock(it) : "—"}</td>
-                    <td className="px-2 py-2"><input inputMode="decimal" value={l.unitCost || ""} placeholder="0" onChange={(e) => patch(i, { unitCost: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 })} className={cn(inputCls, "text-right tabular-nums")} /></td>
-                    <td className="px-2 py-2"><Select className="h-[32px]" value={String(l.taxPct)} onChange={(e) => patch(i, { taxPct: Number(e.target.value) })} options={[...new Set([...GST_RATES, l.taxPct])].map((r) => ({ label: `${r}%`, value: String(r) }))} /></td>
-                    <td className="px-2 py-2 text-right tabular-nums">{formatINR(t?.taxable ?? 0)}</td>
-                    <td className="px-2 py-2 text-right font-bold tabular-nums">{formatINR(t?.total ?? 0)}</td>
-                    <td className="px-1 py-2 text-center"><button onClick={() => setLines((p) => p.filter((_, idx) => idx !== i))} aria-label={`Remove ${l.name}`} className="text-muted-foreground hover:text-rose-600"><Trash2 className="h-4 w-4" /></button></td>
-                  </tr>
-                );
-              })}
-              {lines.length === 0 && (
-                <tr><td colSpan={10}>
-                  <LineItemsEmpty hint="Search inventory above. If the part is not in inventory, create it with “New inventory item” and it is added here for you." />
-                </td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <PurchaseLinesTable
+          lines={lines} inventory={inventory} lineTotals={totals.lines} patch={patch}
+          remove={(i) => setLines((p) => p.filter((_, idx) => idx !== i))} showSelling={showSelling}
+          empty={<LineItemsEmpty hint="Search inventory above. If the part is not in inventory, create it with “New inventory item” and it is added here for you." />}
+        />
       </LineItemsCard>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px]">
@@ -409,6 +371,8 @@ export default function DirectPurchaseEditorPage() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         initialName={addName}
+        supplierName={vendorName}
+        onSupplierChange={setVendorName}
         purchase
         onCreated={(item, buy) => { setLines((p) => (p.some((l) => l.itemId === item.id) ? p : [...p, { ...lineFrom(item, buy?.qty || 1), ...(buy?.unitCost ? { unitCost: buy.unitCost } : {}) }])); setAddOpen(false); toast.success(`${item.name} added to this purchase`); }}
       />

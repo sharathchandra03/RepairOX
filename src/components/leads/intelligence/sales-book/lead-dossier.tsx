@@ -1,5 +1,6 @@
 "use client";
 
+import { HeroStars } from "@/components/common/detail-page";
 import Link from "next/link";
 import { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -101,13 +102,14 @@ export function LeadDossier({
             role="dialog" aria-modal="true" aria-label={`Lead ${row.leadNo}`}
           >
             {/* Header */}
-            <div className="relative shrink-0 border-b border-border bg-gradient-to-br from-white via-[#F3F6FF] to-[#E8EDFF] px-5 py-4">
-              <button onClick={onClose} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-white/70 hover:text-foreground" aria-label="Close">
+            <div className="relative shrink-0 overflow-hidden border-b border-border bg-gradient-to-br from-white via-[#F3F6FF] to-[#E8EDFF] px-5 py-4">
+              <HeroStars />
+              <button onClick={onClose} className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-white/70 hover:text-foreground" aria-label="Close">
                 <X className="h-4 w-4" />
               </button>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-[#4361EE]">{row.leadNo}</p>
-              <h2 className="mt-0.5 truncate pr-10 text-[18px] font-extrabold text-foreground">{row.name}</h2>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <p className="relative z-10 text-[11px] font-semibold uppercase tracking-widest text-[#4361EE]">{row.leadNo}</p>
+              <h2 className="relative z-10 mt-0.5 truncate pr-10 text-[18px] font-extrabold text-foreground">{row.name}</h2>
+              <div className="relative z-10 mt-2 flex flex-wrap items-center gap-1.5">
                 <Pill tone="bg-[#4361EE]/10 text-[#3A4DBB]">{row.lead.status || "—"}</Pill>
                 {row.won && <Pill tone="bg-emerald-50 text-emerald-700">Won</Pill>}
                 {row.lost && <Pill tone="bg-rose-50 text-rose-700">Lost</Pill>}

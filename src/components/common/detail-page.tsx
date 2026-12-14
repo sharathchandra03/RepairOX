@@ -139,12 +139,39 @@ export function DetailField({
   );
 }
 
-/* A compact header KPI card (bordered + subtle shadow). */
+/* A compact header KPI card: thin black border, white-to-tint surface, small blue
+   accent tick beside the label, soft lift on hover. One look for every view/form hero. */
 export function SummaryCard({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-3 shadow-sm transition hover:border-[#4361EE]/30">
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className={cn("mt-0.5 text-sm font-bold tabular-nums", tone)}>{value}</p>
+    <div className="group relative overflow-hidden rounded-xl border border-zinc-800 bg-white/55 p-3 backdrop-blur-[1px] shadow-[0_1px_2px_rgba(20,30,80,0.05),0_8px_18px_-14px_rgba(67,97,238,0.5)] transition duration-200 hover:-translate-y-px hover:border-black hover:shadow-[0_1px_2px_rgba(20,30,80,0.06),0_12px_22px_-14px_rgba(67,97,238,0.6)]">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#5B6BB5]">
+        <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#4361EE]/70" />
+        {label}
+      </p>
+      <p className={cn("mt-1 text-sm font-bold tabular-nums text-foreground", tone)}>{value}</p>
+    </div>
+  );
+}
+
+/* Starfield for DetailHero: deterministic (seeded) so server and client render the same dots.
+   Dots are scattered over a 2000 x 400 tile that loops vertically (see .rox-stars in globals.css). */
+function starShadows(n: number, seed: number, rgb: string, alpha: number) {
+  let t = seed;
+  const rnd = () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+  return Array.from({ length: n }, () => `${Math.floor(rnd() * 2000)}px ${Math.floor(rnd() * 400)}px rgba(${rgb},${alpha})`).join(",");
+}
+const STARS_SMALL = starShadows(160, 11, "67,97,238", 0.4);
+const STARS_MEDIUM = starShadows(50, 23, "91,115,240", 0.32);
+const STARS_BIG = starShadows(24, 37, "124,92,240", 0.26);
+
+/* The starfield layer. Drop it as the FIRST child of any `relative overflow-hidden` hero/header surface and
+   keep the real content in a `relative z-10` wrapper. DetailHero already includes it. */
+export function HeroStars() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+      <div className="rox-stars h-[2px] w-[2px]" style={{ ["--stars" as string]: STARS_SMALL, ["--star-dur" as string]: "10s" }} />
+      <div className="rox-stars h-[3px] w-[3px]" style={{ ["--stars" as string]: STARS_MEDIUM, ["--star-dur" as string]: "20s" }} />
+      <div className="rox-stars h-[4px] w-[4px]" style={{ ["--stars" as string]: STARS_BIG, ["--star-dur" as string]: "30s" }} />
     </div>
   );
 }
@@ -161,9 +188,10 @@ export function SummaryCard({ label, value, tone }: { label: string; value: Reac
 export function DetailHero({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <Reveal>
-      <div className={cn("relative overflow-hidden rounded-2xl border border-[#4361EE]/15 bg-gradient-to-br from-white via-[#F3F6FF] to-[#E8EDFF] p-5 shadow-[0_18px_50px_-30px_rgba(67,97,238,0.5)] sm:p-6", className)}>
+      <div className={cn("relative overflow-hidden rounded-2xl border border-[#B3BFF6]/70 bg-gradient-to-br from-white via-[#F3F6FF] to-[#E8EDFF] p-5 shadow-[0_18px_50px_-30px_rgba(67,97,238,0.5)] sm:p-6", className)}>
         <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#4361EE]/10 blur-3xl" />
-        <div className="relative">{children}</div>
+        <HeroStars />
+        <div className="relative z-10">{children}</div>
       </div>
     </Reveal>
   );

@@ -47,6 +47,9 @@ export type DocLine = {
   hsn?: string;
   uom?: string;
   taxPct?: number;
+  /** Purchasing docs: optional selling price per unit (before GST) and its GST %, captured when the document's "Selling price" columns are switched on. */
+  sellPrice?: number;
+  sellTaxPct?: number;
   /* Purchase Return (v2) lines — one line per physical Unit ID, or one qty line for non-tracked stock. */
   /** Stable id of this line inside the return (workflow actions address lines by it). */
   key?: string;

@@ -85,7 +85,7 @@ export default function StockSummaryPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <Can permission={CAP.inventory.purchase}>
-              <Link href="/inventory/direct-purchase/new" className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-[#3347B8] shadow-[0_8px_20px_-10px_rgba(0,0,0,0.45)] transition hover:bg-[#EEF1FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"><ShoppingCart className="h-4 w-4" />Direct Purchase</Link>
+              <Link href="/inventory/direct-purchase/new" className="rox-cta-pulse inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-[#3347B8] transition hover:bg-[#EEF1FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"><ShoppingCart className="h-4 w-4" />Direct Purchase</Link>
             </Can>
             <Can permission={CAP.inventory.create}>
               <Link href="/inventory/import-export"><Button variant="outline" className="gap-2"><Upload className="h-4 w-4" />Import</Button></Link>
@@ -458,7 +458,7 @@ function Card({ title, icon: Icon, action, children, bodyClassName, tight, class
   );
 }
 
-const cardCls = "rounded-3xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(20,30,80,0.04),0_14px_36px_-24px_rgba(20,30,80,0.22)]";
+const cardCls = "rounded-3xl bg-card border border-[#B3BFF6] shadow-[0_0_0_3px_rgba(67,97,238,0.06),0_12px_30px_-14px_rgba(67,97,238,0.4)]";
 
 const SIGNAL_TONE = {
   amber: "bg-amber-50 text-amber-600", sky: "bg-sky-50 text-sky-600", rose: "bg-rose-50 text-rose-600",
@@ -468,7 +468,7 @@ function SignalCard({ label, value, hint, icon: Icon, tone, href, hintTone }: {
   label: string; value: string; hint: string; icon: typeof Info; tone: keyof typeof SIGNAL_TONE; href?: string; hintTone?: "muted" | "danger" | "success";
 }) {
   const body = (
-    <div className={cn("flex h-full flex-col rounded-3xl border border-border/60 bg-card p-6 shadow-[0_1px_2px_rgba(20,30,80,0.04),0_14px_36px_-24px_rgba(20,30,80,0.22)] transition", href && "hover:-translate-y-0.5 hover:border-[#4361EE]/30")}>
+    <div className={cn("flex h-full flex-col rounded-3xl bg-card p-6 border border-[#B3BFF6] shadow-[0_0_0_3px_rgba(67,97,238,0.06),0_12px_30px_-14px_rgba(67,97,238,0.4)] transition", href && "hover:-translate-y-0.5 hover:border-[#4361EE]/60 hover:shadow-[0_0_0_4px_rgba(67,97,238,0.10),0_16px_34px_-14px_rgba(67,97,238,0.5)]")}>
       <div className="flex items-center justify-between gap-3">
         <p className="text-[12.5px] font-semibold text-muted-foreground">{label}</p>
         <span className={cn("grid h-10 w-10 place-items-center rounded-xl", SIGNAL_TONE[tone])}><Icon className="h-5 w-5" /></span>

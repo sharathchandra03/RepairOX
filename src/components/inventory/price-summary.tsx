@@ -8,6 +8,7 @@
      "Adjustments" box and use input controls (₹/% switch joined to the field), so
      they never look like the read-only figures below them. */
 import { Calculator } from "lucide-react";
+import { FormSectionCard } from "@/components/common/form-section-card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn, formatINR } from "@/lib/utils";
 
@@ -29,7 +30,9 @@ function AmountField({ value, onChange, unit, onUnit, ariaLabel }: {
           ))}
         </div>
       ) : (
-        <span className="grid w-8 shrink-0 place-items-center border-r border-input bg-muted/60 text-[12.5px] font-bold text-muted-foreground">₹</span>
+        <div className="flex w-[62px] shrink-0 items-stretch bg-[#4361EE]">
+          <span className="grid h-full w-full place-items-center text-[17px] font-bold leading-none text-white">₹</span>
+        </div>
       )}
       <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0" aria-label={ariaLabel}
         data-filled={String(value !== "" && value !== "0")}
@@ -70,12 +73,7 @@ export function PriceSummary({
 }) {
   const adv = Number(advance || 0);
   return (
-    <section className="overflow-hidden rounded-2xl border-[1.5px] border-border bg-card shadow-[0_1px_2px_rgba(20,30,80,0.04),0_10px_30px_-18px_rgba(20,30,80,0.22)]">
-      <div className="flex items-center gap-2.5 border-b border-border/70 px-5 py-3">
-        <span className="grid h-7 w-7 place-items-center rounded-lg bg-violet-50 text-violet-600 ring-1 ring-inset ring-violet-200/70"><Calculator className="h-3.5 w-3.5" /></span>
-        <h3 className="font-display text-[14px] font-bold">Price summary</h3>
-      </div>
-      <div className="space-y-4 p-4">
+    <FormSectionCard title="Price summary" icon={Calculator} tone="violet" bodyClassName="space-y-4 p-4">
         {/* What the user types */}
         <div className="space-y-2.5 rounded-xl border border-dashed border-[#B3BFF6]/80 bg-[#F5F7FF] p-3">
           <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#4361EE]">Adjustments</p>
@@ -116,7 +114,6 @@ export function PriceSummary({
             {adv > 0 && <Line label="Balance due" value={Math.max(0, totals.grandTotal - adv)} strong />}
           </div>
         )}
-      </div>
-    </section>
+    </FormSectionCard>
   );
 }

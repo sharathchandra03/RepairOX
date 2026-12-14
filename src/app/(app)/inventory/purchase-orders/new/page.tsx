@@ -9,7 +9,7 @@
    cost ledger keep working unchanged. Purchasing keys only (CAP.inventory.purchase);
    RLS on inventory_docs is the real boundary. Maths: lib/purchase-order.ts.
    ────────────────────────────────────────────────────────────────────────── */
-import { LineItemsCard, LineItemsEmpty } from "@/components/inventory/line-items-card";
+import { LineItemsCard, LineItemsEmpty, PurchaseLinesTable } from "@/components/inventory/line-items-card";
 import { GstinBadge, SupplierSummary, SupplierSummaryPlaceholder } from "@/components/inventory/supplier-summary";
 import { PriceSummary } from "@/components/inventory/price-summary";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +19,8 @@ import {
   Building2, Pencil, Settings2, BadgeCheck, AlertCircle, CalendarClock, ClipboardList, Mail, Phone, ShieldCheck, Download, FileText, MapPin, PackagePlus, Plus, Send, Save, Sparkles, Trash2, Truck, Upload,
 } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
-import { DetailHero, SummaryCard, ACCENT, type Accent } from "@/components/common/detail-page";
+import { FormSectionCard, type FormTone } from "@/components/common/form-section-card";
+import { DetailHero, SummaryCard } from "@/components/common/detail-page";
 import { NoPermission } from "@/components/common/no-permission";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
@@ -56,21 +57,9 @@ const today = () => new Date().toLocaleDateString("en-IN", { day: "2-digit", mon
 const inputCls = "h-[32px] w-full rounded-lg border border-input bg-card px-2 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15";
 const TH = "px-2 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]";
 
-/** Card used in the top half (one shared frame so the cards match; coloured accent strip + icon chip). */
-function HeadCard({ icon: Icon, title, action, children, className, accent = "blue", fill }: { icon: React.ComponentType<{ className?: string }>; title: string; action?: React.ReactNode; children: React.ReactNode; className?: string; accent?: Accent; /** Body is a column so its last child can grow (flex-1) to fill the card. */ fill?: boolean }) {
-  const a = ACCENT[accent];
-  return (
-    <section className={cn("group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-[1.5px] border-border bg-card shadow-[0_1px_2px_rgba(20,30,80,0.04),0_10px_30px_-18px_rgba(20,30,80,0.22)] transition hover:shadow-[0_1px_2px_rgba(20,30,80,0.05),0_16px_36px_-18px_rgba(20,30,80,0.3)]", className)}>
-      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", a.bar)} />
-      <div className="flex items-center justify-between gap-2 border-b border-border/70 px-5 py-3">
-        <h2 className="flex items-center gap-2.5 text-[12.5px] font-bold uppercase tracking-wider text-foreground">
-          <span className={cn("grid h-7 w-7 place-items-center rounded-lg", a.chip)}><Icon className="h-4 w-4" /></span>{title}
-        </h2>
-        {action}
-      </div>
-      <div className={cn("flex-1 p-5 text-[13px]", fill ? "flex flex-col gap-3" : "space-y-3")}>{children}</div>
-    </section>
-  );
+/** Card used in the top half: the shared bordered form section card. */
+function HeadCard({ icon, title, action, children, className, accent = "blue", fill }: { icon: React.ComponentType<{ className?: string }>; title: string; action?: React.ReactNode; children: React.ReactNode; className?: string; accent?: FormTone; /** Body is a column so its last child can grow (flex-1) to fill the card. */ fill?: boolean }) {
+  return <FormSectionCard title={title} icon={icon} tone={accent} action={action} className={className} bodyClassName={cn("p-5", fill ? "flex flex-col gap-3" : "space-y-3")}>{children}</FormSectionCard>;
 }
 function Avatar({ name, tone = "bg-[#EEF1FD] text-[#4361EE]" }: { name: string; tone?: string }) {
   return <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[16px] font-extrabold", tone)}>{(name || "?").trim().charAt(0).toUpperCase()}</span>;
@@ -166,12 +155,21 @@ export default function PurchaseOrderEditorPage() {
       itemId: it.id, name: it.name, qty, description: it.brandModel ?? "",
       hsn: it.hsnCode && it.hsnCode !== "—" ? it.hsnCode : "", uom: it.uom || "Piece",
       unitCost: it.costState === "configured" ? it.costPrice ?? 0 : 0, taxPct: Number(it.costTax ?? it.tax ?? 18),
+      ...(showSelling ? { sellPrice: it.sellingPrice ?? 0, sellTaxPct: Number(it.tax ?? 0) } : {}),
     };
   }
   function addItem(it: InventoryItem, qty = 1) {
     setLines((p) => (p.some((l) => l.itemId === it.id) ? (toast.error(`${it.name} is already on this PO`), p) : [...p, lineFrom(it, qty)]));
   }
   const patch = (i: number, v: Partial<Line>) => setLines((p) => p.map((l, idx) => (idx === i ? { ...l, ...v } : l)));
+  // "Add selling price" adds Selling price / GST / total columns; existing items are pre-filled from the inventory master.
+  const [showSellingFlag, setShowSelling] = useState(false);
+  const showSelling = showSellingFlag || lines.some((l) => l.sellPrice != null);
+  function toggleSelling() {
+    if (showSelling) { setShowSelling(false); setLines((p) => p.map(({ sellPrice, sellTaxPct, ...rest }) => rest as Line)); return; }
+    setShowSelling(true);
+    setLines((p) => p.map((l) => { const it = inventory.find((x) => x.id === l.itemId); return { ...l, sellPrice: l.sellPrice ?? it?.sellingPrice ?? 0, sellTaxPct: l.sellTaxPct ?? Number(it?.tax ?? 0) }; }));
+  }
 
   /** Repair-shop shortcut: every low / out-of-stock part (for this supplier when set) at its reorder quantity. */
   const lowStock = useMemo(() => stockItems.filter((i) => stockStatus(i) !== "in" && suggestedReorderQty(i) > 0 && (!vendor || !i.vendor || i.vendor === vendor.name)), [stockItems, vendor]);
@@ -259,10 +257,11 @@ export default function PurchaseOrderEditorPage() {
       value={{ label: "PO total (incl. GST)", amount: formatINR(done.total), icon: <IndianRupee className="h-5 w-5" /> }}
       actions={[
         { label: "View purchase order", sub: "Open the full record", Icon: PackageIcon, primary: true, onClick: () => router.push(`/inventory/docs/${encodeURIComponent(done.id)}`) },
-        { label: "Print PO", sub: "A4 copy / save as PDF", Icon: PrinterIcon, tone: "sky", onClick: () => window.open(`/print/inventory/${encodeURIComponent(done.id)}`, "_blank") },
-        { label: "View all POs", sub: "Back to the table", Icon: ClipboardListIcon, tone: "violet", onClick: () => router.push("/inventory/purchase-orders") },
-        { label: "Create another", sub: "Start a new PO", Icon: PlusIcon, tone: "emerald", onClick: () => { setDone(null); router.push("/inventory/purchase-orders/new"); if (!editing) window.location.reload(); } },
+        { label: "View all POs", sub: "Back to the table", Icon: ClipboardListIcon, role: "list", onClick: () => router.push("/inventory/purchase-orders") },
+        { label: "Create another", sub: "Start a new PO", Icon: PlusIcon, role: "new", onClick: () => { setDone(null); router.push("/inventory/purchase-orders/new"); if (!editing) window.location.reload(); } },
       ]}
+      share={{ printUrl: `/print/inventory/${encodeURIComponent(done.id)}`, subject: `Purchase Order ${done.id}`, phone: vendor?.phone, email: vendor?.email || vendor?.contactEmail,
+        message: `Purchase Order ${done.id}\nSupplier: ${done.vendor}\nItems: ${done.items} · Total ${formatINR(done.total)} (incl. GST)` }}
     />
   );
   if (!canPurchase) return <NoPermission subtitle="Creating purchase orders needs the Manage Purchases permission." />;
@@ -359,9 +358,9 @@ export default function PurchaseOrderEditorPage() {
       {/* ── BOTTOM HALF: items + notes + totals ────────────────────────── */}
       <LineItemsCard
         count={lines.length}
-        units={lines.reduce((n, l) => n + (Number(l.qty) || 0), 0)}
-        total={totals.subtotal}
-        search={<>{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" autoFocus={false} onSelect={(it) => addItem(it)} onAddInventory={canCreateItem ? (t) => { setAddName(t); setAddOpen(true); } : undefined} placeholder="Search inventory by part name, SKU or HSN…" />}</>}
+        sellingOn={showSelling}
+        onToggleSelling={toggleSelling}
+        search={<>{addOpen ? <div className="h-8" aria-hidden /> : <InventorySearchBox compact blueFocus kind="part" autoFocus={false} onSelect={(it) => addItem(it)} onAddInventory={canCreateItem ? (t) => { setAddName(t); setAddOpen(true); } : undefined} placeholder="Search inventory by part name or SKU…" />}</>}
         actions={<>
           {canCreateItem && <Button size="sm" variant="outline" className="gap-1.5 border-white bg-white font-bold text-[#4361EE] shadow-[0_6px_16px_-8px_rgba(10,20,80,0.6)] hover:bg-[#EEF1FD] hover:text-[#3450D8]" onClick={() => { setAddName(""); setAddOpen(true); }}><Plus className="h-3.5 w-3.5" />New inventory item</Button>}
           <Button size="sm" variant="outline" className="gap-1.5" onClick={downloadTemplate}><Download className="h-3.5 w-3.5" />Excel Template</Button>
@@ -372,61 +371,16 @@ export default function PurchaseOrderEditorPage() {
           </Button>
         </>}
       >
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[1080px] table-fixed text-[13px]">
-            <colgroup>
-              <col style={{ width: 36 }} /><col style={{ width: "20%" }} /><col style={{ width: "14%" }} /><col style={{ width: 90 }} />
-              <col style={{ width: 76 }} /><col style={{ width: 80 }} /><col style={{ width: 70 }} /><col style={{ width: 104 }} />
-              <col style={{ width: 80 }} /><col style={{ width: 104 }} /><col style={{ width: 92 }} /><col style={{ width: 108 }} /><col style={{ width: 40 }} />
-            </colgroup>
-            <thead>
-              <tr className="bg-[#EEF1FD] text-left">
-                <th className={TH}>#</th><th className={TH}>Item</th><th className={TH}>Description</th><th className={TH}>HSN/SAC</th>
-                <th className={cn(TH, "text-center")}>Qty</th><th className={TH}>Unit</th><th className={cn(TH, "text-center")}>In stock</th>
-                <th className={cn(TH, "text-right")}>Unit cost</th><th className={cn(TH, "text-center")}>GST %</th>
-                <th className={cn(TH, "text-right")}>Before tax</th><th className={cn(TH, "text-right")}>Tax</th><th className={cn(TH, "text-right")}>Total</th><th />
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l, i) => {
-                const it = inventory.find((x) => x.id === l.itemId);
-                const t = totals.lines[i];
-                const bad = !(Number.isInteger(l.qty) && l.qty > 0);
-                return (
-                  <tr key={l.itemId} className="border-t border-border align-middle transition-colors even:bg-muted/20 hover:bg-[#EEF1FD]/50">
-                    <td className="px-2 py-2 text-[12px] font-semibold text-muted-foreground">{i + 1}</td>
-                    <td className="px-2 py-2"><p className="truncate font-semibold" title={l.name}>{l.name}</p><p className="truncate font-mono text-[11px] text-muted-foreground">{l.itemId}</p></td>
-                    <td className="px-2 py-2"><input value={l.description ?? ""} onChange={(e) => patch(i, { description: e.target.value })} placeholder="Grade, colour…" className={inputCls} /></td>
-                    <td className="px-2 py-2"><input value={l.hsn ?? ""} onChange={(e) => patch(i, { hsn: e.target.value })} className={cn(inputCls, "font-mono")} /></td>
-                    <td className="px-2 py-2"><input inputMode="numeric" value={l.qty || ""} onChange={(e) => patch(i, { qty: Number(e.target.value.replace(/[^0-9]/g, "")) })} className={cn(inputCls, "text-center tabular-nums", bad && "border-rose-400")} /></td>
-                    <td className="px-2 py-2"><input value={l.uom ?? ""} onChange={(e) => patch(i, { uom: e.target.value })} className={inputCls} /></td>
-                    <td className="px-2 py-2 text-center tabular-nums text-muted-foreground">{it ? availableStock(it) : "—"}</td>
-                    <td className="px-2 py-2"><input inputMode="decimal" value={l.unitCost || ""} placeholder="0" onChange={(e) => patch(i, { unitCost: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 })} className={cn(inputCls, "text-right tabular-nums")} /></td>
-                    <td className="px-2 py-2"><Select className="h-[32px]" value={String(l.taxPct)} onChange={(e) => patch(i, { taxPct: Number(e.target.value) })} options={[...new Set([...GST_RATES, l.taxPct])].map((r) => ({ label: `${r}%`, value: String(r) }))} /></td>
-                    <td className="px-2 py-2 text-right tabular-nums">{formatINR(t?.taxable ?? 0)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{formatINR(t?.tax ?? 0)}</td>
-                    <td className="px-2 py-2 text-right font-bold tabular-nums">{formatINR(t?.total ?? 0)}</td>
-                    <td className="px-1 py-2 text-center"><button onClick={() => setLines((p) => p.filter((_, idx) => idx !== i))} aria-label={`Remove ${l.name}`} className="text-muted-foreground hover:text-rose-600"><Trash2 className="h-4 w-4" /></button></td>
-                  </tr>
-                );
-              })}
-              {lines.length === 0 && (
-                <tr><td colSpan={13}>
-                  <LineItemsEmpty hint="Search inventory above, add your low-stock parts, or upload an Excel file." action={lowStock.length > 0 ? <Button size="sm" className="gap-1.5" onClick={addLowStock}><Sparkles className="h-3.5 w-3.5" />Add {lowStock.length} low-stock parts</Button> : undefined} />
-                </td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <PurchaseLinesTable
+          lines={lines} inventory={inventory} lineTotals={totals.lines} patch={patch}
+          remove={(i) => setLines((p) => p.filter((_, idx) => idx !== i))} showSelling={showSelling}
+          empty={<LineItemsEmpty hint="Search inventory above, add your low-stock parts, or upload an Excel file." action={lowStock.length > 0 ? <Button size="sm" className="gap-1.5" onClick={addLowStock}><Sparkles className="h-3.5 w-3.5" />Add {lowStock.length} low-stock parts</Button> : undefined} />}
+        />
       </LineItemsCard>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px]">
         {/* Extra charges + terms + comment, all visible, filling the height of the summary */}
-        <section className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-[1.5px] border-border bg-card shadow-card"><span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", ACCENT.amber.bar)} />
-          <div className="flex items-center gap-2.5 border-b border-border/70 px-5 py-3">
-            <span className={cn("grid h-7 w-7 place-items-center rounded-lg", ACCENT.amber.chip)}><FileText className="h-3.5 w-3.5" /></span>
-            <h3 className="font-display text-[14px] font-bold">Charges &amp; notes</h3>
-          </div>
+        <FormSectionCard title="Charges & notes" icon={FileText} tone="amber" uppercase={false} bodyClassName="flex flex-1 flex-col">
           <div className="flex flex-1 flex-col gap-4 p-4 pl-5">
             {/* Extra charges */}
             <div className="rounded-xl border border-border">
@@ -458,7 +412,7 @@ export default function PurchaseOrderEditorPage() {
               </div>
             </div>
           </div>
-        </section>
+        </FormSectionCard>
         <PriceSummary
           totals={totals}
           gstSplit={gstSplit}
@@ -471,7 +425,7 @@ export default function PurchaseOrderEditorPage() {
         />
       </div>
       <AddVendorModal open={vendorOpen} onClose={() => setVendorOpen(false)} onSaved={(v) => setVendorName(v.name)} />
-      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} purchase onCreated={(item, buy) => { addItem(item, buy?.qty || 1); if (buy?.unitCost) setLines((p) => p.map((l) => (l.itemId === item.id ? { ...l, unitCost: buy.unitCost } : l))); setAddOpen(false); }} />
+      <AddInventoryModal open={addOpen} onClose={() => setAddOpen(false)} initialName={addName} supplierName={vendorName} onSupplierChange={setVendorName} purchase onCreated={(item, buy) => { addItem(item, buy?.qty || 1); if (buy?.unitCost) setLines((p) => p.map((l) => (l.itemId === item.id ? { ...l, unitCost: buy.unitCost } : l))); setAddOpen(false); }} />
       {/* Action bar (sits at the end of the page, not pinned) */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[#4361EE]/20 bg-card px-5 py-3 shadow-card">
         <div className="flex items-center gap-4 text-[13px]">
