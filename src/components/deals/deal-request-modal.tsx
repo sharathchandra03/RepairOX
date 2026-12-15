@@ -136,15 +136,15 @@ export function DealRequestModal({
           >
             <div className="relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_32px_80px_-20px_rgba(20,30,80,0.3)]">
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-border px-5 py-4">
+              <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] text-white shadow-[0_4px_14px_-6px_rgba(43,63,168,0.6)]">
                 <div className="flex items-center gap-2.5">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE]"><BadgePercent className="h-4.5 w-4.5" /></span>
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/30"><BadgePercent className="h-4.5 w-4.5" /></span>
                   <div>
                     <h2 className="font-display text-base font-bold tracking-tight">{resubmit ? "Revise Discount Request" : "Discount Request"}</h2>
-                    <p className="text-[12px] text-muted-foreground">{lead.leadNo} · {lead.name || "Lead"}{resubmit ? ` · revision ${(deal?.revision ?? 1) + 1}` : ""}</p>
+                    <p className="text-[12px] font-medium text-white/80">{lead.leadNo} · {lead.name || "Lead"}{resubmit ? ` · revision ${(deal?.revision ?? 1) + 1}` : ""}</p>
                   </div>
                 </div>
-                <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Close"><X className="h-4 w-4" /></button>
+                <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg border border-white/30 bg-white/10 text-white transition hover:bg-white/25" aria-label="Close"><X className="h-4 w-4" /></button>
               </div>
 
               {/* Body */}

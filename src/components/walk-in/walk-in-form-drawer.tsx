@@ -16,6 +16,7 @@
    than creating any parallel data source.
    ────────────────────────────────────────────────────────────────────────── */
 
+import { AddDeviceButton, DeviceNumberChip } from "@/components/common/device-cards";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -375,19 +376,19 @@ export function WalkInFormDrawer({
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-start justify-between gap-3 border-b border-border p-5">
-                <div className="flex items-start gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60"><UserPlus className="h-5 w-5" /></span>
+              <div className="flex items-center justify-between gap-3 px-6 py-5 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] text-white shadow-[0_4px_14px_-6px_rgba(43,63,168,0.6)]">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/30 shadow-sm"><UserPlus className="h-5 w-5" /></span>
                   <div>
                     <h2 className="font-display text-lg font-bold tracking-tight">{isEdit ? `Edit ${walkIn?.walkInNumber || "Walk-In"}` : "New Walk-In"}</h2>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">Quick entry — capture the essentials and save.</p>
+                    <p className="mt-0.5 text-[12px] font-medium text-white/80">Quick entry — capture the essentials and save.</p>
                   </div>
                 </div>
-                <button onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Close"><X className="h-4 w-4" /></button>
+                <button onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/30 bg-white/10 text-white transition hover:bg-white/25" aria-label="Close"><X className="h-4 w-4" /></button>
               </div>
 
               {/* Body — scrolls independently. */}
-              <div className="flex-1 overflow-y-auto p-5">
+              <div className="flex-1 overflow-y-auto bg-[#F7F9FF] px-6 pb-6 pt-7">
                 <div className="space-y-6">
         {/* ── Panel 1 — Walk-In Details ── */}
         <section className="space-y-4">
@@ -628,9 +629,7 @@ export function WalkInFormDrawer({
                   >
                     <div className="flex items-center justify-between">
                       <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
-                        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#EEF1FD] text-[10px] font-bold text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60">
-                          {i + 1}
-                        </span>
+                        <DeviceNumberChip index={i} className="h-6 w-6 text-[10px]" />
                         Device {i + 1}
                       </span>
                       {/* Device 1 has no remove — it is the anchor (spec §10). */}
@@ -753,13 +752,7 @@ export function WalkInFormDrawer({
               })}
 
               {/* + Add Device — appends a fresh Device Card (spec §3). */}
-              <button
-                type="button"
-                onClick={addDevice}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[#B3BFF6] px-3 py-2 text-[12px] font-semibold text-[#4361EE] transition hover:bg-[#EEF1FD]"
-              >
-                <Plus className="h-4 w-4" /> Add Device
-              </button>
+              <AddDeviceButton onClick={addDevice} count={devices.length} />
             </div>
           </div>
 

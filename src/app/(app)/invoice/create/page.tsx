@@ -1,4 +1,5 @@
 "use client";
+import { AddDeviceButton, EditingFlash } from "@/components/common/device-cards";
 import { IssueSelector } from "@/components/common/issue-selector";
 import { RSelect } from "@/components/ui/rselect";
 import { AddCategoryDialog } from "@/components/wizard/category-wheel";
@@ -57,7 +58,7 @@ const STEPS = [
   { id: 1, label: "Customer", icon: User },
   { id: 2, label: "Job Details", icon: Package },
   { id: 3, label: "Inventory & Pricing", icon: IndianRupee },
-  { id: 4, label: "Notes", icon: StickyNote },
+  { id: 4, label: "Notes & Review", icon: StickyNote },
   { id: 5, label: "Complete", icon: Sparkles },
 ];
 
@@ -247,6 +248,7 @@ function InvoiceWizard() {
   // Deep link from the View Invoice page: ?edit=<id>&section=<customer|billing|items|tax|terms>
   // opens the form directly at the step/block that holds that section.
   const sectionParam = searchParams.get("section");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [step, setStep] = useState(() => (editId && sectionParam && SECTION_STEP[sectionParam]) || 1);
   const [form, setForm] = useState<InvoiceFormData>(DEFAULT_FORM);
   // Coming back from "Purchase Inventory": the form, step and draft id are restored exactly as they were left.
@@ -1031,11 +1033,8 @@ function InvoiceWizard() {
           <Save className="h-3.5 w-3.5" /> {savingDraft ? "Saving…" : "Save Draft"}
         </Button>
         {step === 4 && (
-          <Button size="sm" onClick={handleSubmit}>
-            <Save className="h-3.5 w-3.5" /> {(() => {
-                  const noun = form.details.documentType === "proforma" ? "Proforma" : "Invoice";
-                  return isEdit ? `Save ${noun}` : `Create ${noun}`;
-                })()}
+          <Button size="sm" onClick={() => setPreviewOpen((v) => !v)} aria-pressed={previewOpen}>
+            <Printer className="h-3.5 w-3.5" /> {previewOpen ? "Hide Preview" : "Print Preview"}
           </Button>
         )}
         <button onClick={() => attemptNav("/invoice")} className="grid h-9 w-9 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8]" aria-label="Close">
@@ -1115,7 +1114,7 @@ function InvoiceWizard() {
             )}
             {step === 3 && <StepPricing form={form} updateForm={updateForm} totals={totals} onNext={goNext} onPurchaseInventory={goPurchaseInventory}
               nextLabel={form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1 ? `Next Device (${form.activeDeviceIndex + 2}/${form.devices.length})` : "Next"} />}
-            {step === 4 && <StepNotes form={form} updateForm={updateForm} totals={totals} isEdit={isEdit} printData={printData} />}
+            {step === 4 && <StepNotes form={form} updateForm={updateForm} totals={totals} isEdit={isEdit} printData={printData} previewOpen={previewOpen} onSubmit={handleSubmit} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -2294,6 +2293,12 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
                   >
                     <span className={cn("grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold", isActive ? "bg-white/20 text-white" : "bg-muted text-muted-foreground")}>{idx + 1}</span>
                     <span className="max-w-[100px] truncate">{label}</span>
+                    {isActive && form.devices.length > 1 && (
+                      <span className="relative ml-0.5 flex h-2 w-2" title="Editing this device">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70 motion-reduce:animate-none" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+                      </span>
+                    )}
                   </button>
                   {form.devices.length > 1 && (
                     <button type="button" onClick={() => removeDevice(idx)} className="grid h-5 w-5 place-items-center rounded-full text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition">
@@ -2304,12 +2309,13 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
               );
             })}
             </div>
-            <Button size="sm" className="shrink-0" onClick={addDevice}><Plus className="h-3.5 w-3.5" /> Add Device</Button>
+            <AddDeviceButton size="sm" onClick={addDevice} count={form.devices.length} />
           </div>
         </div>
         )}
         {/* Active Device Form */}
-        <div className={section === "inventory" ? "space-y-2.5" : "px-6 pt-3 pb-3 sm:px-8 space-y-2.5"}>
+        <div className={section === "inventory" ? "space-y-2.5" : "relative px-6 pt-3 pb-3 sm:px-8 space-y-2.5"}>
+          {section !== "inventory" && form.devices.length > 1 && <EditingFlash key={activeDevice.id} />}
           {section !== "inventory" && (<>
           {/* Device Details */}
           <div>
@@ -3018,13 +3024,13 @@ function LivePrintPreview({ data }: { data: PrintDocumentData | null }) {
     </div>
   );
 }
-function StepNotes({ form, updateForm, totals, isEdit, printData }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: Parameters<typeof StepReview>[0]["totals"]; isEdit: boolean; printData: PrintDocumentData | null }) {
+function StepNotes({ form, updateForm, totals, isEdit, printData, previewOpen, onSubmit }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: Parameters<typeof StepReview>[0]["totals"]; isEdit: boolean; printData: PrintDocumentData | null; previewOpen: boolean; onSubmit: () => void }) {
   const n = form.notes;
   const { settings } = useStoreSettings();
   const set = (k: keyof typeof n, v: string) => updateForm((f) => ({ ...f, notes: { ...f.notes, [k]: v } }));
   const dflt = (k: "terms" | "slogan" | "footer", v?: string) => (v !== undefined && v !== n[k] ? () => set(k, v) : undefined);
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_470px] lg:items-start">
+    <div className={cn("grid grid-cols-1 gap-6 lg:items-start", previewOpen ? "lg:grid-cols-[minmax(0,1fr)_470px]" : "mx-auto max-w-4xl")}>
       <div className="min-w-0 space-y-6">
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
           <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-4 text-white sm:px-6">
@@ -3055,9 +3061,17 @@ function StepNotes({ form, updateForm, totals, isEdit, printData }: { form: Invo
             </div>
           </div>
         </div>
-        <StepReview form={form} totals={totals} isEdit={isEdit} />
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start">
+          <div className="min-w-0 flex-1"><StepReview form={form} totals={totals} isEdit={isEdit} /></div>
+          <Button size="md" onClick={onSubmit} className="h-[66px] shrink-0 rounded-2xl px-6 text-[14px]">
+            <Save className="h-4 w-4" /> {(() => {
+              const noun = form.details.documentType === "proforma" ? "Proforma" : "Invoice";
+              return isEdit ? `Save ${noun}` : `Create ${noun}`;
+            })()}
+          </Button>
+        </div>
       </div>
-      <div className="lg:sticky lg:top-[72px]"><LivePrintPreview data={printData} /></div>
+      {previewOpen && <div className="lg:sticky lg:top-[72px]"><LivePrintPreview data={printData} /></div>}
     </div>
   );
 }

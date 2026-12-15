@@ -524,21 +524,21 @@ export function AddCompanyModal({
             >
 
               {/* ── Header ── */}
-              <div className="flex items-center justify-between border-b border-border px-6 py-4">
+              <div className="flex items-center justify-between px-6 py-5 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] text-white shadow-[0_4px_14px_-6px_rgba(43,63,168,0.6)]">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE]">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/30 shadow-sm">
                     <Building2 className="h-5 w-5" />
                   </span>
                   <div>
                     <h2 className="font-display text-lg font-bold tracking-tight">Add Company</h2>
-                    <p className="text-[12px] text-muted-foreground">
+                    <p className="text-[12px] font-medium text-white/80">
                       Create a business profile linked to contacts, deals, invoices, tickets and activities.
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={onClose}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/30 bg-white/10 text-white transition hover:bg-white/25"
                   aria-label="Close"
                 >
                   <X className="h-4 w-4" />

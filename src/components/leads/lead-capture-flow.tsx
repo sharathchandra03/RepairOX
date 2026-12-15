@@ -15,6 +15,7 @@
    "Add Lead" and "Edit Lead" — one structured form, no duplicate systems.
    ────────────────────────────────────────────────────────────────────────── */
 
+import { AddDeviceButton, DeviceNumberChip, EditingBadge, EditingFlash } from "@/components/common/device-cards";
 import { BACK_TONE_CLASS } from "@/components/common/back-pill";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -399,20 +400,23 @@ function DeviceCard({
   const collapsible = total > 1;
 
   return (
-    <div className={cn("overflow-hidden rounded-xl border bg-muted/20 transition-colors", expanded ? "border-[#4361EE]/30" : "border-border")}>
+    <div className={cn("relative overflow-hidden rounded-xl border bg-muted/20 transition-colors", expanded ? "border-[#4361EE]/30" : "border-border")}>
+      {/* One-shot ring when this device is opened for editing */}
+      {collapsible && expanded && <EditingFlash />}
       {/* Header — click to expand/collapse when there are multiple devices. */}
       <div
         className={cn(
           "flex items-center justify-between gap-2 px-4 py-3",
           collapsible && "cursor-pointer select-none",
           collapsible && !expanded && "hover:bg-muted/40",
+          collapsible && expanded && "bg-gradient-to-r from-[#EEF1FD] to-transparent",
         )}
         onClick={collapsible ? onToggle : undefined}
         role={collapsible ? "button" : undefined}
         aria-expanded={collapsible ? expanded : undefined}
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-indigo-100 text-[10px] font-bold text-indigo-700">{index + 1}</span>
+          <DeviceNumberChip index={index} className="h-6 w-6 text-[10px]" />
           {collapsible && !expanded ? (
             /* Collapsed summary: device name + repair/part + issues + estimate */
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
@@ -423,9 +427,12 @@ function DeviceCard({
               </span>
             </span>
           ) : (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {total > 1 ? `Device ${index + 1}` : "Device"}
-            </span>
+            <>
+              <span className={cn("text-[11px] font-semibold uppercase tracking-wider", total > 1 ? "text-[#3351E0]" : "text-muted-foreground")}>
+                {total > 1 ? `Device ${index + 1}` : "Device"}
+              </span>
+              {total > 1 && <EditingBadge />}
+            </>
           )}
         </span>
 
@@ -1181,15 +1188,15 @@ function FlowInner({ onClose, editLead, onSaved, prefill }: { onClose: () => voi
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-start justify-between gap-3 border-b border-border p-5">
-            <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60"><UserPlus className="h-5 w-5" /></span>
+          <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-6 py-5 text-white shadow-[0_4px_14px_-6px_rgba(43,63,168,0.6)]">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/30 shadow-sm"><UserPlus className="h-5 w-5" /></span>
               <div>
                 <h2 className="font-display text-lg font-bold tracking-tight">{isEdit ? `Edit ${editLead?.leadNo}` : "New Lead"}</h2>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">{isEdit ? "Update lead details — Lead ID, date & time stay fixed." : "Capture in any order — jump between steps freely."}</p>
+                <p className="mt-0.5 text-[12px] font-medium text-white/80">{isEdit ? "Update lead details — Lead ID, date & time stay fixed." : "Capture in any order — jump between steps freely."}</p>
               </div>
             </div>
-            <button onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Close"><X className="h-4 w-4" /></button>
+            <button onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/30 bg-white/10 text-white transition hover:bg-white/25" aria-label="Close"><X className="h-4 w-4" /></button>
           </div>
 
           {/* Clickable stepper (free navigation) */}
@@ -1478,13 +1485,7 @@ function FlowInner({ onClose, editLead, onSaved, prefill }: { onClose: () => voi
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={addDevice}
-                      className="flex items-center gap-1.5 rounded-xl border border-dashed border-[#4361EE]/40 bg-[#EEF1FD]/40 px-3 py-2 text-[12.5px] font-semibold text-[#4361EE] transition hover:bg-[#EEF1FD]"
-                    >
-                      <Plus className="h-4 w-4" /> Add another device
-                    </button>
+                    <AddDeviceButton onClick={addDevice} label="Add another device" count={devices.length} />
                     {devices.length > 1 && devicesEstimateTotal != null && (
                       <span className="text-[12px] text-muted-foreground">
                         {devices.length} devices · Total estimate{" "}

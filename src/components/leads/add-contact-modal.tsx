@@ -383,16 +383,16 @@ export function AddContactModal({
           >
             <div className="relative flex h-[90vh] w-[95vw] max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_32px_80px_-20px_rgba(20,30,80,0.25)]">
               {/* ─── Header ─── */}
-              <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-gradient-to-r from-card to-[#EEF1FD]/30">
+              <div className="flex items-center justify-between px-6 py-5 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] text-white shadow-[0_4px_14px_-6px_rgba(43,63,168,0.6)]">
                 <div>
                   <h2 className="font-display text-xl font-bold tracking-tight">Add Contact</h2>
-                  <p className="mt-0.5 text-[13px] text-muted-foreground">
+                  <p className="mt-0.5 text-[13px] font-medium text-white/80">
                     Create a new contact linked to your CRM pipeline.
                   </p>
                 </div>
                 <button
                   onClick={onClose}
-                  className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                  className="grid h-9 w-9 place-items-center rounded-xl border border-white/30 bg-white/10 text-white transition hover:bg-white/25"
                   aria-label="Close"
                 >
                   <X className="h-4 w-4" />

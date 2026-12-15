@@ -10,8 +10,10 @@ import {
   FileText, Plus, Search, User, UserPlus, Building2, Sparkles,
   ArrowLeft, RotateCcw, Trash2, Package, AlertTriangle, Minus,
   Shield, ChevronDown, StickyNote, CircleDot, ClipboardList, Clock,
-  IndianRupee, Zap, BarChart3, Store as StoreIcon, Link2,
+  IndianRupee, Zap, BarChart3, Store as StoreIcon, Link2, ImagePlus,
 } from "lucide-react";
+import { InfoHint } from "@/components/ui/info-hint";
+import { AddDeviceButton, DeviceSummaryCard, EditingBanner, EditingFlash } from "@/components/common/device-cards";
 import { WizardShell } from "@/components/wizard/wizard-shell";
 import { CategoryWheel, AddCategoryDialog } from "@/components/wizard/category-wheel";
 import { CreationSuccess } from "@/components/ui/creation-success";
@@ -652,9 +654,9 @@ function NewTicketWizard() {
   // `activeDeviceIndex` is reset to 0 whenever we leave a device-scoped step,
   // so a leftover index from a previous step never leaks forward.
   // Device-scoped steps (walked per-device with multiple devices): Device
-  // Details (4), Job Details (5), Parts (6), QC (8). Customer is now step 2
-  // (before Category), so the device-scoped steps shifted up by one.
-  const DEVICE_SCOPED_STEPS = [4, 5, 6, 8];
+  // & Job Details (4), Parts & Quote (5), QC (6). Quote was merged into Parts and
+  // Job Details into Device, so the flow is 8 steps.
+  const DEVICE_SCOPED_STEPS = [4, 5, 6];
   const next = () => {
     if (DEVICE_SCOPED_STEPS.includes(step) && data.devices.length > 1 && data.activeDeviceIndex < data.devices.length - 1) {
       setData((prev) => ({ ...prev, activeDeviceIndex: prev.activeDeviceIndex + 1 }));
@@ -663,7 +665,7 @@ function NewTicketWizard() {
     if (DEVICE_SCOPED_STEPS.includes(step)) {
       setData((prev) => ({ ...prev, activeDeviceIndex: 0 }));
     }
-    setStep((s) => Math.min(s + 1, 10));
+    setStep((s) => Math.min(s + 1, 7));
   };
   const back = () => {
     if (DEVICE_SCOPED_STEPS.includes(step) && data.devices.length > 1 && data.activeDeviceIndex > 0) {
@@ -692,7 +694,7 @@ function NewTicketWizard() {
   // Jumping into a device-scoped step always starts at device 1, consistent
   // with Next/Back.
   const goToStep = (target: number) => {
-    const clamped = Math.min(Math.max(1, target), 10);
+    const clamped = Math.min(Math.max(1, target), 7);
     if (DEVICE_SCOPED_STEPS.includes(clamped) && clamped !== step) {
       setData((prev) => ({ ...prev, activeDeviceIndex: 0 }));
     }
@@ -1265,10 +1267,10 @@ function NewTicketWizard() {
           ? `Edit ${isEstimateMode ? "Estimate" : "Ticket"} ${tickets.find((t) => t.id === editId)?.ticketNo ?? editId}`
           // On the final Confirmation step in estimate mode, relabel the big
           // heading "Estimate Confirmation" (matches the Create Estimate CTA).
-          : (isEstimateMode && step === 10 ? "Estimate Confirmation" : titleFor(step))}
+          : (isEstimateMode && step === 7 ? "Photos & Estimate Confirmation" : titleFor(step))}
         subtitle={isEdit
           ? `Update ${isEstimateMode ? "estimate" : "ticket"} details below.`
-          : (isEstimateMode && step === 10 ? "Verify all details before creating the estimate." : subtitleFor(step))}
+          : (isEstimateMode && step === 7 ? "Add photos, then verify all details before creating the estimate." : subtitleFor(step))}
         isEdit={isEdit}
         footer={isEdit ? (
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
@@ -1278,7 +1280,7 @@ function NewTicketWizard() {
             <Button size="md" onClick={handleSave}>
               Save Changes
             </Button>
-            <Button variant="outline" size="md" onClick={next} disabled={step >= 10}>
+            <Button variant="outline" size="md" onClick={next} disabled={step >= 7}>
               {DEVICE_SCOPED_STEPS.includes(step) && data.devices.length > 1 && data.activeDeviceIndex < data.devices.length - 1
                 ? <>Next Device ({data.activeDeviceIndex + 2}/{data.devices.length})</>
                 : <>Next</>} <ArrowRight className="h-4 w-4" />
@@ -1286,7 +1288,7 @@ function NewTicketWizard() {
           </div>
         ) : undefined}
       >
-        <div className={cn("mx-auto", step === 8 ? "max-w-6xl" : (step === 2 || step === 3 || step === 4 || step === 5) ? "max-w-5xl" : "max-w-3xl")}>
+        <div className={cn("mx-auto", step === 6 ? "max-w-6xl" : (step === 2 || step === 3 || step === 4 || step === 7) ? "max-w-5xl" : "max-w-3xl")}>
           {step === 1 && (
             <ProcessSelector
               value={data.process}
@@ -1335,13 +1337,24 @@ function NewTicketWizard() {
               isEdit={isEdit}
             />
           )}
-          {step === 4 && <DeviceForm data={data} setData={setData} onNext={next} isEdit={isEdit} />}
-          {step === 5 && <JobDetailsForm data={data} setData={setData} onNext={next} isEdit={isEdit} />}
-          {step === 6 && <PartsAssignment data={data} setData={setData} onNext={next} isEdit={isEdit} />}
-          {step === 7 && <QuoteSummary data={data} setData={setData} onNext={next} isEdit={isEdit} />}
-          {step === 8 && <QCForm data={data} setData={setData} onNext={next} isEdit={isEdit} />}
-          {step === 9 && <UploadStep data={data} setData={setData} onNext={next} isEdit={isEdit} ticketId={editId} />}
-          {step === 10 && <ConfirmationStep onSubmit={handleSubmit} isEdit={isEdit} data={data} isEstimate={isEstimateMode} />}
+          {step === 4 && (
+            <DeviceForm
+              data={data}
+              setData={setData}
+              onNext={next}
+              isEdit={isEdit}
+              after={
+                <JobDetailsForm
+                  key={data.devices[data.activeDeviceIndex]?.id}
+                  data={data}
+                  setData={setData}
+                />
+              }
+            />
+          )}
+          {step === 5 && <PartsAssignment data={data} setData={setData} onNext={next} isEdit={isEdit} />}
+          {step === 6 && <QCForm data={data} setData={setData} onNext={next} isEdit={isEdit} />}
+          {step === 7 && <PhotosConfirmStep data={data} setData={setData} onSubmit={handleSubmit} isEdit={isEdit} ticketId={editId} isEstimate={isEstimateMode} />}
         </div>
       </WizardShell>
 
@@ -1617,13 +1630,10 @@ function titleFor(step: number) {
     "What would you like to do today?",
     "Customer Information",
     "Select Your Category",
-    "Device Details",
-    "Job Details",
-    "Assign Items / Parts to Service",
-    "Quotation Summary",
+    "Device & Job Details",
+    "Parts & Quotation",
     "Pre-Quality Check",
-    "Device Photos",
-    "Ticket Confirmation",
+    "Photos & Confirmation",
   ][step - 1];
 }
 function subtitleFor(step: number) {
@@ -1631,13 +1641,10 @@ function subtitleFor(step: number) {
     "Choose a process to get started. We'll handle the rest.",
     "Find an existing customer, or add a new one.",
     "What kind of device is it?",
-    "Capture brand, model and identifiers.",
-    "Capture job type, priority and repair notes.",
-    "Add spare parts and services consumed.",
-    "Review the estimate before approval.",
+    "Capture the device, its identifiers and the repair job.",
+    "Add spare parts and services, and review what the customer pays.",
     "Mark each checkpoint as Pass, Fail or Skip.",
-    "Take or upload up to 3 photos of the device (max 1 MB each).",
-    "Verify all details before creating the ticket.",
+    "Add up to 3 device photos, then verify and create the ticket.",
   ][step - 1];
 }
 
@@ -1770,8 +1777,8 @@ function AddTicketOptionDialog({
   );
 }
 
-/* ---------------- Step 4: Device Details (Simplified) ---------------- */
-function DeviceForm({ data, setData, onNext, isEdit }: any) {
+/* ---------------- Step 4: Device & Job Details ---------------- */
+function DeviceForm({ data, setData, onNext, isEdit, after }: any) {
   const { brands, deviceModels, addBrand, addDeviceModel, assignedByOptions, addAssignedByOption, assignedToOptions, addAssignedToOption } = useStore();
   // "+ Add Person" is gated on permission to manage the Assigned By/To master
   // (the Settings › Tickets list). Users without it can still select existing.
@@ -2067,81 +2074,49 @@ function DeviceForm({ data, setData, onNext, isEdit }: any) {
             const brandModel = [dev.device.brand, dev.device.model].filter(Boolean).join(" ");
             const summary = brandModel || "Untitled Device";
             const catLabel = dev.category ? categoryLabel(dev.category) : "";
-            const issue = [catLabel && `Category: ${catLabel}`, dev.job.issue || dev.job.description || ""].filter(Boolean).join(" · ");
             const imeiSnippet = dev.device.imei ? `${dev.device.imeiType === "serial" ? "SN" : "IMEI"}: …${dev.device.imei.slice(-4)}` : "";
             const hasMinInfo = !!(dev.device.brand && dev.device.model);
             return (
-              <motion.div
+              <DeviceSummaryCard
                 key={dev.id}
-                role="listitem"
-                layout
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2 }}
-                className="group flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all hover:border-[#B3BFF6] hover:shadow-card"
-              >
-                <span className={cn(
-                  "grid h-8 w-8 shrink-0 place-items-center rounded-xl text-[13px] font-bold transition-colors",
-                  hasMinInfo ? "bg-[#EEF1FD] text-[#4361EE]" : "bg-amber-50 text-amber-600"
-                )}>
-                  {idx + 1}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => switchDevice(idx)}
-                  className="flex-1 min-w-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40 rounded-lg px-1 -mx-1"
-                  aria-label={`Switch to device ${idx + 1}: ${summary}`}
-                >
-                  <p className="text-sm font-semibold truncate">{summary}</p>
-                  <p className="text-[11px] text-muted-foreground truncate">
-                    {[issue, imeiSnippet].filter(Boolean).join(" · ") || "Tap to edit"}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchDevice(idx)}
-                  className="shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[#4361EE] opacity-0 group-hover:opacity-100 hover:bg-[#EEF1FD] transition-all focus:opacity-100 focus-visible:ring-2 focus-visible:ring-[#4361EE]/40"
-                  aria-label={`Edit device ${idx + 1}`}
-                  tabIndex={-1}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeDevice(idx)}
-                  className="shrink-0 rounded-lg p-1.5 text-rose-400 opacity-0 group-hover:opacity-100 hover:text-rose-600 hover:bg-rose-50 transition-all focus:opacity-100 focus-visible:ring-2 focus-visible:ring-rose-300"
-                  aria-label={`Remove device ${idx + 1}: ${summary}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </motion.div>
+                index={idx}
+                title={summary}
+                category={catLabel}
+                identifier={imeiSnippet}
+                issue={dev.job.issue || dev.job.description || ""}
+                complete={hasMinInfo}
+                onEdit={() => switchDevice(idx)}
+                onRemove={() => removeDevice(idx)}
+                chipLayoutId={`dev-chip-${dev.id}`}
+              />
             );
           })}
         </div>
       )}
 
-      {/* Active device label */}
+      {/* Active device banner — names the device whose form is open. The number
+          tile glides in from that device's card so the switch is unmistakable. */}
       {data.devices.length > 1 && (
-        <div className="flex items-center gap-2 pt-1">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#4361EE] text-[11px] font-bold text-white shadow-sm">
-            {activeIdx + 1}
-          </span>
-          <p className="text-[12px] font-semibold text-[#4361EE] tracking-tight">
-            Device {activeIdx + 1} of {data.devices.length}
-          </p>
-        </div>
+        <EditingBanner
+          key={activeDevice.id}
+          index={activeIdx}
+          total={data.devices.length}
+          title={[d.brand, d.model].filter(Boolean).join(" ") || "Untitled Device"}
+          subtitle={activeDevice.category ? categoryLabel(activeDevice.category) : undefined}
+          layoutId={`dev-chip-${activeDevice.id}`}
+        />
       )}
 
-    <div ref={formRef} className={cn(FORM_CARD_COMPACT, "relative overflow-hidden")}>
+    <div ref={formRef} className={cn(FORM_CARD_COMPACT, "relative overflow-hidden !px-6 !py-5 sm:!px-6 sm:!py-5")}>
       {/* Left accent strip keyed to the section's header colour — a quiet cue
           that makes the card feel designed rather than a plain grey panel. */}
       <span className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#4361EE] to-[#6E86FF]" />
-      <div className="space-y-6">
+      {data.devices.length > 1 && <EditingFlash key={activeDevice.id} />}
+      <div className="space-y-4">
         {/* Row 1 — Device Identity: Category | Brand | Model | IMEI/Serial */}
         <div className="space-y-3">
-          <SectionLabel icon={Package} accent="blue" hint="Brand, model & identifiers — who the device is.">Device Identity</SectionLabel>
-          <div className="grid grid-cols-1 gap-x-2 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+          <SectionLabel compact icon={Package} accent="blue" hint="Brand, model & identifiers — who the device is.">Device Identity</SectionLabel>
+          <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
             {/* Per-device Category — reuses the Settings-backed category master.
                 Writes only to the active device so each device keeps its own.
                 Flows sequentially in the identity grid: Category → Brand →
@@ -2318,7 +2293,7 @@ function DeviceForm({ data, setData, onNext, isEdit }: any) {
 
         {/* Row 2 — Type | Source | Assigned By | Assigned To */}
         <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-x-2 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Lead Type">
               <RSelect
                 value={d.type}
@@ -2374,28 +2349,15 @@ function DeviceForm({ data, setData, onNext, isEdit }: any) {
             </Field>
           </div>
         </div>
+        {/* Job Details for the SAME active device — same card, one view */}
+        {after}
       </div>
+    </div>
 
-      {/* + Add Device & Next */}
-      <div className="mt-6 flex items-center justify-between gap-3">
-        <motion.button
-          type="button"
-          onClick={addNewDevice}
-          animate={{ boxShadow: ["0 0 8px rgba(67,97,238,0.12)", "0 0 14px rgba(67,97,238,0.25)", "0 0 8px rgba(67,97,238,0.12)"] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-          whileHover={{ scale: 1.03, y: -1 }}
-          whileTap={{ scale: 0.97 }}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#7B93F5] bg-[#EEF1FD]/50 px-3 py-2 text-[12px] font-semibold text-[#3351E0] transition-all hover:bg-[#E8ECFD] hover:border-[#4361EE] hover:shadow-[0_0_14px_rgba(67,97,238,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40"
-          aria-label={`Add another device to this ticket (currently ${data.devices.length} device${data.devices.length > 1 ? "s" : ""})`}
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Device</span>
-          {data.devices.length > 1 && (
-            <span className="ml-1 grid h-5 w-5 place-items-center rounded-full bg-[#4361EE]/10 text-[10px] font-bold text-[#4361EE]">
-              {data.devices.length}
-            </span>
-          )}
-        </motion.button>
+    <div className="space-y-3">
+      {/* + Add Device & Next — single footer for the merged Device & Job step */}
+      <div className="mt-1 flex items-center justify-between gap-3">
+        <AddDeviceButton onClick={addNewDevice} count={data.devices.length} />
         {!isEdit && (
           <Button size="sm" onClick={onNext}>
             {data.devices.length > 1 && activeIdx < data.devices.length - 1
@@ -2485,8 +2447,8 @@ function DeviceForm({ data, setData, onNext, isEdit }: any) {
   );
 }
 
-/* ---------------- Step 5: Job Details ---------------- */
-function JobDetailsForm({ data, setData, onNext, isEdit }: any) {
+/* ---------------- Job Details (rendered inside the merged step 4) ---------------- */
+function JobDetailsForm({ data, setData }: any) {
   const activeIdx = data.activeDeviceIndex;
   const activeDevice = data.devices[activeIdx];
   const j = activeDevice.job;
@@ -2608,182 +2570,143 @@ function JobDetailsForm({ data, setData, onNext, isEdit }: any) {
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
   return (
-    <div className={cn(FORM_CARD_COMPACT, "relative overflow-hidden")}>
-      {/* Dual accent strip — indigo (Job Overview) fading into amber (Notes &
-          Estimate) to echo the two columns below. */}
-      <span className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#5B5BD6] via-[#8A7CF0] to-[#F0C14B]" />
-      <DeviceSwitcher data={data} setData={setData} />
-      <div className="grid grid-cols-1 gap-x-4 lg:grid-cols-2 lg:items-stretch">
-        {/* Left Column — Job Overview */}
-        <div className="flex flex-col">
-          <SectionLabel icon={ClipboardList} accent="indigo" hint="Type, priority & timing for this job.">Job Overview</SectionLabel>
-          <div className="mt-2 grid grid-cols-1 gap-x-2 gap-y-1.5 sm:grid-cols-2">
-            <Field label="Job Type">
-              <RSelect
-                value={j.jobType}
-                onChange={(v) => set("jobType", v)}
-                searchable
-                addLabel="Add Job Type"
-                alwaysShowAddNew={canAddJobType}
-                onAddNew={canAddJobType ? (name) => { setAddJobTypeName(name); setAddJobTypeOpen(true); } : undefined}
-                options={jobOptionsFor("job_type", j.jobType)}
-              />
-              {/* Warranty and Repair Estimate are RECORD-LEVEL concepts in the
-                  RepairOX ticket architecture, not per-device labels: a Repair
-                  Estimate is its own record type chosen when the ticket is
-                  started, and a Warranty claim is raised per-device AFTER the
-                  device has been invoiced (its warranty terms come from the
-                  linked invoice). So selecting them here just tags THIS device's
-                  job intent — it does not silently create a malformed
-                  estimate/warranty record. We surface the correct next action
-                  inline, scoped to the active device, instead. */}
-              {j.jobType === "estimate" && (
-                <div className="mt-1.5 flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2">
-                  <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4361EE]" />
-                  <p className="text-[11px] leading-snug text-indigo-900">
-                    Marked as a <span className="font-semibold">Repair Estimate</span> for this device. A formal, customer-approvable estimate is its own record — start one from{" "}
-                    <span className="font-semibold">Add New → Repair Estimate</span>. It can later be converted into a ticket, carrying this device over.
-                  </p>
-                </div>
-              )}
-              {j.jobType === "warranty" && (
-                <div className="mt-1.5 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
-                  <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                  <p className="text-[11px] leading-snug text-emerald-900">
-                    Marked as a <span className="font-semibold">Warranty</span> job for this device. A ₹0 warranty claim is raised per-device from{" "}
-                    <span className="font-semibold">Add New → Warranty</span> once the device has been serviced and invoiced — its warranty terms come from that invoice, so it can&apos;t be claimed before this ticket exists.
-                  </p>
-                </div>
-              )}
-            </Field>
-            <Field label="Priority">
-              <RSelect value={j.priority} onChange={(v) => set("priority", v)} options={[
-                { label: "Normal", value: "normal" },
-                { label: "High Priority", value: "high" },
-                { label: "Critical", value: "critical" },
-              ]} />
-            </Field>
-            <Field label="Device Colour">
-              <RSelect
-                value={j.deviceColour}
-                onChange={(v) => set("deviceColour", v)}
-                placeholder="Select colour"
-                options={colourOptions}
-                searchable
-                onAddNew={openAddColour}
-                addLabel="Add colour"
-                alwaysShowAddNew
-              />
-            </Field>
-            <Field label="Expected Resolution Time">
-              {customResLabel ? (
-                <button
-                  type="button"
-                  onClick={() => setShowCustomPicker(true)}
-                  className="flex h-[34px] w-full items-center justify-between gap-2 rounded-xl border border-[#C0392B]/30 bg-[#C0392B]/[0.04] px-3 text-[13px] font-medium text-[#922B21] transition hover:border-[#C0392B]/50"
-                >
-                  <span className="flex items-center gap-1.5 truncate">
-                    <Clock className="h-3.5 w-3.5 text-[#C0392B]/70" />
-                    {customResLabel}
-                  </span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#C0392B]/50" />
-                </button>
-              ) : (
-                <RSelect value={j.resolutionMinutes} onChange={handleResolutionChange} placeholder="Default (59 min)" options={[
-                  { label: "30 Minutes", value: "30" },
-                  { label: "45 Minutes", value: "45" },
-                  { label: "1 Hour", value: "60" },
-                  { label: "2 Hours", value: "120" },
-                  { label: "4 Hours", value: "240" },
-                  { label: "8 Hours (End of Day)", value: "480" },
-                  { label: "Custom Date & Time", value: "custom" },
-                ]} />
-              )}
-            </Field>
-          </div>
-          <div className="mt-4">
-            <Field label="Issue">
-              <IssueSelector
-                value={j.issue}
-                onChange={(v) => set("issue", v)}
-                fieldClassName="min-h-[82px] max-h-none overflow-visible gap-1 px-2.5 py-2 rounded-lg border-zinc-900 bg-[#FFF4F5] hover:border-black focus-within:border-black focus-within:ring-black/10"
-                pillClassName="gap-1 bg-rose-100 px-2 py-0.5 text-[12px] leading-5 text-rose-700 ring-rose-300/70"
-                inputClassName="h-6 leading-6 text-[13px]"
-                pillRemoveClassName="hover:bg-rose-600/15"
-                animatedPlaceholder
-              />
-            </Field>
-          </div>
-          <div className="mt-auto pt-2">
-            <Field label="User Accessories"><Input value={j.accessories} onChange={(e: any) => set("accessories", e.target.value)} placeholder="e.g. Charger, case, SIM tray received" className="h-[34px]" /></Field>
-            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">Items received with the device (charger, case, SIM tray…).</p>
-          </div>
-        </div>
-
-        {/* Right Column — Notes */}
-        <div className="flex flex-col lg:border-l lg:border-border/60 lg:pl-4">
-          <SectionLabel icon={StickyNote} accent="amber" hint="What's wrong & the service charge.">Notes &amp; Estimate</SectionLabel>
-          <div className="mt-2">
-            <Field label="Problem Description">
-              <Textarea
-                value={j.description}
-                onChange={(e: any) => set("description", e.target.value)}
-                placeholder="Customer reported intermittent reboots when charging…"
-                rows={3}
-                className="min-h-0 h-[103px] border-zinc-900 bg-[#FFFDE7] focus:border-black focus:ring-black/10 hover:border-black"
-              />
-            </Field>
-          </div>
-          <div className="mt-2">
-            <Field label="Internal Notes">
-              <Textarea
-                value={j.notes}
-                onChange={(e: any) => set("notes", e.target.value)}
-                placeholder="Visible water damage on bottom left"
-                rows={3}
-                className="min-h-0 h-[82px] border-zinc-900 bg-[#FFFDE7] focus:border-black focus:ring-black/10 hover:border-black"
-              />
-            </Field>
-          </div>
-          <div className="mt-auto pt-2">
-            {/* Estimate AMOUNT is entered here — always editable. Typing a value
-                auto-enables it (so it's included by default); the Parts step
-                still lets the user add it to the bill or leave it out. */}
-            <Field label="Estimate">
-              <Input
-                value={j.estimate}
-                onChange={(e: any) => {
-                  const v = e.target.value.replace(/[^0-9.]/g, "");
-                  // Update the amount and auto-set the enabled flag so entering
-                  // a value includes it by default; clearing it disables.
-                  const updatedDevices = data.devices.map((dev: WizardDevice, i: number) =>
-                    i === activeIdx
-                      ? { ...dev, job: { ...dev.job, estimate: v, estimateEnabled: Number(v) > 0 } }
-                      : dev
-                  );
-                  setData({ ...data, devices: updatedDevices });
-                }}
-                placeholder="0"
-                inputMode="numeric"
-                className="h-[34px] tabular-nums pl-9 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
-                iconLeft={<IndianRupee className="h-3.5 w-3.5" />}
-              />
-            </Field>
-            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-              A service / labour charge. Choose whether to add it in the Parts step.
+    <div className="space-y-3">
+      <SectionLabel compact icon={ClipboardList} accent="indigo" hint="Type, priority, timing, problem and estimate for this job.">Job Details</SectionLabel>
+      <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Job Type">
+          <RSelect
+            value={j.jobType}
+            onChange={(v) => set("jobType", v)}
+            searchable
+            addLabel="Add Job Type"
+            alwaysShowAddNew={canAddJobType}
+            onAddNew={canAddJobType ? (name) => { setAddJobTypeName(name); setAddJobTypeOpen(true); } : undefined}
+            options={jobOptionsFor("job_type", j.jobType)}
+          />
+        </Field>
+        <Field label="Priority">
+          <RSelect value={j.priority} onChange={(v) => set("priority", v)} options={[
+            { label: "Normal", value: "normal" },
+            { label: "High Priority", value: "high" },
+            { label: "Critical", value: "critical" },
+          ]} />
+        </Field>
+        <Field label="Device Colour">
+          <RSelect
+            value={j.deviceColour}
+            onChange={(v) => set("deviceColour", v)}
+            placeholder="Select colour"
+            options={colourOptions}
+            searchable
+            onAddNew={openAddColour}
+            addLabel="Add colour"
+            alwaysShowAddNew
+          />
+        </Field>
+        <Field label="Expected Resolution Time">
+          {customResLabel ? (
+            <button
+              type="button"
+              onClick={() => setShowCustomPicker(true)}
+              className="flex h-[34px] w-full items-center justify-between gap-2 rounded-xl border border-[#C0392B]/30 bg-[#C0392B]/[0.04] px-3 text-[13px] font-medium text-[#922B21] transition hover:border-[#C0392B]/50"
+            >
+              <span className="flex items-center gap-1.5 truncate">
+                <Clock className="h-3.5 w-3.5 text-[#C0392B]/70" />
+                {customResLabel}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#C0392B]/50" />
+            </button>
+          ) : (
+            <RSelect value={j.resolutionMinutes} onChange={handleResolutionChange} placeholder="Default (59 min)" options={[
+              { label: "30 Minutes", value: "30" },
+              { label: "45 Minutes", value: "45" },
+              { label: "1 Hour", value: "60" },
+              { label: "2 Hours", value: "120" },
+              { label: "4 Hours", value: "240" },
+              { label: "8 Hours (End of Day)", value: "480" },
+              { label: "Custom Date & Time", value: "custom" },
+            ]} />
+          )}
+        </Field>
+        {/* Warranty and Repair Estimate are RECORD-LEVEL concepts, not per-device
+            labels — selecting them only tags this device's job intent. The
+            guidance spans the full row so it never squeezes a narrow column. */}
+        {j.jobType === "estimate" && (
+          <div className="col-span-full flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5">
+            <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4361EE]" />
+            <p className="text-[11px] leading-snug text-indigo-900">
+              Marked as a <span className="font-semibold">Repair Estimate</span> for this device. A formal, customer-approvable estimate is its own record — start one from{" "}
+              <span className="font-semibold">Add New → Repair Estimate</span>. It can later be converted into a ticket, carrying this device over.
             </p>
           </div>
-        </div>
+        )}
+        {j.jobType === "warranty" && (
+          <div className="col-span-full flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5">
+            <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+            <p className="text-[11px] leading-snug text-emerald-900">
+              Marked as a <span className="font-semibold">Warranty</span> job for this device. A ₹0 warranty claim is raised per-device from{" "}
+              <span className="font-semibold">Add New → Warranty</span> once the device has been serviced and invoiced — its warranty terms come from that invoice, so it can&apos;t be claimed before this ticket exists.
+            </p>
+          </div>
+        )}
       </div>
-      {!isEdit && (
-        <div className="mt-2.5 flex justify-end">
-          <Button size="sm" onClick={onNext}>
-            {data.devices.length > 1 && activeIdx < data.devices.length - 1
-              ? <>Next Device ({activeIdx + 2}/{data.devices.length})</>
-              : <>Next</>} <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      )}
+
+      {/* Row 1: Issue (wide) | Problem Description | Internal Notes
+          Row 2: User Accessories (half) | Estimate (half) */}
+      <div className="grid grid-cols-1 gap-x-3 gap-y-3 md:grid-cols-4">
+        <Field label="Issue" className="md:col-span-2">
+          <IssueSelector
+            value={j.issue}
+            onChange={(v) => set("issue", v)}
+            fieldClassName="min-h-[78px] max-h-[78px] overflow-y-auto gap-1 px-2.5 py-1.5 rounded-lg border-zinc-900 bg-[#FFF4F5] hover:border-black focus-within:border-black focus-within:ring-black/10"
+            pillClassName="gap-1 bg-rose-100 px-2 py-0.5 text-[12px] leading-5 text-rose-700 ring-rose-300/70"
+            inputClassName="h-6 leading-6 text-[13px]"
+            pillRemoveClassName="hover:bg-rose-600/15"
+            animatedPlaceholder
+          />
+        </Field>
+        <Field label="Problem Description">
+          <Textarea
+            value={j.description}
+            onChange={(e: any) => set("description", e.target.value)}
+            placeholder="Customer reported intermittent reboots when charging…"
+            rows={2}
+            className="min-h-0 h-[78px] border-zinc-900 bg-[#FFFDE7] focus:border-black focus:ring-black/10 hover:border-black"
+          />
+        </Field>
+        <Field label="Internal Notes">
+          <Textarea
+            value={j.notes}
+            onChange={(e: any) => set("notes", e.target.value)}
+            placeholder="Visible water damage on bottom left"
+            rows={2}
+            className="min-h-0 h-[78px] border-zinc-900 bg-[#FFFDE7] focus:border-black focus:ring-black/10 hover:border-black"
+          />
+        </Field>
+        <Field label="User Accessories" hint="Items received with the device (charger, case, SIM tray…)." className="md:col-span-2">
+          <Input value={j.accessories} onChange={(e: any) => set("accessories", e.target.value)} placeholder="e.g. Charger, case, SIM tray received" className="h-[34px]" />
+        </Field>
+        <Field label="Estimate" hint="A service / labour charge. Choose whether to add it in the Parts step." className="md:col-span-2">
+          {/* Typing a value auto-enables it (included by default); the Parts
+              step still lets the user add it to the bill or leave it out. */}
+          <Input
+            value={j.estimate}
+            onChange={(e: any) => {
+              const v = e.target.value.replace(/[^0-9.]/g, "");
+              const updatedDevices = data.devices.map((dev: WizardDevice, i: number) =>
+                i === activeIdx
+                  ? { ...dev, job: { ...dev.job, estimate: v, estimateEnabled: Number(v) > 0 } }
+                  : dev
+              );
+              setData({ ...data, devices: updatedDevices });
+            }}
+            placeholder="0"
+            inputMode="numeric"
+            className="h-[34px] tabular-nums pl-9 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
+            iconLeft={<IndianRupee className="h-3.5 w-3.5" />}
+          />
+        </Field>
+      </div>
 
       {/* Custom Date & Time Picker Modal */}
       {showCustomPicker && (
@@ -2995,13 +2918,27 @@ function SectionLabel({
   children,
   hint,
   accent = "blue",
+  compact = false,
 }: {
   icon: any;
   children: React.ReactNode;
   hint?: string;
   accent?: keyof typeof SECTION_ACCENTS;
+  compact?: boolean;
 }) {
   const a = SECTION_ACCENTS[accent];
+  if (compact) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-gradient-to-br text-white shadow-sm", a.chip)}>
+          <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />
+        </span>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-foreground/80">{children}</p>
+        {hint && <InfoHint>{hint}</InfoHint>}
+        <span className={cn("h-px flex-1 rounded-full bg-gradient-to-r to-transparent", a.line)} />
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-2.5">
       {/* Gradient icon chip — soft ring + shadow gives the header a tactile,
@@ -3022,20 +2959,23 @@ function SectionLabel({
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children, hint, className }: { label: string; children: React.ReactNode; hint?: string; className?: string }) {
   return (
-    <div className="space-y-1">
+    <div className={cn("space-y-1", className)}>
       {/* Field labels are nudged one subtle step darker than the default muted
           tone (text-foreground/70) for better readability, while staying below
           the full-strength value text. Size (text-xs) and weight (font-medium)
           are inherited from <Label> unchanged. Scoped to the ticket wizard. */}
-      <Label className="text-foreground/70">{label}</Label>
+      <Label className="text-foreground/70">
+        {label}
+        {hint && <InfoHint className="ml-1 align-middle">{hint}</InfoHint>}
+      </Label>
       {children}
     </div>
   );
 }
 
-/* ---------------- Step 6: Parts (Inventory Integrated) ---------------- */
+/* ---------------- Step 5: Parts & Quote (Inventory Integrated) ---------------- */
 function PartsAssignment({ data, setData, onNext, isEdit }: any) {
   const { can } = usePermissions();
   const { inventory } = useStore();
@@ -3072,6 +3012,13 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
   // The estimate is only counted when the toggle is ON.
   const estimateNum = estimateEnabled ? (Number(estimate) || 0) : 0;
   const finalTotal = total + estimateNum;
+  // Quote across ALL devices (what the customer pays). Only shown when there is
+  // more than one device — with a single device it equals the device total.
+  const multiDevice = data.devices.length > 1;
+  const deviceTotals = data.devices.map((d: WizardDevice) =>
+    d.parts.reduce((s: number, p: any) => s + Number(p.total || 0), 0) + devEstimateOf(d)
+  );
+  const grandTotal = deviceTotals.reduce((s: number, n: number) => s + n, 0);
 
   // Close the inventory search popover on outside click (the results dropdown
   // is portalled to <body>, so a click on a result isn't an "outside" click).
@@ -3278,11 +3225,35 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
             <span className={cn("font-medium tabular-nums", estimateNum === 0 && "text-muted-foreground")}>{estimateNum > 0 ? formatINR(estimateNum) : "—"}</span>
           </div>
           <div className="mt-1.5 flex items-center justify-between gap-6 border-t border-border/70 pt-1.5">
-            <span className="font-semibold text-foreground">Device total</span>
+            <span className="font-semibold text-foreground">{multiDevice ? "Device total" : "Customer pays"}</span>
             <span className="font-bold tabular-nums text-[#4361EE]">{formatINR(finalTotal)}</span>
           </div>
         </div>
       </div>
+
+      {/* Quote across all devices — replaces the old standalone Quote step. */}
+      {multiDevice && (
+        <div className="mt-3 rounded-xl border border-[#4361EE]/25 bg-[#EEF1FD]/50 px-4 py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#4361EE]">Quotation · {data.devices.length} devices</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {data.devices.map((d: WizardDevice, idx: number) => {
+              const label = [d.device.brand, d.device.model].filter(Boolean).join(" ") || `Device ${idx + 1}`;
+              return (
+                <li key={d.id} className="flex items-center justify-between gap-3">
+                  <span className={cn("min-w-0 truncate", idx === activeIdx ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                    {idx + 1}. {label}
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums">{formatINR(deviceTotals[idx])}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#4361EE]/20 pt-2">
+            <span className="text-sm font-semibold text-foreground">Customer pays</span>
+            <span className="font-display text-lg font-extrabold tabular-nums text-[#4361EE]">{formatINR(grandTotal)}</span>
+          </div>
+        </div>
+      )}
 
       {!isEdit && (
         <div className="mt-5 flex justify-end gap-2">
@@ -3761,165 +3732,13 @@ function CustomerPanel({
   );
 }
 
-/* ---------------- Step 7: Quote ---------------- */
+/* ---------------- Quote helpers (the Quote step now lives inside Parts) ---------------- */
 // A device's estimate counts only when its "Add service estimate" toggle is on.
 function devEstimateOf(d: WizardDevice): number {
   return d.job.estimateEnabled ? (Number(d.job.estimate) || 0) : 0;
 }
-function QuoteSummary({ data, onNext, isEdit }: any) {
-  const allParts = data.devices.flatMap((d: WizardDevice) => d.parts);
-  const partsTotal = allParts.reduce((s: number, p: any) => s + Number(p.total || 0), 0);
-  const estimatesTotal = data.devices.reduce((s: number, d: WizardDevice) => s + devEstimateOf(d), 0);
-  const subtotal = (estimatesTotal + partsTotal) || 0;
 
-  // GST/Tax removed from ticket quotation — total = subtotal (estimate + parts)
-  const total = subtotal;
-
-  return (
-    <div className="rounded-[20px] border border-[#E2E8F8]/80 bg-[#F7FAFF] p-6 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)] sm:p-8">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.2fr_1fr]">
-        {/* Left Panel — Itemized Quote only */}
-        {data.devices.length > 1 ? (
-          /* ---- Multi-device: one clearly separated card per device ---- */
-          <div className="space-y-3">
-            {data.devices.map((d: WizardDevice, idx: number) => {
-              const devLabel = [d.device.brand, d.device.model].filter(Boolean).join(" ") || `Device ${idx + 1}`;
-              const devPartsTotal = d.parts.reduce((s: number, p: any) => s + Number(p.total || 0), 0);
-              const devEstimate = devEstimateOf(d);
-              const devTotal = devEstimate + devPartsTotal;
-              const hasLines = d.parts.length > 0 || devEstimate > 0;
-              return (
-                <div key={d.id} className="overflow-hidden rounded-2xl border border-border bg-background">
-                  {/* Device header banner */}
-                  <div className="flex items-start justify-between gap-3 bg-muted px-4 py-2.5">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#4361EE] text-[10px] font-bold text-white">{idx + 1}</span>
-                        <span className="truncate text-[13px] font-semibold text-foreground">{devLabel}</span>
-                      </div>
-                      {d.job.issue && (
-                        <p className="mt-1 pl-7 text-[11px] leading-snug text-muted-foreground">{d.job.issue}</p>
-                      )}
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">Subtotal</span>
-                      <span className="tnum text-sm font-bold text-foreground">{formatINR(devTotal)}</span>
-                    </div>
-                  </div>
-                  {/* Line items for this device */}
-                  {hasLines ? (
-                    <div>
-                      <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-t border-border px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        <div>Description</div><div className="text-center">Qty</div><div className="text-right">Amount</div>
-                      </div>
-                      {d.parts.map((p: any, pi: number) => (
-                        <div key={pi} className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-t border-border/60 px-4 py-2 text-[13px]">
-                          <div className="truncate">{p.name}</div>
-                          <div className="w-8 text-center text-muted-foreground">{p.qty || 1}</div>
-                          <div className="tnum w-24 text-right">{formatINR(Number(p.total))}</div>
-                        </div>
-                      ))}
-                      {devEstimate > 0 && (
-                        <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-t border-border/60 px-4 py-2 text-[13px]">
-                          <div>Estimate</div>
-                          <div className="w-8 text-center text-muted-foreground">1</div>
-                          <div className="tnum w-24 text-right">{formatINR(devEstimate)}</div>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">No parts or estimate added.</div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          /* ---- Single device: flat itemized table ---- */
-          <div className="rounded-2xl border border-border overflow-hidden">
-            <div className="grid grid-cols-3 bg-muted px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <div>Description</div><div className="text-center">Qty</div><div className="text-right">Amount</div>
-            </div>
-            {/* Single device: parts */}
-            {allParts.length > 0 && allParts.map((p: any, i: number) => (
-              <div key={i} className="grid grid-cols-3 px-4 py-3 text-sm border-t border-border odd:bg-background even:bg-muted/20">
-                <div>{p.name}</div><div className="text-center">{p.qty || 1}</div><div className="text-right tnum">{formatINR(Number(p.total))}</div>
-              </div>
-            ))}
-            {/* Single device: estimate */}
-            {estimatesTotal > 0 && (
-              <div className="grid grid-cols-3 px-4 py-3 text-sm border-t border-border bg-background">
-                <div className="font-medium">Estimate</div>
-                <div className="text-center">1</div>
-                <div className="text-right tnum font-medium">{formatINR(estimatesTotal)}</div>
-              </div>
-            )}
-            {/* Empty */}
-            {allParts.length === 0 && estimatesTotal === 0 && (
-              <div className="p-6 text-center text-sm text-muted-foreground">No parts or estimate added.</div>
-            )}
-          </div>
-        )}
-
-        {/* Right Panel — Summary */}
-        <div className="rounded-2xl border border-border bg-gradient-to-b from-indigo-50/60 to-white p-5">
-          <p className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Customer pays</p>
-          <p className="font-display mt-1 text-3xl font-extrabold brand-gradient-text">{formatINR(total)}</p>
-          <ul className="mt-4 space-y-1.5 text-sm">
-            {data.devices.length > 1 && (
-              <>
-                <li className="pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Devices ({data.devices.length})</li>
-                {data.devices.map((d: WizardDevice, idx: number) => {
-                  const devLabel = [d.device.brand, d.device.model].filter(Boolean).join(" ") || `Device ${idx + 1}`;
-                  const devParts = d.parts.reduce((s: number, p: any) => s + Number(p.total || 0), 0);
-                  const devEstimate = devEstimateOf(d);
-                  const devTotal = devParts + devEstimate;
-                  return (
-                    <li key={d.id} className="space-y-1 pb-1.5">
-                      {/* Device name + its subtotal */}
-                      <QRow k={devLabel} v={formatINR(devTotal)} bold />
-                      {/* Parts + Estimate breakdown under the device */}
-                      {devParts > 0 && <QSub k="Parts" v={formatINR(devParts)} />}
-                      {devEstimate > 0 && <QSub k="Estimate" v={formatINR(devEstimate)} />}
-                      {devParts === 0 && devEstimate === 0 && <QSub k="No parts or estimate" v="—" />}
-                    </li>
-                  );
-                })}
-              </>
-            )}
-            {data.devices.length <= 1 && partsTotal > 0 && <QRow k="Parts" v={formatINR(partsTotal)} />}
-            {data.devices.length <= 1 && estimatesTotal > 0 && <QRow k="Estimate" v={formatINR(estimatesTotal)} />}
-            {data.devices.length > 1 && <li className="border-t border-border/70 pt-1.5" />}
-            <QRow k="Total" v={formatINR(total)} bold />
-          </ul>
-
-          {!isEdit && <Button size="lg" className="mt-4 w-full" onClick={onNext}>Approve Quote <ArrowRight className="h-4 w-4" /></Button>}
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">You'll confirm all details in the final step.</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-function QRow({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
-  return (
-    <li className="flex items-center justify-between gap-3">
-      <span className={cn("min-w-0 truncate text-muted-foreground", bold && "text-foreground font-semibold")}>{k}</span>
-      <span className={cn("tnum shrink-0", bold && "font-semibold")}>{v}</span>
-    </li>
-  );
-}
-/** Indented sub-line under a device in the Customer Pays breakdown
- *  (e.g. Parts / Estimate). Rendered inside a device <li>, so it is a div. */
-function QSub({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3 pl-3 text-[12px] text-muted-foreground">
-      <span className="min-w-0 truncate">{k}</span>
-      <span className="tnum shrink-0">{v}</span>
-    </div>
-  );
-}
-
-/* ---------------- Step 8: QC (Premium Inspection) ---------------- */
+/* ---------------- Step 6: QC (Premium Inspection) ---------------- */
 function QCForm({ data, setData, onNext, isEdit }: any) {
   const [filter, setFilter] = useState<"all" | "pass" | "fail" | "skip" | "pending">("all");
   const [noteOpen, setNoteOpen] = useState<string | null>(null);
@@ -4466,32 +4285,38 @@ function QCForm({ data, setData, onNext, isEdit }: any) {
   );
 }
 
-/* ---------------- Step 9: Upload ---------------- */
-function UploadStep({ data, setData, onNext, isEdit, ticketId }: any) {
+/* ---------------- Step 7: Photos + Confirmation (merged) ----------------
+   Left: device photos (optional). Right: the final verification + Create. The
+   two are independent cards in one row so the step fits a single view. */
+function PhotosConfirmStep({ data, setData, onSubmit, isEdit, ticketId, isEstimate }: any) {
   // Edit mode shows the ticket's saved photos alongside new ones (max 3 total).
   const { photos: existing } = useTicketPhotos(isEdit ? ticketId : null);
   return (
-    <div className="rounded-[20px] border border-[#E2E8F8]/80 bg-[#F7FAFF] p-6 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)] sm:p-8">
-      <TicketPhotoUploader
-        pending={data.photos}
-        onPendingChange={(photos) => setData({ ...data, photos })}
-        existing={existing}
-        removedIds={data.removedPhotoIds}
-        onRemoveExisting={(id) => setData({ ...data, removedPhotoIds: [...data.removedPhotoIds, id] })}
-      />
-      {!isEdit && (
-        <div className="mt-6 flex gap-2 justify-end items-center">
-          {data.photos.length === 0 ? (
-            <Button variant="outline" size="lg" className="h-11 text-[15px]" onClick={onNext}>Skip</Button>
-          ) : (
-            <Button size="lg" onClick={onNext}>Continue <ArrowRight className="h-4 w-4" /></Button>
-          )}
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-stretch">
+      <div className="rounded-[20px] border border-[#E2E8F8]/80 bg-[#F7FAFF] p-5 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)] sm:p-6">
+        <div className="mb-4 flex items-center gap-3">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE]">
+            <ImagePlus className="h-4.5 w-4.5" />
+          </span>
+          <div>
+            <h3 className="text-sm font-bold">Device Photos</h3>
+            <p className="text-[11px] text-muted-foreground">Optional · up to 3 photos, 1 MB each.</p>
+          </div>
         </div>
-      )}
+        <TicketPhotoUploader
+          compact
+          pending={data.photos}
+          onPendingChange={(photos) => setData({ ...data, photos })}
+          existing={existing}
+          removedIds={data.removedPhotoIds}
+          onRemoveExisting={(id) => setData({ ...data, removedPhotoIds: [...data.removedPhotoIds, id] })}
+        />
+      </div>
+      <ConfirmationStep onSubmit={onSubmit} isEdit={isEdit} data={data} isEstimate={isEstimate} />
     </div>
   );
 }
-/* ---------------- Step 10: Ticket Confirmation ---------------- */
+/* ---------------- Confirmation card (right half of step 7) ---------------- */
 function ConfirmationStep({ onSubmit, isEdit, data, isEstimate = false }: { onSubmit: () => void; isEdit: boolean; data: any; isEstimate?: boolean }) {
   const [confirmed, setConfirmed] = useState(false);
   // Estimate mode only swaps the wording — the checklist + submit path are
@@ -4505,7 +4330,7 @@ function ConfirmationStep({ onSubmit, isEdit, data, isEstimate = false }: { onSu
   const hasEstimate = !!(Number(primaryDevice?.job?.estimate) > 0 || data.devices.some((d: any) => d.parts.length > 0));
 
   return (
-    <div className="rounded-[20px] border border-[#E2E8F8]/80 bg-[#F7FAFF] p-5 sm:p-6 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)]">
+    <div className="flex flex-col rounded-[20px] border border-[#E2E8F8]/80 bg-[#F7FAFF] p-5 sm:p-6 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)]">
       {/* Header */}
       <div className="flex items-center gap-3 mb-4">
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE]">
@@ -4518,7 +4343,7 @@ function ConfirmationStep({ onSubmit, isEdit, data, isEstimate = false }: { onSu
       </div>
 
       {/* Verification Checklist — compact grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+      <div className="mb-4 grid grid-cols-1 gap-2">
         <ConfirmCheckItem checked={!!customerName && customerName !== "Walk-in Customer"} label="Customer verified" sublabel={customerName} />
         <ConfirmCheckItem checked={!!(primaryDevice?.device?.brand || primaryDevice?.device?.model)} label="Device verified" sublabel={[primaryDevice?.device?.brand, primaryDevice?.device?.model].filter(Boolean).join(" ") || "Not specified"} />
         <ConfirmCheckItem checked={hasIssue} label="Problem confirmed" sublabel={primaryDevice?.job?.issue || primaryDevice?.job?.description || "Not specified"} />
@@ -4526,8 +4351,8 @@ function ConfirmationStep({ onSubmit, isEdit, data, isEstimate = false }: { onSu
       </div>
 
       {/* Confirmation Checkbox + Submit — inline */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 rounded-xl border border-border bg-white px-4 py-3">
-        <label className="flex items-center gap-2.5 cursor-pointer select-none flex-1 min-w-0">
+      <div className="mt-auto flex flex-col gap-3 rounded-xl border border-border bg-white px-4 py-3">
+        <label className="flex min-w-0 cursor-pointer select-none items-center gap-2.5">
           <Checkbox
             checked={confirmed}
             onChange={setConfirmed}
@@ -4537,7 +4362,7 @@ function ConfirmationStep({ onSubmit, isEdit, data, isEstimate = false }: { onSu
             I confirm all {nounLower} details have been verified.
           </span>
         </label>
-        <Button size="md" onClick={onSubmit} disabled={!confirmed} className="shrink-0 whitespace-nowrap">
+        <Button size="md" onClick={onSubmit} disabled={!confirmed} className="w-full justify-center whitespace-nowrap">
           <ShieldCheck className="h-3.5 w-3.5" /> {isEdit ? "Save Changes" : `Create ${noun}`}
         </Button>
       </div>

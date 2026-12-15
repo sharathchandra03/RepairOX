@@ -30,6 +30,7 @@ export function TicketPhotoUploader({
   existing = [],
   removedIds = [],
   onRemoveExisting,
+  compact = false,
 }: {
   pending: PendingPhoto[];
   onPendingChange: (next: PendingPhoto[]) => void;
@@ -38,6 +39,8 @@ export function TicketPhotoUploader({
   /** Saved photos the user marked for removal (applied on save). */
   removedIds?: string[];
   onRemoveExisting?: (id: string) => void;
+  /** Tighter layout for a half-width column (ticket wizard Photos + Confirmation step). */
+  compact?: boolean;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const mobileCamRef = useRef<HTMLInputElement>(null);
@@ -101,12 +104,14 @@ export function TicketPhotoUploader({
     onPendingChange(pending.filter((x) => x.id !== id));
   };
 
-  const cardBase = "group relative flex items-center gap-4 rounded-2xl border p-5 text-left transition disabled:cursor-not-allowed disabled:opacity-55";
-  const iconBase = "grid h-14 w-14 place-items-center rounded-2xl border border-border bg-white text-brand-700 shadow-card transition group-hover:scale-105";
+  const cardBase = cn("group relative flex items-center rounded-2xl border text-left transition disabled:cursor-not-allowed disabled:opacity-55", compact ? "gap-3 p-3.5" : "gap-4 p-5");
+  const iconBase = cn("grid place-items-center border border-border bg-white text-brand-700 shadow-card transition group-hover:scale-105", compact ? "h-11 w-11 rounded-xl" : "h-14 w-14 rounded-2xl");
+  const titleCls = compact ? "font-display text-[15px] font-bold leading-tight" : "font-display text-lg font-bold";
+  const descCls = compact ? "text-[12px] leading-snug text-muted-foreground" : "text-sm text-muted-foreground";
 
   return (
     <div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className={cn("grid grid-cols-1 sm:grid-cols-2", compact ? "gap-3" : "gap-4")}>
         <motion.button
           type="button"
           initial={{ opacity: 0, y: 10 }}
@@ -117,8 +122,8 @@ export function TicketPhotoUploader({
         >
           <span className={iconBase}><Camera className="h-6 w-6" /></span>
           <div className="flex-1">
-            <p className="font-display text-lg font-bold">Take Photo</p>
-            <p className="text-sm text-muted-foreground">Use the webcam to capture the device</p>
+            <p className={titleCls}>Take Photo</p>
+            <p className={descCls}>{compact ? "Capture with the webcam" : "Use the webcam to capture the device"}</p>
           </div>
         </motion.button>
 
@@ -143,9 +148,9 @@ export function TicketPhotoUploader({
         >
           <span className={cn(iconBase, dragOver && "scale-105 text-[#4361EE]")}><ImagePlus className="h-6 w-6" /></span>
           <div className="flex-1">
-            <p className="font-display text-lg font-bold">{dragOver ? "Drop to add" : "Choose Photos"}</p>
-            <p className="text-sm text-muted-foreground">
-              Drag &amp; drop here or <span className="font-semibold text-[#4361EE]">browse</span> · JPG, PNG, WebP
+            <p className={titleCls}>{dragOver ? "Drop to add" : "Choose Photos"}</p>
+            <p className={descCls}>
+              {compact ? <>Drop here or <span className="font-semibold text-[#4361EE]">browse</span></> : <>Drag &amp; drop here or <span className="font-semibold text-[#4361EE]">browse</span> · JPG, PNG, WebP</>}
             </p>
           </div>
         </motion.button>
@@ -155,7 +160,7 @@ export function TicketPhotoUploader({
       <input ref={mobileCamRef} type="file" accept="image/*" capture="environment" className="hidden"
         onChange={(e) => { onFiles(e.target.files, "camera"); e.target.value = ""; }} />
 
-      <div className="mt-5">
+      <div className={compact ? "mt-4" : "mt-5"}>
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium text-muted-foreground">Device photos</p>
           <p className={cn("text-[11px] font-semibold tabular-nums", full ? "text-[#4361EE]" : "text-muted-foreground")}>
@@ -177,7 +182,7 @@ export function TicketPhotoUploader({
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={busy}
-              className="grid aspect-[4/3] place-items-center rounded-xl border border-dashed border-border bg-white/60 text-[12px] text-muted-foreground transition hover:border-[#4361EE]/50 hover:text-[#4361EE]"
+              className={cn("grid place-items-center rounded-xl border border-dashed border-border bg-white/60 text-[12px] text-muted-foreground transition hover:border-[#4361EE]/50 hover:text-[#4361EE]", compact ? "aspect-square" : "aspect-[4/3]")}
             >
               {busy && i === 0 ? <Loader2 className="h-5 w-5 animate-spin text-[#4361EE]" /> : <span>Empty slot</span>}
             </button>

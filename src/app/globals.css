@@ -1910,6 +1910,10 @@ td[data-empty-pill] > * { margin-left: auto !important; margin-right: auto !impo
 .rox-breathe { animation: rox-breathe 2.8s ease-in-out infinite; }
 .rox-breathe:hover, .rox-breathe[aria-expanded="true"] { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .rox-breathe { animation: none; } }
+/* Down arrow that bobs to invite opening a collapsed section. */
+@keyframes rox-arrow-bob { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+.rox-review-arrow { animation: rox-arrow-bob 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .rox-review-arrow { animation: none; } }
 
 /* ── Strip tab (connected filter / tab strips) ─────────────────────────────
    Shared look for every hand-rolled strip option. Inactive = dark text; hover /

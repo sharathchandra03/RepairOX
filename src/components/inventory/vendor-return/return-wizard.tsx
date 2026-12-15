@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InventoryFinishScreen } from "../finish-screen";
 import {
-  AlertTriangle, MapPin, Boxes, Building2, Bug, PackageX, ShieldCheck, Shuffle, Sparkles, StickyNote, HelpCircle, Check, CheckCircle2, ChevronRight, ClipboardList, Package, Pencil, Phone, Plus, Search, Send, Trash2, Truck, Undo2, RefreshCw, ReceiptText, IndianRupee, Printer,
+  AlertTriangle, MapPin, Boxes, Building2, Bug, PackageX, ShieldCheck, Shuffle, Sparkles, StickyNote, HelpCircle, Check, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Package, Pencil, Phone, Plus, Search, Send, Trash2, Truck, Undo2, RefreshCw, ReceiptText, IndianRupee, Printer,
 } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
 import { NoPermission } from "@/components/common/no-permission";
@@ -84,7 +84,7 @@ export function ReturnWizard({ editId }: { editId?: string }) {
     const doc = ops.getDoc(editId);
     if (doc && isV2(doc) && doc.status === "draft") {
       setDraft(docToDraft(doc)); docId.current = doc.id; requestKey.current = String(doc.data.requestKey ?? requestKey.current);
-      setReached(4);
+      setReached(3);
     } else toast.error("Only a draft purchase return can be edited.");
     setLoaded(true);
   }, [editId, loaded, ops]);
@@ -109,7 +109,7 @@ export function ReturnWizard({ editId }: { editId?: string }) {
     const e = validateStep(step, draft);
     setErrors(e);
     if (Object.keys(e).length) { toast.error("Please fix the highlighted fields."); return; }
-    const n = Math.min(step + 1, 4);
+    const n = Math.min(step + 1, 3);
     setStep(n); setReached((r) => Math.max(r, n));
     if (n === 3 && !draft.deliveryAddress && vendor?.address) patch({ deliveryAddress: vendor.address });
   }
@@ -214,7 +214,7 @@ export function ReturnWizard({ editId }: { editId?: string }) {
       <div className="sticky top-[64px] z-20 -mx-2 bg-background px-2 pb-1 pt-1">
       <ol className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-2 shadow-sm" aria-label="Progress">
         {STEPS.map((label, i) => {
-          const complete = i < step || (i <= reached && i !== step && Object.keys(validateStep(i, draft)).length === 0 && i < 4);
+          const complete = i < step || (i <= reached && i !== step && Object.keys(validateStep(i, draft)).length === 0 && i < 3);
           const current = i === step;
           return (
             <li key={label} className="flex min-w-0 flex-1 items-center">
@@ -238,16 +238,16 @@ export function ReturnWizard({ editId }: { editId?: string }) {
           {step === 1 && <StepReason draft={draft} errors={errors} onPatch={patch} />}
           {step === 2 && <StepItems draft={draft} errors={errors} onPatch={patch} />}
           {step === 3 && <StepDispatch draft={draft} errors={errors} onPatch={patch} totals={totals} />}
-          {step === 4 && <StepReview draft={draft} vendor={vendor} totals={totals} onEdit={go} />}
+          {step === 3 && <ReviewDrawer draft={draft} vendor={vendor} totals={totals} onEdit={go} />}
 
           {/* Sticky footer */}
           <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-[0_-8px_24px_-16px_rgba(20,30,80,0.25)] backdrop-blur">
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => (step === 0 ? (dirty ? setLeaveOpen(true) : router.push("/inventory/vendor-returns")) : go(step - 1))} disabled={busy}>{step === 0 ? "Cancel" : "Back"}</Button>
-              {draft.vendorName && step < 4 && <Button variant="ghost" onClick={saveDraft} disabled={busy}>Save as draft</Button>}
+              {draft.vendorName && step < 3 && <Button variant="ghost" onClick={saveDraft} disabled={busy}>Save as draft</Button>}
             </div>
-            {step < 4 ? (
-              <Button onClick={next} disabled={busy} className="gap-2">Continue<ChevronRight className="h-4 w-4" /></Button>
+            {step < 3 ? (
+              <Button onClick={next} disabled={busy} className="gap-2">Next<ChevronRight className="h-4 w-4" /></Button>
             ) : (
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={saveDraft} disabled={busy}>Save as draft</Button>
@@ -297,9 +297,9 @@ function SummaryPanel({ draft, totals }: { draft: ReturnDraft; totals: ReturnTyp
     </div>
   );
   const stat = (k: string, v: number) => (
-    <div className="rounded-xl border border-[#4361EE]/20 bg-[#EEF1FD]/50 px-3 py-3 text-center">
-      <p className="text-xl font-extrabold tabular-nums leading-none text-[#4361EE]">{v}</p>
-      <p className="mt-1 text-[10.5px] font-medium text-muted-foreground">{k}</p>
+    <div className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#4361EE]/20 bg-[#EEF1FD]/50 px-2 py-1">
+      <span className="text-[13px] font-extrabold tabular-nums leading-none text-[#4361EE]">{v}</span>
+      <span className="text-[10.5px] font-medium text-muted-foreground">{k}</span>
     </div>
   );
   const line = (k: string, v: string) => (
@@ -317,7 +317,7 @@ function SummaryPanel({ draft, totals }: { draft: ReturnDraft; totals: ReturnTyp
         {draft.secondaryReason && row(<Pencil className="h-4 w-4" />, "Detail", draft.secondaryReason)}
         {row(<CheckCircle2 className="h-4 w-4" />, "Resolution", draft.resolution ? resolutionLabel(draft.resolution) : "Not chosen yet", !draft.resolution)}
       </div>
-      <div className="grid grid-cols-3 gap-2">{stat("SKUs", totals.skus)}{stat("Item IDs", units)}{stat("Quantity", totals.qty)}</div>
+      <div className="grid grid-cols-3 gap-1.5">{stat("SKUs", totals.skus)}{stat("Item IDs", units)}{stat("Quantity", totals.qty)}</div>
       <div className="space-y-2 border-t border-border pt-3.5">
         {line("Original purchase value", formatINR(totals.value))}
         {line("GST", formatINR(totals.tax))}
@@ -769,16 +769,18 @@ function StepDispatch({ draft, errors, onPatch, totals }: { draft: ReturnDraft; 
           <div><h2 className="text-[15px] font-bold">Dispatch details</h2>
             <p className="text-[12.5px] text-muted-foreground">Tracking and final dispatch details can be added later, when the goods actually leave.</p></div>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div><Label>Dispatch method <span className="text-rose-600">*</span></Label>
-            <Select className="mt-1.5 h-[36px]" value={draft.dispatchMethod} onChange={(e) => onPatch({ dispatchMethod: e.target.value })} placeholder="Select…" options={DISPATCH_METHODS.map((m) => ({ label: m.label, value: m.value }))} />{err(errors.dispatchMethod)}</div>
-          <div><Label>Expected dispatch date <span className="font-normal">(optional)</span></Label>
-            <div className="mt-1.5"><DateTimeField value={draft.expectedDispatchDate} onChange={(v) => onPatch({ expectedDispatchDate: v })} placeholder="Pick date & time" title="Expected dispatch" /></div></div>
-          <div><Label>Vendor RMA / authorization no. <span className="font-normal">(optional)</span></Label><Input className="mt-1.5" value={draft.rmaNumber} onChange={(e) => onPatch({ rmaNumber: e.target.value })} /></div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div><Label>Dispatch method <span className="font-normal">(optional)</span></Label>
+            <Select className="mt-1.5 h-[32px] text-[13px]" value={draft.dispatchMethod} onChange={(e) => onPatch({ dispatchMethod: e.target.value })} placeholder="Select…" options={DISPATCH_METHODS.map((m) => ({ label: m.label, value: m.value }))} /></div>
+          <div><Label>Expected dispatch <span className="font-normal">(optional)</span></Label>
+            <div className="mt-1.5"><DateTimeField className="h-[32px] text-[13px]" value={draft.expectedDispatchDate} onChange={(v) => onPatch({ expectedDispatchDate: v })} placeholder="Pick date & time" title="Expected dispatch" /></div></div>
+          <div><Label>Vendor RMA no. <span className="font-normal">(optional)</span></Label><Input className="mt-1.5 h-[32px] text-[13px]" value={draft.rmaNumber} onChange={(e) => onPatch({ rmaNumber: e.target.value })} /></div>
           {courier && <div><Label>Courier name</Label><Input className="mt-1.5" value={draft.courierName} onChange={(e) => onPatch({ courierName: e.target.value })} /></div>}
           {courier && <div><Label>Tracking number <span className="font-normal">(optional)</span></Label><Input className="mt-1.5" value={draft.trackingNumber} onChange={(e) => onPatch({ trackingNumber: e.target.value })} /></div>}
-          <div className="sm:col-span-2"><Label>Delivery address</Label><Textarea className="mt-1.5 min-h-[64px]" value={draft.deliveryAddress} onChange={(e) => onPatch({ deliveryAddress: e.target.value })} placeholder="Where the vendor receives the goods" /></div>
-          <div className="sm:col-span-2"><Label>Internal remarks <span className="font-normal">(optional)</span></Label><Textarea className="mt-1.5 min-h-[64px]" value={draft.remarks} onChange={(e) => onPatch({ remarks: e.target.value })} /></div>
+          <div className="grid grid-cols-1 gap-4 sm:col-span-3 sm:grid-cols-2">
+            <div><Label>Delivery address</Label><Textarea className="mt-1.5 min-h-[64px]" value={draft.deliveryAddress} onChange={(e) => onPatch({ deliveryAddress: e.target.value })} placeholder="Where the vendor receives the goods" /></div>
+            <div><Label className="text-amber-700">Internal notes <span className="font-normal">(optional)</span></Label><Textarea className="mt-1.5 min-h-[64px] border-amber-300 bg-amber-50/60 focus:border-amber-500" value={draft.remarks} onChange={(e) => onPatch({ remarks: e.target.value })} placeholder="Only your team sees this" /></div>
+          </div>
         </div>
       </section>
 
@@ -795,7 +797,32 @@ function StepDispatch({ draft, errors, onPatch, totals }: { draft: ReturnDraft; 
   );
 }
 
-/* ── Step 5: review ─────────────────────────────────────────────────────── */
+/* ── Review (collapsible, at the end of the last step) ──────────────────── */
+function ReviewDrawer(props: { draft: ReturnDraft; vendor?: Vendor; totals: ReturnType<typeof returnTotals>; onEdit: (n: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  function toggle() {
+    const n = !open; setOpen(n);
+    if (n) setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+  }
+  return (
+    <div ref={ref} className="scroll-mt-40 space-y-4">
+      <button type="button" onClick={toggle} aria-expanded={open}
+        className={cn("flex w-full items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[#4361EE]/30 bg-gradient-to-r from-[#EEF1FD] to-white px-5 py-3.5 text-left shadow-card transition hover:border-[#4361EE]/60", !open && "rox-breathe")}>
+        <span className="flex items-center gap-3">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#4361EE] text-white"><ClipboardList className="h-4.5 w-4.5" /></span>
+          <span><span className="block text-[14px] font-bold">Review your purchase return</span>
+            <span className="block text-[12px] text-muted-foreground">{open ? "Tap to collapse" : "Open to check everything, then create it below"}</span></span>
+        </span>
+        <span className={cn("grid h-8 w-8 place-items-center rounded-full bg-white text-[#4361EE] ring-1 ring-[#4361EE]/30", !open && "rox-review-arrow")}>
+          <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+        </span>
+      </button>
+      {open && <StepReview {...props} />}
+    </div>
+  );
+}
+/* ── Review content ─────────────────────────────────────────────────────── */
 function StepReview({ draft, vendor, totals, onEdit }: { draft: ReturnDraft; vendor?: Vendor; totals: ReturnType<typeof returnTotals>; onEdit: (n: number) => void }) {
   const ACC = {
     blue: { bar: "bg-[#4361EE]", chip: "bg-[#EEF1FD] text-[#4361EE]", head: "from-[#EEF1FD]" },
@@ -858,7 +885,7 @@ function StepReview({ draft, vendor, totals, onEdit }: { draft: ReturnDraft; ven
         <div className="grid gap-3 sm:grid-cols-2">
           {kv("Method", draft.dispatchMethod ? dispatchMethodLabel(draft.dispatchMethod) : "")}{kv("Expected dispatch", draft.expectedDispatchDate ? fmtDate(draft.expectedDispatchDate) : "")}
           {kv("Vendor RMA no.", draft.rmaNumber)}{draft.dispatchMethod === "courier" && kv("Courier / tracking", [draft.courierName, draft.trackingNumber].filter(Boolean).join(" · "))}
-          <div className="sm:col-span-2">{kv("Delivery address", draft.deliveryAddress)}</div><div className="sm:col-span-2">{kv("Internal remarks", draft.remarks)}</div>
+          <div className="sm:col-span-2">{kv("Delivery address", draft.deliveryAddress)}</div><div className="sm:col-span-2"><div className="h-full rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5"><p className="text-[10.5px] font-medium uppercase tracking-wider text-amber-700">Internal notes</p><p className="mt-0.5 text-[13.5px] font-semibold text-amber-900">{draft.remarks || "—"}</p></div></div>
         </div>
       </Sec>
       <section className="grid gap-3 sm:grid-cols-4">

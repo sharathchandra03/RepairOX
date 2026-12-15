@@ -17,6 +17,7 @@
    • Idempotent: one clientRequestId per form-open, so a double click / retry
      resolves to the same trip. Trip ID is allocated server-side by createJob.
    ────────────────────────────────────────────────────────────────────────── */
+import { AddDeviceButton, DeviceNumberChip, EditingBadge, EditingFlash } from "@/components/common/device-cards";
 import { BACK_TONE_CLASS } from "@/components/common/back-pill";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -106,22 +107,26 @@ function DeviceCard({
   const showBody = expanded || !collapsible;
   const bad = touched && !!errors && (errors.device || errors.issue);
   return (
-    <div className={cn("overflow-hidden rounded-xl border bg-muted/20 transition-colors", bad ? "border-rose-300" : showBody ? "border-[#4361EE]/30" : "border-border")}>
+    <div className={cn("relative overflow-hidden rounded-xl border bg-muted/20 transition-colors", bad ? "border-rose-300" : showBody ? "border-[#4361EE]/30" : "border-border")}>
+      {collapsible && showBody && <EditingFlash />}
       <div
-        className={cn("flex items-center justify-between gap-2 px-4 py-3", collapsible && "cursor-pointer select-none", collapsible && !showBody && "hover:bg-muted/40")}
+        className={cn("flex items-center justify-between gap-2 px-4 py-3", collapsible && "cursor-pointer select-none", collapsible && !showBody && "hover:bg-muted/40", collapsible && showBody && "bg-gradient-to-r from-[#EEF1FD] to-transparent")}
         onClick={collapsible ? onToggle : undefined}
         role={collapsible ? "button" : undefined}
         aria-expanded={collapsible ? showBody : undefined}
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-indigo-100 text-[10px] font-bold text-indigo-700">{index + 1}</span>
+          <DeviceNumberChip index={index} className="h-6 w-6 text-[10px]" />
           {collapsible && !showBody ? (
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-[13px] font-semibold text-zinc-800">{device.label || "New device"}</span>
               <span className="truncate text-[11.5px] text-muted-foreground">{device.issue || "Issue not set"}{device.imei ? ` · ${device.imei}` : ""}</span>
             </span>
           ) : (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{total > 1 ? `Device ${index + 1}` : "Device"}</span>
+            <>
+              <span className={cn("text-[11px] font-semibold uppercase tracking-wider", total > 1 ? "text-[#3351E0]" : "text-muted-foreground")}>{total > 1 ? `Device ${index + 1}` : "Device"}</span>
+              {total > 1 && <EditingBadge />}
+            </>
           )}
           {fromLead && <span className="shrink-0 rounded bg-sky-50 px-1 text-[9px] font-bold uppercase text-sky-700 ring-1 ring-inset ring-sky-200">from lead</span>}
           {bad && !showBody && <span className="shrink-0 text-[11px] font-semibold text-rose-600">Needs attention</span>}
@@ -660,10 +665,7 @@ function Inner({ onClose, onCreated }: { onClose: () => void; onCreated?: (job: 
             ))}
           </div>
           <div className="flex items-center justify-between gap-3">
-            <button type="button" onClick={addDevice}
-              className="flex items-center gap-1.5 rounded-xl border border-dashed border-[#4361EE]/40 bg-[#EEF1FD]/40 px-3 py-2 text-[12.5px] font-semibold text-[#4361EE] transition hover:bg-[#EEF1FD]">
-              <Plus className="h-4 w-4" /> Add another device
-            </button>
+            <AddDeviceButton onClick={addDevice} label="Add another device" count={d.devices.length} />
             {d.devices.length > 1 && <span className="text-[12px] text-muted-foreground">{d.devices.length} devices on this trip</span>}
           </div>
 

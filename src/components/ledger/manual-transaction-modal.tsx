@@ -132,17 +132,17 @@ export function ManualTransactionModal({ open, onClose, date, onSuccess }: Manua
           >
             <div className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl overflow-hidden">
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-border px-6 py-4">
+              <div className="flex items-center justify-between px-6 py-5 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] text-white shadow-[0_4px_14px_-6px_rgba(43,63,168,0.6)]">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE]">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/30">
                     <Plus className="h-4.5 w-4.5" />
                   </span>
                   <div>
                     <h2 className="font-display text-lg font-bold tracking-tight">Manual Transaction</h2>
-                    <p className="text-[11px] text-muted-foreground">Record a manual entry for {new Date(date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
+                    <p className="text-[11px] font-medium text-white/80">Record a manual entry for {new Date(date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
                   </div>
                 </div>
-                <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition">
+                <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg border border-white/30 bg-white/10 text-white hover:bg-white/25 transition">
                   <X className="h-4 w-4" />
                 </button>
               </div>

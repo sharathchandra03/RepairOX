@@ -66,30 +66,30 @@ export function Drawer({
             role="dialog"
             aria-modal="true"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-border p-5">
-              <div className="flex items-start gap-3">
+            <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-6 py-5 text-white shadow-[0_4px_14px_-6px_rgba(43,63,168,0.6)]">
+              <div className="flex items-center gap-3">
                 {Icon && (
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/60">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/30 shadow-sm">
                     <Icon className="h-5 w-5" />
                   </span>
                 )}
                 <div>
                   <h2 className="font-display text-lg font-bold tracking-tight">{title}</h2>
-                  {subtitle && <p className="mt-0.5 text-[12px] text-muted-foreground">{subtitle}</p>}
+                  {subtitle && <p className="mt-0.5 text-[12px] font-medium text-white/80">{subtitle}</p>}
                 </div>
               </div>
               <button
                 onClick={onClose}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/30 bg-white/10 text-white transition hover:bg-white/25"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5">{children}</div>
+            <div className="flex-1 overflow-y-auto bg-[#F7F9FF] px-6 pb-6 pt-6">{children}</div>
 
-            {footer && <div className="border-t border-border p-4">{footer}</div>}
+            {footer && <div className="border-t border-border bg-[#EEF1FD]/60 p-4">{footer}</div>}
           </motion.aside>
         </>
       )}

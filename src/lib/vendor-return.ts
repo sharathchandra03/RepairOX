@@ -174,7 +174,7 @@ export const emptyDraft = (): ReturnDraft => ({
   resolution: "", dispatchMethod: "", expectedDispatchDate: "", rmaNumber: "", courierName: "", trackingNumber: "", deliveryAddress: "", remarks: "",
 });
 
-export const STEPS = ["Vendor", "Reason", "Items", "Dispatch", "Review"] as const;
+export const STEPS = ["Vendor", "Reason", "Items", "Dispatch"] as const;
 export type StepErrors = Record<string, string>;
 
 export function validateStep(step: number, d: ReturnDraft): StepErrors {
@@ -196,7 +196,6 @@ export function validateStep(step: number, d: ReturnDraft): StepErrors {
     if (d.lines.some((l) => !l.unit && !(l.qty > 0))) e.lines = "Every quantity line needs a quantity above zero.";
   } else if (step === 3) {
     if (!d.resolution) e.resolution = "Choose what you want from the vendor.";
-    if (!d.dispatchMethod) e.dispatchMethod = "Choose how the goods will reach the vendor.";
   }
   return e;
 }
