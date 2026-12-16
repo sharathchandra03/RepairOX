@@ -228,6 +228,7 @@ export function TimePicker({
         disabled={disabled}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={openPopover}
+        data-filled={String(!!shown)}
         className={cn(
           "flex h-[34px] w-full items-center justify-between gap-2 rounded-xl border border-input bg-card px-3 text-[13px] transition-all duration-150",
           "hover:border-[#4361EE]/40 focus:border-[#4361EE] focus:outline-none focus:ring-2 focus:ring-[#4361EE]/15",

@@ -564,7 +564,7 @@ export function WalkInFormDrawer({
           {/* Sales person — only when Type = Sales */}
           {form.type === "sales" && (
             <div className="space-y-1" ref={salesRef}>
-              <Label>Marketing Person {requireSalesPerson ? "*" : ""}</Label>
+              <Label>{requireSalesPerson ? "Marketing Person *" : "Marketing Person"}</Label>
               <div className="relative">
                 <Input
                   value={salesQuery}

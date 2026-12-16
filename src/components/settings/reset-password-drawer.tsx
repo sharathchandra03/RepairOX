@@ -125,7 +125,7 @@ export function ResetPasswordDrawer({
       <div className="space-y-5">
         {isEnable && (
           <div className="space-y-1.5">
-            <Label htmlFor="reset-email">Email</Label>
+            <Label htmlFor="reset-email">Email *</Label>
             <Input
               id="reset-email"
               type="email"
@@ -137,7 +137,7 @@ export function ResetPasswordDrawer({
           </div>
         )}
         <div className="space-y-1.5">
-          <Label htmlFor="reset-pw">{isEnable ? "Create password" : "New password"}</Label>
+          <Label htmlFor="reset-pw">{isEnable ? "Create password" : "New password"} <span className="rox-req text-rose-500">*</span></Label>
           <Input
             id="reset-pw"
             type={show ? "text" : "password"}
@@ -153,7 +153,7 @@ export function ResetPasswordDrawer({
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="reset-confirm">{isEnable ? "Confirm password" : "Confirm new password"}</Label>
+          <Label htmlFor="reset-confirm">{isEnable ? "Confirm password" : "Confirm new password"} <span className="rox-req text-rose-500">*</span></Label>
           <Input
             id="reset-confirm"
             type={show ? "text" : "password"}

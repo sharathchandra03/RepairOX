@@ -33,7 +33,11 @@
   --placeholder: 226 10% 66%;
   /* Field label (the heading above a field) — clearly readable, but lighter than a typed value. */
   --field-label: 222 16% 34%;
-  --input-border-filled: 224 18% 40%;
+  --input-border-filled: 142 45% 52%;
+  --filled-border: 142 48% 50%;
+  --filled-glow: 142 65% 48%;
+  --required-border: 0 75% 72%;
+  --required-glow: 0 80% 60%;
   --ring: 231 80% 57%;
 
   --primary: 231 80% 57%;
@@ -137,7 +141,11 @@
   --input-border: 220 16% 66%;     /* form-input idle border — clearly visible soft line */
   --placeholder: 220 9% 47%;
   --field-label: 220 12% 74%;
-  --input-border-filled: 220 16% 66%;
+  --input-border-filled: 142 40% 46%;
+  --filled-border: 142 42% 44%;
+  --filled-glow: 142 60% 45%;
+  --required-border: 0 60% 55%;
+  --required-glow: 0 70% 55%;
   --ring: 231 85% 66%;             /* focus ring — bright RepairOX blue */
 
   /* Primary — keep the RepairOX royal blue, brightened slightly for contrast */
@@ -1813,6 +1821,28 @@ html :where(input, textarea):where(:placeholder-shown) {
 }
 [data-filled="true"] {
   --input-border: var(--input-border-filled);
+}
+/* A filled field gets a soft green border and a faint glow, an at-a-glance "done" cue.
+   It steps aside while the field is focused / its menu is open, when it is invalid
+   (rose), disabled, or inside the sidebar / topbar chrome. */
+[data-filled="true"]:not(:focus):not(:focus-within):not([aria-expanded="true"]):not([aria-invalid="true"]):not(:disabled):not(.border-rose-300):not(.border-rose-400):not(.border-rose-500):not(:is(.rox-sidebar, .rox-chrome-head) *) {
+  border-color: hsl(var(--filled-border)) !important;
+  box-shadow: 0 0 0 3px hsl(var(--filled-glow) / 0.13), 0 0 12px hsl(var(--filled-glow) / 0.2);
+}
+/* Raw (hand-built) text fields that don't report data-filled: the same green "done"
+   cue once they hold text, read from :placeholder-shown. Search boxes opt out with
+   data-no-fill or type="search". */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="search"], [type="hidden"]), textarea)[placeholder][class*="border-input"]:not([data-filled]):not([data-no-fill]):not(:placeholder-shown):not(:focus):not(:disabled):not([aria-invalid="true"]):not(:is(.rox-sidebar, .rox-chrome-head) *) {
+  border-color: hsl(var(--filled-border)) !important;
+  box-shadow: 0 0 0 3px hsl(var(--filled-glow) / 0.13), 0 0 12px hsl(var(--filled-glow) / 0.2);
+}
+/* A MANDATORY field that is still empty gets a soft red border + faint red glow.
+   "Mandatory" = the label above it carries the red star (.rox-req), or the control
+   itself is marked data-required. Turns green as soon as it is filled. */
+:is(div, section, fieldset):has(> label .rox-req) :is([data-filled="false"], input[required]:placeholder-shown, textarea[required]:placeholder-shown):not(:focus):not(:focus-within):not([aria-expanded="true"]):not(:disabled):not(:is(.rox-sidebar, .rox-chrome-head) *),
+[data-required="true"][data-filled="false"]:not(:focus):not([aria-expanded="true"]):not(:disabled) {
+  border-color: hsl(var(--required-border)) !important;
+  box-shadow: 0 0 0 3px hsl(var(--required-glow) / 0.1), 0 0 10px hsl(var(--required-glow) / 0.14);
 }
 /* Dropdown trigger placeholder ("Select…") — same look as text placeholders. */
 .rox-placeholder-text {

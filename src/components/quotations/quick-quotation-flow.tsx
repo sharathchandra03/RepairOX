@@ -163,7 +163,7 @@ export function QuickQuotationFlow({
         <div className="-mt-2 space-y-5">
           {/* ── Customer (autocomplete search / create) ── */}
           <section className="space-y-2">
-            <Label>Customer</Label>
+            <Label>Customer <span className="text-rose-500">*</span></Label>
             {/* Searchable Customer Master picker — type to see matching
                 customers; "Add New Customer" when none match. */}
             <CustomerPicker
@@ -181,12 +181,14 @@ export function QuickQuotationFlow({
                 value={draft.customerName}
                 onChange={(e) => patch({ customerName: e.target.value, customerId: "" })}
                 placeholder="Customer name"
+                data-required="true"
                 className="h-9"
               />
               <Input
                 value={draft.phone}
                 onChange={(e) => patch({ phone: e.target.value, customerId: "" })}
                 placeholder="Phone"
+                data-required="true"
                 className="h-9"
               />
               <Input

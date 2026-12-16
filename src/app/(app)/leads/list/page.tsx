@@ -655,6 +655,8 @@ function LeadSelectCell({
                     autoFocus
                     rows={3}
                     value={reasonText}
+                    data-required="true"
+                    data-filled={String(!!reasonText.trim())}
                     onChange={(e) => setReasonText(e.target.value)}
                     placeholder="Add a reason (required)…"
                     className="w-full resize-none rounded-lg border border-input bg-card px-2.5 py-2 text-[12px] leading-snug text-foreground outline-none transition focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15"
@@ -2685,6 +2687,8 @@ export default function LeadsListPage() {
               <input
                 autoFocus
                 value={bulkLost.reason}
+                data-required="true"
+                data-filled={String(!!bulkLost.reason.trim())}
                 onChange={(e) => setBulkLost({ ...bulkLost, reason: e.target.value })}
                 placeholder={`Why are these leads “${bulkLost.status}”? (required)`}
                 className="h-8 min-w-[240px] flex-1 rounded-lg border border-input bg-card px-2.5 text-[12px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15"

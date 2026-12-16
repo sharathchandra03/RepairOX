@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 export function F({ label, required, error, className, children }: { label: string; required?: boolean; error?: string; className?: string; children: React.ReactNode }) {
   return (
     <div className={className}>
-      <Label>{label}{required && <span className="ml-0.5 text-rose-500">*</span>}</Label>
+      <Label>{label}{required && <span className="rox-req ml-0.5 text-rose-500">*</span>}</Label>
       <div className="mt-1.5">{children}</div>
       {error && <p className="mt-1 text-[11.5px] font-medium text-rose-600">{error}</p>}
     </div>

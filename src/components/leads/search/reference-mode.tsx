@@ -173,7 +173,7 @@ export function HandoffRequestDialog({
         </p>
         <label className="block text-[12px] font-semibold text-foreground">
           Reason <span className="text-rose-600">*</span>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="e.g. Customer called me directly and asked me to continue" className="mt-1.5" />
+          <Textarea data-required="true" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="e.g. Customer called me directly and asked me to continue" className="mt-1.5" />
         </label>
         <label className="block text-[12px] font-semibold text-foreground">
           Note (optional)

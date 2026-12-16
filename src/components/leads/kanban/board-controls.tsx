@@ -161,7 +161,7 @@ function RenameBoardBody({ board, onSave, onCancel }: { board: KanbanBoard; onSa
   return (
     <div className="space-y-4 p-5">
       <div>
-        <label className="mb-1.5 block text-[12px] font-medium text-zinc-600">Board name</label>
+        <label className="mb-1.5 block text-[12px] font-medium text-zinc-600">Board name <span className="rox-req text-rose-500">*</span></label>
         <Input
           value={name}
           onChange={(e: any) => setName(e.target.value)}
@@ -201,7 +201,7 @@ export function NewBoardDrawer({
     <Drawer open={open} onClose={onClose} title="New Kanban Board" icon={Plus} width="max-w-sm">
       <div className="space-y-4 p-5">
         <div>
-          <label className="mb-1.5 block text-[12px] font-medium text-zinc-600">Board name</label>
+          <label className="mb-1.5 block text-[12px] font-medium text-zinc-600">Board name <span className="rox-req text-rose-500">*</span></label>
           <Input
             value={name}
             onChange={(e: any) => setName(e.target.value)}

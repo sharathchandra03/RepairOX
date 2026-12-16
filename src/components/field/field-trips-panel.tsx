@@ -110,7 +110,7 @@ function AcceptTimeDialog({ trip, ninja, onClose, onSaved }: { trip: Trip | null
         ))}
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <div className="w-32"><Input type="number" min={1} max={1440} inputMode="numeric" value={mins} invalid={invalid} aria-label="Minutes from now" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMins(e.target.value)} /></div>
+        <div className="w-32"><Input data-required="true" type="number" min={1} max={1440} inputMode="numeric" value={mins} invalid={invalid} aria-label="Minutes from now" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMins(e.target.value)} /></div>
         <span className="text-[12px] text-muted-foreground">minutes from now (1 – 1440)</span>
       </div>
     </RoxCenteredForm>

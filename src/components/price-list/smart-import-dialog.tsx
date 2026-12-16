@@ -144,11 +144,11 @@ export function SmartImportDialog({
               {/* Fallback category / brand */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label>Category {sheetHasCategory ? "(from sheet)" : "*"}</Label>
+                  <Label>Category {sheetHasCategory ? "(from sheet)" : <span className="rox-req text-rose-500">*</span>}</Label>
                   <ComboInput value={category} onChange={setCategory} options={categoryOptions} placeholder="e.g. Mobile, Laptop" disabled={sheetHasCategory} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Brand {sheetHasBrand ? "(from sheet)" : "*"}</Label>
+                  <Label>Brand {sheetHasBrand ? "(from sheet)" : <span className="rox-req text-rose-500">*</span>}</Label>
                   <ComboInput value={brand} onChange={setBrand} options={brandOptions} placeholder="e.g. Apple, Samsung" disabled={sheetHasBrand} />
                 </div>
                 {(!sheetHasCategory || !sheetHasBrand) && (
@@ -299,6 +299,7 @@ function ComboInput({
   return (
     <div ref={ref} className="relative">
       <input
+        data-filled={String(value.trim() !== "")}
         value={value}
         onChange={(e) => { onChange(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}

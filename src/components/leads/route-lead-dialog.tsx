@@ -257,7 +257,7 @@ function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
 
           {route === "STORE_VISIT" && (
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500"><Building2 className="h-3.5 w-3.5" /> Assigned Store</label>
+              <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500"><Building2 className="h-3.5 w-3.5" /> Assigned Store <span className="rox-req text-rose-500">*</span></label>
               <RSelect className="h-[38px]" value={store} onChange={setStore} searchable placeholder="Select store…"
                 options={[{ label: "Select store…", value: "" }, ...BRANCHES.map((b) => ({ label: b, value: b }))]} />
               <p className="mt-1.5 text-[11px] text-zinc-500">The store is notified and can receive the customer as a Walk-In without re-entering details.</p>
@@ -312,8 +312,8 @@ function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="flex h-5 items-center gap-1 text-[12px] font-medium text-zinc-700"><MessageSquareText className="h-3.5 w-3.5 text-[#4361EE]" /> What did you communicate with the customer? <span className="text-rose-500">*</span></label>
-            <textarea rows={3} value={comm} onChange={(e) => setComm(e.target.value)}
+            <label className="flex h-5 items-center gap-1 text-[12px] font-medium text-zinc-700"><MessageSquareText className="h-3.5 w-3.5 text-[#4361EE]" /> What did you communicate with the customer? <span className="rox-req text-rose-500">*</span></label>
+            <textarea rows={3} data-filled={String(!commError)} value={comm} onChange={(e) => setComm(e.target.value)}
               placeholder="e.g. Customer confirmed pickup tomorrow 11 AM–1 PM and agreed to the visit charge; call 10 min before arriving."
               className={cn("w-full rounded-xl border bg-card px-3 py-2 text-[13px] outline-none transition-all placeholder:text-muted-foreground",
                 touched && commError ? "border-rose-300 focus:ring-2 focus:ring-rose-200/40" : "border-input hover:border-[#4361EE]/40 focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15")} />

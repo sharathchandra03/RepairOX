@@ -2485,12 +2485,14 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
                 const warrantyInvalid = warrantyValueInvalid || warrantyUnitInvalid;
                 return (
               <div className="space-y-1">
-                <Label>Warranty <span className="text-rose-500">*</span></Label>
+                <Label>Warranty <span className="rox-req text-rose-500">*</span></Label>
                 <div className="flex gap-1.5">
                   <input
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
+                    data-filled={String(activeDevice.warrantyValue.trim() !== "")}
+                    aria-invalid={warrantyValueInvalid || undefined}
                     value={activeDevice.warrantyValue}
                     onChange={(e) => {
                       const val = e.target.value.replace(/[^0-9]/g, "");

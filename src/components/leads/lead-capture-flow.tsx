@@ -154,6 +154,7 @@ function ConfigurableSelect({
            existing option from the suggestions below. */
         <div
           ref={wrapRef}
+          data-filled={String(!!value)}
           className={cn(
             "flex h-[38px] w-full items-center gap-2 rounded-xl border bg-card px-3 text-[13px] transition-all",
             open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : invalid ? "border-rose-300" : "border-input hover:border-[#4361EE]/40",
@@ -195,6 +196,7 @@ function ConfigurableSelect({
           ref={triggerRef}
           type="button"
           onClick={toggle}
+          data-filled={String(!!value)}
           className={cn(
             "flex h-[38px] w-full items-center justify-between gap-2 rounded-xl border bg-card px-3 text-[13px] transition-all",
             open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : invalid ? "border-rose-300" : "border-input hover:border-[#4361EE]/40",
@@ -353,7 +355,7 @@ function Field({ label, required, error, children, className }: { label: string;
     <div className={cn("space-y-1.5", className)}>
       <label className="flex items-center gap-1 text-[12px] font-medium text-zinc-700">
         {label}
-        {required && <span className="text-rose-500">*</span>}
+        {required && <span className="rox-req text-rose-500">*</span>}
       </label>
       {children}
       {error && <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600"><AlertCircle className="h-3 w-3" /> {error}</p>}
@@ -1273,12 +1275,12 @@ function FlowInner({ onClose, editLead, onSaved, prefill }: { onClose: () => voi
                       />
                     </Field>
                     <Field label="Name" required error={touched ? validation.errors.name : undefined}>
-                      <input className={inputCls(touched && !!validation.errors.name)} value={draft.name ?? ""} onChange={(e) => setContactField("name", e.target.value)} placeholder="Full name" />
+                      <input data-filled={String(!!(draft.name ?? "").trim())} className={inputCls(touched && !!validation.errors.name)} value={draft.name ?? ""} onChange={(e) => setContactField("name", e.target.value)} placeholder="Full name" />
                     </Field>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Number" required error={touched ? validation.errors.number : undefined}>
-                      <input className={inputCls(touched && !!validation.errors.number)} value={draft.number ?? ""} onChange={(e) => setContactField("number", e.target.value)} placeholder="98765 43210" inputMode="tel" />
+                      <input data-filled={String(!!(draft.number ?? "").trim())} className={inputCls(touched && !!validation.errors.number)} value={draft.number ?? ""} onChange={(e) => setContactField("number", e.target.value)} placeholder="98765 43210" inputMode="tel" />
                     </Field>
                     <Field label="Alternate Number">
                       <input className={inputCls()} value={draft.alternateNumber ?? ""} onChange={(e) => set("alternateNumber", e.target.value)} placeholder="Secondary / office no." inputMode="tel" />
@@ -1569,7 +1571,7 @@ function FlowInner({ onClose, editLead, onSaved, prefill }: { onClose: () => voi
                         </div>
                       </Field>
                     ) : (
-                      <Field label="Store" error={touched ? validation.errors.branchId : undefined}>
+                      <Field label="Store" required error={touched ? validation.errors.branchId : undefined}>
                         <ConfigurableSelect
                           options={leadMode.selectableStores.map((s) => s.id)}
                           labelFor={(id) => getStore(id)?.name || id}

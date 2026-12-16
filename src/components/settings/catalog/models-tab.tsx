@@ -397,7 +397,7 @@ function ModelDrawer({
           <ImageUpload value={form.imageUrl} onChange={(v) => set("imageUrl", v)} size="lg" label="Any image format · fills the hero card & model list" />
         </div>
         <div className="space-y-1.5">
-          <Label>Model Name</Label>
+          <Label>Model Name *</Label>
           <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. MacBook Air M3" autoFocus />
         </div>
         <div className="grid grid-cols-2 gap-3">

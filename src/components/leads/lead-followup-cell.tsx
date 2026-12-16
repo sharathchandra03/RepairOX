@@ -429,7 +429,7 @@ function ScheduleView({
   return (
     <div className="space-y-3 p-3.5">
       <div className="space-y-1">
-        <label className="text-[10.5px] font-medium text-muted-foreground">Follow-Up Date &amp; Time</label>
+        <label className="text-[10.5px] font-medium text-muted-foreground">Follow-Up Date &amp; Time <span className="rox-req text-rose-500">*</span></label>
         <DateTimePill date={date} time={time} title="Follow-up" className="h-9 rounded-lg" onChange={(d, t) => { setDate(d); setTime(t); }} />
       </div>
       <div className="space-y-1">
@@ -520,7 +520,10 @@ function CompleteView({
         Schedule next follow-up
       </label>
       {scheduleNext && (
-        <DateTimePill date={nextDate} time={nextTime} title="Next follow-up" className="h-9 rounded-lg" onChange={(d, t) => { setNextDate(d); setNextTime(t); }} />
+        <div className="space-y-1">
+          <label className="text-[10.5px] font-medium text-muted-foreground">Next follow-up date &amp; time <span className="rox-req text-rose-500">*</span></label>
+          <DateTimePill date={nextDate} time={nextTime} title="Next follow-up" className="h-9 rounded-lg" onChange={(d, t) => { setNextDate(d); setNextTime(t); }} />
+        </div>
       )}
       <p className="text-[10px] text-muted-foreground">The outcome updates the lead status; the comment is saved to the lead&apos;s comments too.</p>
       <button
@@ -648,6 +651,8 @@ export function LeadStatusCell({ lead, align = "left" }: { lead: Lead; align?: "
                     autoFocus
                     rows={3}
                     value={lostReason}
+                    data-required="true"
+                    data-filled={String(!!lostReason.trim())}
                     onChange={(e) => setLostReason(e.target.value)}
                     placeholder="Add a reason (required)…"
                     className="w-full resize-none rounded-lg border border-input bg-card px-2.5 py-2 text-[12px] leading-snug text-foreground outline-none transition focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15"

@@ -60,7 +60,7 @@ export default function WalkInSettingsPage() {
           <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Add New Source</p>
           <div className="flex items-end gap-3">
             <div className="flex-1 space-y-1">
-              <Label>Source Name</Label>
+              <Label>Source Name *</Label>
               <Input
                 value={newSource}
                 onChange={(e: any) => setNewSource(e.target.value)}

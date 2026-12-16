@@ -1767,7 +1767,7 @@ function AddPersonDialog({
           Saved to {kind === "to" ? "Assigned To" : "Assigned By"} in Settings › Tickets and available in every ticket.
         </p>
         <div className="mt-4 space-y-1">
-          <Label>Name</Label>
+          <Label>Name *</Label>
           <Input
             value={name}
             onChange={(e: any) => setName(e.target.value)}
@@ -1825,7 +1825,7 @@ function AddTicketOptionDialog({
           Saved to {label} in Settings › Tickets and available in every ticket.
         </p>
         <div className="mt-4 space-y-1">
-          <Label>{label} name</Label>
+          <Label>{label} name *</Label>
           <Input
             value={name}
             onChange={(e: any) => setName(e.target.value)}
@@ -2446,7 +2446,7 @@ function DeviceForm({ data, setData, onNext, isEdit, after }: any) {
             <h3 className="text-base font-bold">Add New Brand</h3>
             <p className="mt-1 text-[11px] text-muted-foreground">This brand will be saved permanently to the Brand Master.</p>
             <div className="mt-4 space-y-1">
-              <Label>Brand Name</Label>
+              <Label>Brand Name *</Label>
               <Input value={newBrandName} onChange={(e: any) => setNewBrandName(e.target.value)} placeholder="e.g. Nokia, Motorola" className="h-11" autoFocus />
             </div>
             <div className="mt-5 flex justify-end gap-2">
@@ -2471,7 +2471,7 @@ function DeviceForm({ data, setData, onNext, isEdit, after }: any) {
               This model will be linked to <span className="font-semibold text-[#4361EE]">{selectedBrand?.name}</span> in the Model Master.
             </p>
             <div className="mt-4 space-y-1">
-              <Label>Model Name</Label>
+              <Label>Model Name *</Label>
               <Input value={newModelName} onChange={(e: any) => setNewModelName(e.target.value)} placeholder="e.g. iPhone 16 Pro Max" className="h-11" autoFocus />
             </div>
             <div className="mt-5 flex justify-end gap-2">
@@ -2776,7 +2776,7 @@ function JobDetailsForm({ data, setData, qcPending = 0, qcTotal = 0, onOpenQC }:
             iconLeft={<IndianRupee className="h-3.5 w-3.5" />}
           />
         </Field>
-        <Field label={<>Quality Check <span className="text-rose-600">*</span></>} hint="Mandatory. Opens the checklist in a window. Mark every checkpoint Pass, Fail or Skip." className="md:col-span-1">
+        <Field label={<>Quality Check <span className="rox-req text-rose-600">*</span></>} hint="Mandatory. Opens the checklist in a window. Mark every checkpoint Pass, Fail or Skip." className="md:col-span-1">
           <button
             type="button"
             onClick={onOpenQC}
@@ -2927,7 +2927,7 @@ function JobDetailsForm({ data, setData, qcPending = 0, qcTotal = 0, onOpenQC }:
                 </label>
               </div>
               <div className="flex-1 space-y-1">
-                <Label>Colour Name</Label>
+                <Label>Colour Name *</Label>
                 <Input
                   value={newColourName}
                   onChange={(e: any) => setNewColourName(e.target.value)}

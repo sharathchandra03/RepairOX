@@ -247,7 +247,7 @@ export function UserDetailsDrawer({
               {editingIdentity ? (
                 <div className="space-y-2">
                   <div>
-                    <Label htmlFor="idn-name">Name</Label>
+                    <Label htmlFor="idn-name">Name *</Label>
                     <Input
                       id="idn-name"
                       value={identityDraft.name}

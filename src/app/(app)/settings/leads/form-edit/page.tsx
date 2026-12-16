@@ -362,6 +362,7 @@ function OptionEditor({ field, canManage }: { field: LeadFieldDef; canManage: bo
         {canManage ? (
           <div className="flex items-center gap-2">
             <Input
+              data-required="true"
               value={adding}
               onChange={(e: any) => setAdding(e.target.value)}
               onKeyDown={(e: any) => e.key === "Enter" && handleAdd()}

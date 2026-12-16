@@ -286,12 +286,12 @@ function BrandDrawer({
           <ImageUpload value={logoUrl} onChange={setLogoUrl} maxDimension={512} label="Any image format — auto-optimized" />
         </div>
         <div className="space-y-1.5">
-          <Label>Brand Name</Label>
+          <Label>Brand Name *</Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Apple, Samsung" autoFocus />
         </div>
         <div className="space-y-1.5">
-          <Label>Category</Label>
-          <Select value={cat} onChange={(e) => setCat(e.target.value)} options={categoryOptions} />
+          <Label>Category *</Label>
+          <Select required value={cat} onChange={(e) => setCat(e.target.value)} options={categoryOptions} />
         </div>
       </div>
     </Drawer>

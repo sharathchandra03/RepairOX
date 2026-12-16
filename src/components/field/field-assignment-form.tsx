@@ -73,7 +73,7 @@ function Field({ label, required, error, hint, children, className }: { label: R
   return (
     <div className={cn("space-y-1.5", className)}>
       <label className="flex h-5 items-center gap-1 text-[12px] font-medium text-zinc-700">
-        {label}{required && <span className="text-rose-500">*</span>}{hint && <InfoHint>{hint}</InfoHint>}
+        {label}{required && <span className="rox-req text-rose-500">*</span>}{hint && <InfoHint>{hint}</InfoHint>}
       </label>
       {children}
       {error && <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600"><AlertCircle className="h-3 w-3" /> {error}</p>}
@@ -581,8 +581,8 @@ function Inner({ onClose, onCreated }: { onClose: () => void; onCreated?: (job: 
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label={<>Customer Name{tag("name")}</>} required error={touched ? errors.name : undefined}><input className={inputCls(touched && !!errors.name)} value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Full name" /></Field>
-            <Field label={<>Mobile Number{tag("phone")}</>} required error={touched ? errors.phone : undefined}><input className={inputCls(touched && !!errors.phone)} inputMode="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="98765 43210" /></Field>
+            <Field label={<>Customer Name{tag("name")}</>} required error={touched ? errors.name : undefined}><input data-filled={String(!!d.name.trim())} className={inputCls(touched && !!errors.name)} value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Full name" /></Field>
+            <Field label={<>Mobile Number{tag("phone")}</>} required error={touched ? errors.phone : undefined}><input data-filled={String(d.phone.replace(/\D/g, "").length >= 10)} className={inputCls(touched && !!errors.phone)} inputMode="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="98765 43210" /></Field>
             <Field label="Alternate Number"><input className={inputCls()} inputMode="tel" value={d.altPhone} onChange={(e) => set({ altPhone: e.target.value })} /></Field>
             <Field label={<>Email{tag("email")}</>} error={touched ? errors.email : undefined}><input className={inputCls(touched && !!errors.email)} value={d.email} onChange={(e) => set({ email: e.target.value })} placeholder="name@email.com" /></Field>
           </div>

@@ -528,7 +528,7 @@ export default function PriceControlPage() {
         }
       >
         <div className="space-y-2">
-          <Label>Cost price per unit (₹)</Label>
+          <Label>Cost price per unit (₹) *</Label>
           <Input inputMode="decimal" value={costValue} onChange={(e) => setCostValue(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="e.g. 4200" autoFocus />
           <p className="text-[12px] text-muted-foreground">Used for profit and margin until stock is received. After a goods receipt (GRN) the average purchase cost is used instead. Sales never see this.</p>
         </div>
@@ -559,7 +559,7 @@ export default function PriceControlPage() {
       >
         {partForm && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2"><Label>Part name</Label><Input value={partForm.name} onChange={(e) => setPartForm({ ...partForm, name: e.target.value })} placeholder="e.g. Display Assembly" /></div>
+            <div className="space-y-1.5 sm:col-span-2"><Label>Part name *</Label><Input value={partForm.name} onChange={(e) => setPartForm({ ...partForm, name: e.target.value })} placeholder="e.g. Display Assembly" /></div>
             <div className="space-y-1.5"><Label>SKU / part number</Label><Input value={partForm.sku} onChange={(e) => setPartForm({ ...partForm, sku: e.target.value })} placeholder="Matches the inventory SKU to link" /></div>
             <div className="space-y-1.5"><Label>Warranty</Label><Select value={partForm.warranty} onChange={(e) => setPartForm({ ...partForm, warranty: e.target.value })} options={WARRANTIES.some((w) => w.value === partForm.warranty) ? WARRANTIES : [{ label: partForm.warranty, value: partForm.warranty }, ...WARRANTIES]} className="h-[36px]" /></div>
             {partForm.row && (() => {

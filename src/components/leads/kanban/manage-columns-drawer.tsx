@@ -120,6 +120,7 @@ export function ManageColumnsDrawer({
             <div className="flex items-center gap-2">
               <Input
                 value={newName}
+                data-required="true"
                 onChange={(e: any) => setNewName(e.target.value)}
                 onKeyDown={(e: any) => { if (e.key === "Enter") addColumn(); }}
                 placeholder="Column name…"

@@ -25,6 +25,7 @@ export function RSelect({
   onAddNew,
   addLabel,
   alwaysShowAddNew = true,
+  required = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -47,6 +48,8 @@ export function RSelect({
    *  dropdown standard). Pass `false` only for a list that must never grow from here. If the user has
    *  typed, the query is passed to onAddNew. */
   alwaysShowAddNew?: boolean;
+  /** Mandatory field: shows the red "still empty" border until a value is picked. */
+  required?: boolean;
 }) {
   const [q, setQ] = React.useState("");
   const selected = options.find((o) => o.value === value);
@@ -79,6 +82,8 @@ export function RSelect({
           type="button"
           onClick={toggle}
           data-filled={String(isFilled)}
+          data-required={required ? "true" : undefined}
+          aria-expanded={open}
           className={cn(
             "flex h-[34px] w-full items-center justify-between gap-2 rounded-xl border bg-card px-3 text-[13px] transition-all duration-150",
             open

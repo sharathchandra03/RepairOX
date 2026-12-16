@@ -86,10 +86,10 @@ const editInput = (invalid?: boolean) =>
     invalid ? "border-rose-300 focus:ring-2 focus:ring-rose-200/40" : "border-border focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15",
   );
 
-function EditField({ label, wide, error, children }: { label: string; wide?: boolean; error?: string; children: React.ReactNode }) {
+function EditField({ label, wide, error, required, children }: { label: string; wide?: boolean; error?: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("space-y-1", wide && "col-span-2")}>
-      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}{required && <span className="text-rose-500"> *</span>}</p>
       {children}
       {error && <p className="text-[11px] font-medium text-rose-600">{error}</p>}
     </div>
@@ -98,7 +98,7 @@ function EditField({ label, wide, error, children }: { label: string; wide?: boo
 
 /** Compact configurable dropdown for inline editing — reads Lead Settings
  *  options + merges the current value + optional extra staff names. */
-function EditSelect({ field, value, onChange, extra = [] }: { field: LeadFieldKey; value: string; onChange: (v: string) => void; extra?: string[] }) {
+function EditSelect({ field, value, onChange, extra = [], required }: { field: LeadFieldKey; value: string; onChange: (v: string) => void; extra?: string[]; required?: boolean }) {
   const { optionsFor } = useLeads();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -111,7 +111,7 @@ function EditSelect({ field, value, onChange, extra = [] }: { field: LeadFieldKe
 
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} className={cn("flex h-9 w-full items-center justify-between gap-2 rounded-lg border bg-card px-2.5 text-[13px] transition", open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : "border-border")}>
+      <button type="button" data-filled={String(!!value)} data-required={required ? "true" : undefined} onClick={() => setOpen((o) => !o)} className={cn("flex h-9 w-full items-center justify-between gap-2 rounded-lg border bg-card px-2.5 text-[13px] transition", open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : "border-border")}>
         <span className={cn("truncate text-left", value ? "rox-filled-text" : "rox-placeholder-text")}>{value || "Select…"}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
       </button>
@@ -362,8 +362,8 @@ export function LeadDetailDrawer({
           )}
           renderEdit={(draft, set, errors) => (
             <>
-              <EditField label="Name" error={errors.name}><input className={editInput(!!errors.name)} value={draft.name} onChange={(e) => set("name", e.target.value)} /></EditField>
-              <EditField label="Number" error={errors.number}><input className={editInput(!!errors.number)} value={draft.number} onChange={(e) => set("number", e.target.value)} inputMode="tel" /></EditField>
+              <EditField label="Name" required error={errors.name}><input data-required="true" data-filled={String(!!(draft.name ?? "").trim())} className={editInput(!!errors.name)} value={draft.name} onChange={(e) => set("name", e.target.value)} /></EditField>
+              <EditField label="Number" required error={errors.number}><input data-required="true" data-filled={String(!!(draft.number ?? "").trim())} className={editInput(!!errors.number)} value={draft.number} onChange={(e) => set("number", e.target.value)} inputMode="tel" /></EditField>
               <EditField label="Email" error={errors.email}><input className={editInput(!!errors.email)} value={draft.email} onChange={(e) => set("email", e.target.value)} inputMode="email" /></EditField>
               <EditField label="Door / Flat No."><input className={editInput()} value={draft.locationUnit} onChange={(e) => set("locationUnit", e.target.value)} placeholder="Door / Flat / House no." /></EditField>
               <EditField label="Location"><input className={editInput()} value={draft.location} onChange={(e) => set("location", e.target.value)} /></EditField>
@@ -395,7 +395,7 @@ export function LeadDetailDrawer({
               <Cell label="Lead ID">{lead.leadNo}</Cell>
               <Cell label="Date">{lead.date}{lead.time ? ` · ${lead.time}` : ""}</Cell>
               <EditField label="Region"><EditSelect field="region" value={draft.region} onChange={(v) => set("region", v)} /></EditField>
-              <EditField label="Source"><EditSelect field="source" value={draft.source} onChange={(v) => set("source", v)} /></EditField>
+              <EditField label="Source" required><EditSelect required field="source" value={draft.source} onChange={(v) => set("source", v)} /></EditField>
               <Cell label="Agent (owner)">{lead.assignedToName || lead.agent}</Cell>
               <EditField label="Lead Category"><EditSelect field="qualification" value={draft.qualification} onChange={(v) => set("qualification", v)} /></EditField>
               <EditField label="Lead Nature"><EditSelect field="leadNature" value={draft.leadNature} onChange={(v) => set("leadNature", v)} /></EditField>

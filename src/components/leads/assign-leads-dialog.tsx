@@ -61,7 +61,7 @@ function Field({ label, required, error, hint, children, className }: {
   return (
     <div className={cn("space-y-1.5", className)}>
       <label className="flex items-center gap-1 text-[12px] font-medium text-zinc-700">
-        {label}{required && <span className="text-rose-500" aria-hidden>*</span>}
+        {label}{required && <span className="rox-req text-rose-500" aria-hidden>*</span>}
         {hint && <InfoHint label={`About ${label}`}>{hint}</InfoHint>}
       </label>
       {children}

@@ -140,14 +140,14 @@ function CreateCampaignForm({ onClose }: { onClose: () => void }) {
           <section>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">General Information</p>
             <div className="space-y-3">
-              <div className="space-y-1.5"><Label>Campaign Name <span className="text-rose-500">*</span></Label><Input placeholder="e.g. Google Ads — Fleet Repair" /></div>
+              <div className="space-y-1.5"><Label>Campaign Name <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. Google Ads — Fleet Repair" /></div>
               <div className="space-y-1.5"><Label>Description</Label><textarea className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/10 transition resize-none h-20" placeholder="Campaign objectives and notes..." /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>Estimated Budget <span className="text-rose-500">*</span></Label><div className="flex"><span className="flex h-9 items-center rounded-l-xl border border-r-0 border-border bg-muted px-2.5 text-[12px] font-medium text-zinc-600">INR</span><Input type="number" placeholder="0" className="rounded-l-none" /></div></div>
+                <div className="space-y-1.5"><Label>Estimated Budget <span className="rox-req text-rose-500">*</span></Label><div className="flex"><span className="flex h-9 items-center rounded-l-xl border border-r-0 border-border bg-muted px-2.5 text-[12px] font-medium text-zinc-600">INR</span><Input type="number" placeholder="0" className="rounded-l-none" /></div></div>
                 <div className="space-y-1.5"><Label>Actual Expense</Label><div className="flex"><span className="flex h-9 items-center rounded-l-xl border border-r-0 border-border bg-muted px-2.5 text-[12px] font-medium text-zinc-600">INR</span><Input type="number" placeholder="0" className="rounded-l-none" /></div></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>Start Date <span className="text-rose-500">*</span></Label><Input type="date" /></div>
+                <div className="space-y-1.5"><Label>Start Date <span className="rox-req text-rose-500">*</span></Label><Input type="date" /></div>
                 <div className="space-y-1.5"><Label>End Date</Label><Input type="date" /></div>
               </div>
             </div>
@@ -158,11 +158,11 @@ function CreateCampaignForm({ onClose }: { onClose: () => void }) {
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">UTM Information</p>
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>UTM Campaign <span className="text-rose-500">*</span></Label><Input placeholder="e.g. summer_sale" /></div>
-                <div className="space-y-1.5"><Label>UTM Source <span className="text-rose-500">*</span></Label><Input placeholder="e.g. google" /></div>
+                <div className="space-y-1.5"><Label>UTM Campaign <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. summer_sale" /></div>
+                <div className="space-y-1.5"><Label>UTM Source <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. google" /></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>UTM Medium <span className="text-rose-500">*</span></Label><Input placeholder="e.g. cpc" /></div>
+                <div className="space-y-1.5"><Label>UTM Medium <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. cpc" /></div>
                 <div className="space-y-1.5"><Label>UTM Content</Label><Input placeholder="e.g. cta_top" /></div>
               </div>
               <div className="space-y-1.5"><Label>UTM Term</Label><Input placeholder="e.g. crm+software" /></div>

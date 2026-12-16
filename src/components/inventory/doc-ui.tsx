@@ -384,15 +384,15 @@ function DocCreateDialog({ type, open, onClose, direct = false }: { type: DocTyp
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <div className="flex items-center justify-between gap-2"><Label>{meta.partyLabel}{partyNeeded ? " *" : ""}</Label>{vendorParty && <AddVendorLink onClick={() => setVendorOpen(true)} />}</div>
+            <div className="flex items-center justify-between gap-2"><Label>{partyNeeded ? `${meta.partyLabel} *` : meta.partyLabel}</Label>{vendorParty && <AddVendorLink onClick={() => setVendorOpen(true)} />}</div>
             {vendorParty ? (
               vendors.length > 0 ? (
-                <Select className="mt-1.5 h-[34px]" value={party} onChange={(e) => setParty(e.target.value)} placeholder="Select vendor" options={vendors.filter((v) => v.active).map((v) => ({ label: v.name, value: v.name }))} />
+                <Select className="mt-1.5 h-[34px]" value={party} onChange={(e) => setParty(e.target.value)} placeholder="Select vendor" required options={vendors.filter((v) => v.active).map((v) => ({ label: v.name, value: v.name }))} />
               ) : (
                 <p className="mt-1.5 rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No vendors yet. <button type="button" onClick={() => setVendorOpen(true)} className="font-semibold text-[#4361EE] hover:underline">Add a supplier</button> first.</p>
               )
             ) : type === "transfer" ? (
-              <Select className="mt-1.5 h-[34px]" value={party} onChange={(e) => setParty(e.target.value)} placeholder="Destination store" options={storeNames.map((s) => ({ label: s, value: s }))} />
+              <Select className="mt-1.5 h-[34px]" value={party} onChange={(e) => setParty(e.target.value)} placeholder="Destination store" required options={storeNames.map((s) => ({ label: s, value: s }))} />
             ) : type === "stock_count" ? (
               <Select className="mt-1.5 h-[34px]" value={locFilter} onChange={(e) => setLocFilter(e.target.value)} options={[{ label: "All locations", value: "all" }, ...locations.map((l) => ({ label: l, value: l }))]} />
             ) : (

@@ -232,7 +232,7 @@ export function AddCustomerModal({
 
           <div>
             <label className="block text-sm font-medium text-zinc-700 mb-1">
-              First Name *
+              First Name <span className="rox-req text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -245,7 +245,7 @@ export function AddCustomerModal({
 
           <div>
             <label className="block text-sm font-medium text-zinc-700 mb-1">
-              Last Name *
+              Last Name <span className="rox-req text-rose-500">*</span>
             </label>
             <Input
               type="text"
@@ -259,7 +259,7 @@ export function AddCustomerModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1">
-                Phone (Mobile) *
+                Phone (Mobile) <span className="rox-req text-rose-500">*</span>
               </label>
               <Input
                 type="tel"

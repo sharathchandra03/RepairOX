@@ -16,6 +16,7 @@ export function InlineCombo({
   placeholder = "Select…",
   createLabel = "Create",
   invalid,
+  required,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -25,6 +26,8 @@ export function InlineCombo({
   createLabel?: string;
   /** Highlight the trigger with a rose border (failed required validation). */
   invalid?: boolean;
+  /** Mandatory field: shows the red "still empty" border until a value is picked. */
+  required?: boolean;
 }) {
   const [q, setQ] = React.useState("");
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -40,6 +43,8 @@ export function InlineCombo({
         <button
           type="button"
           onClick={toggle}
+          data-filled={String(!!value)}
+          data-required={required ? "true" : undefined}
           className={cn(
             "flex h-[34px] w-full items-center justify-between gap-2 rounded-xl border bg-card px-3 text-[13px] transition",
             open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : "border-input hover:border-[#4361EE]/40",

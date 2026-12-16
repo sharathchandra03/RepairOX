@@ -98,7 +98,7 @@ export function ReportIncidentDialog({ open, onClose, initialItem }: { open: boo
         </div>
 
         <div>
-          <Label>Item</Label>
+          <Label>Item *</Label>
           {item ? (
             <div className="mt-1.5 flex items-center justify-between gap-3 rounded-xl border border-input px-3 py-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
@@ -124,8 +124,8 @@ export function ReportIncidentDialog({ open, onClose, initialItem }: { open: boo
             <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="e.g. iPhone 15 Pro Max" className={FIELD} />
           </div>
           <div>
-            <Label>Quantity</Label>
-            <input type="number" min={1} step={1} value={qty} onChange={(e) => setQty(e.target.value)} className={FIELD} />
+            <Label>Quantity *</Label>
+            <input type="number" min={1} step={1} data-filled={String(qty.trim() !== "")} value={qty} onChange={(e) => setQty(e.target.value)} className={FIELD} />
             {item && !qtyOk && (
               <p className="mt-1 text-[11.5px] text-rose-600">
                 {room === 0 ? "No unreported stock left for this item." : `Enter 1 – ${room}.`}{claimed > 0 && ` ${claimed} already in open reports.`}
@@ -153,8 +153,8 @@ export function ReportIncidentDialog({ open, onClose, initialItem }: { open: boo
         </div>
 
         <div>
-          <Label>Remarks {kind === "loss" && <span className="text-rose-600">*</span>}</Label>
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3}
+          <Label>Remarks {kind === "loss" && <span className="rox-req text-rose-600">*</span>}</Label>
+          <textarea data-filled={String(note.trim().length > 0)} data-required={kind === "loss" ? "true" : undefined} value={note} onChange={(e) => setNote(e.target.value)} rows={3}
             placeholder={kind === "loss" ? "When was it last seen and where? Required for a loss." : "What happened, and where is the part now?"}
             className="mt-1.5 w-full rounded-xl border border-input bg-card px-3 py-2 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
         </div>

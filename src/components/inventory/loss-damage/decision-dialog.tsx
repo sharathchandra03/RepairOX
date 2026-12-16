@@ -91,8 +91,8 @@ export function DecisionDialog({ doc, action, chain = false, onClose }: { doc: I
         {verifying && (
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label>Verified quantity</Label>
-              <input type="number" min={1} step={1} value={qty} onChange={(e) => setQty(e.target.value)} className={FIELD} />
+              <Label>Verified quantity *</Label>
+              <input type="number" min={1} step={1} data-filled={String(qty.trim() !== "")} value={qty} onChange={(e) => setQty(e.target.value)} className={FIELD} />
               <p className="mt-1 text-[11.5px] text-muted-foreground">Reported {inc.qty} · on hand {onHand}</p>
               {!qtyOk && <p className="mt-0.5 text-[11.5px] text-rose-600">Enter 1 – {onHand}.</p>}
             </div>
@@ -114,8 +114,8 @@ export function DecisionDialog({ doc, action, chain = false, onClose }: { doc: I
         )}
 
         <div>
-          <Label>Remarks {NOTE_REQUIRED.has(to) && <span className="text-rose-600">*</span>}</Label>
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3}
+          <Label>Remarks {NOTE_REQUIRED.has(to) && <span className="rox-req text-rose-600">*</span>}</Label>
+          <textarea data-filled={String(note.trim().length > 0)} data-required={NOTE_REQUIRED.has(to) ? "true" : undefined} value={note} onChange={(e) => setNote(e.target.value)} rows={3}
             placeholder={NOTE_REQUIRED.has(to) ? "Explain the decision. This is kept in the incident history." : "Optional note for the history"}
             className="mt-1.5 w-full rounded-xl border border-input bg-card px-3 py-2 text-[13px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
         </div>

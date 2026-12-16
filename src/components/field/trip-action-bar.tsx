@@ -113,8 +113,8 @@ export function TripActionBar({ trip, onChanged, className, showEmpty }: { trip:
           <Button variant={reasonFor === "cancel" ? "destructive" : "primary"} disabled={reason.trim().length < 3}
             onClick={() => { const k = reasonFor; setReasonFor(null); void (k === "cancel" ? cancel(reason.trim()) : flag(reason.trim())); }}>
             {reasonFor === "cancel" ? "Cancel trip" : "Flag mismatch"}</Button></div>}>
-        <label className="mb-1.5 block text-[12px] font-medium text-zinc-700">Reason <span className="text-rose-500">*</span></label>
-        <Textarea rows={4} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={reasonFor === "cancel" ? "Why is this trip being cancelled?" : "What doesn't match?"} />
+        <label className="mb-1.5 block text-[12px] font-medium text-zinc-700">Reason <span className="rox-req text-rose-500">*</span></label>
+        <Textarea rows={4} data-required="true" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={reasonFor === "cancel" ? "Why is this trip being cancelled?" : "What doesn't match?"} />
       </RoxCenteredForm>
       {sched ? <DateTimeDialog title={`Reschedule ${trip.trip_no ?? "trip"}`} initialIso={trip.scheduled_at ?? undefined} onClose={() => setSched(false)}
         onSave={async (iso) => { setSched(false); await reschedule(iso); }} /> : null}

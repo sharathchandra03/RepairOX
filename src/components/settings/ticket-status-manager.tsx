@@ -70,7 +70,7 @@ export function TicketStatusManager({ config, colors, onChange, onColorsChange, 
           </button>
         ) : (
           <div className="flex items-center gap-1.5">
-            <Input autoFocus value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Category name, e.g. Warranty repair"
+            <Input autoFocus data-required="true" value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Category name, e.g. Warranty repair"
               onKeyDown={(e) => { if (e.key === "Enter") addCategory(newCat); if (e.key === "Escape") setNewCat(null); }} className="h-8 w-64" />
             <IconBtn label="Add category" onClick={() => addCategory(newCat)}><Check className="h-3.5 w-3.5" /></IconBtn>
             <IconBtn label="Cancel" onClick={() => setNewCat(null)}><X className="h-3.5 w-3.5" /></IconBtn>

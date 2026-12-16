@@ -227,7 +227,7 @@ function PartDrawer({
           <ImageUpload value={imageUrl} onChange={setImageUrl} size="lg" label="Shown to customers in the Price List" />
         </div>
         <div className="space-y-1.5">
-          <Label>Part Name</Label>
+          <Label>Part Name *</Label>
           <Input value={partName} onChange={(e) => setPartName(e.target.value)} placeholder="e.g. Display Assembly" autoFocus />
         </div>
         <div className="grid grid-cols-2 gap-3">

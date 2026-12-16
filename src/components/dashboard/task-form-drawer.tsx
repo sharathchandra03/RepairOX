@@ -106,7 +106,7 @@ function TaskFormInner({ onClose, onSave, initial, assignees }: TaskFormDrawerPr
       <div className="space-y-4">
         {/* Title */}
         <div className="space-y-1.5">
-          <Label>Task Title <span className="text-rose-500">*</span></Label>
+          <Label>Task Title <span className="rox-req text-rose-500">*</span></Label>
           <Input
             autoFocus
             value={title}

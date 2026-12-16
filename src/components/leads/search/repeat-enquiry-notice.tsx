@@ -169,6 +169,7 @@ export function RepeatEnquiryNotice({
           <label className="block text-[12px] font-semibold text-amber-900">
             Reason for a separate enquiry <span className="text-rose-600">*</span>
             <Textarea
+              data-required="true"
               value={reason}
               onChange={(e) => onReasonChange(e.target.value)}
               rows={2}

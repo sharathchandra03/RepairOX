@@ -53,7 +53,7 @@ export default function ExpenseCategoriesSettingsPage() {
         </p>
         <div className="flex items-end gap-3">
           <div className="flex-1 space-y-1">
-            <Label>Category Name</Label>
+            <Label>Category Name *</Label>
             <Input
               value={newLabel}
               onChange={(e: any) => setNewLabel(e.target.value)}

@@ -58,7 +58,7 @@ export function AddRoleDrawer({
     >
       <div className="space-y-5">
         <div className="space-y-1.5">
-          <Label htmlFor="role-name">Role name</Label>
+          <Label htmlFor="role-name">Role name *</Label>
           <Input
             id="role-name"
             autoFocus

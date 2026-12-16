@@ -199,7 +199,7 @@ export function DealRequestModal({
 
                 {/* Mandatory reason */}
                 <div className="space-y-1.5">
-                  <Label>Reason for discount <span className="text-rose-500">*</span></Label>
+                  <Label>Reason for discount <span className="rox-req text-rose-500">*</span></Label>
                   <Textarea
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}

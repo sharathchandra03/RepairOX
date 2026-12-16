@@ -23,7 +23,7 @@ function F({ label, hint, error, required, children, className }: { label: strin
   return (
     <div className={cn("space-y-1.5", className)}>
       <label className="flex h-5 items-center gap-1 text-[12px] font-medium text-zinc-700">
-        {label}{required && <span className="text-rose-500">*</span>}{hint && <InfoHint>{hint}</InfoHint>}
+        {label}{required && <span className="rox-req text-rose-500">*</span>}{hint && <InfoHint>{hint}</InfoHint>}
       </label>
       {children}
       {error && <p className="text-[11px] font-medium text-rose-600">{error}</p>}
@@ -117,12 +117,12 @@ export function ServiceLocationFields({
   return (
     <div className="space-y-3">
       <F label={addressLabel} required error={e.address}>
-        <textarea rows={2} disabled={disabled} value={value.address} onChange={(ev) => set({ address: ev.target.value })}
+        <textarea rows={2} disabled={disabled} data-filled={String(value.address.trim().length >= 5)} value={value.address} onChange={(ev) => set({ address: ev.target.value })}
           placeholder="House / building, street, area, city" className={cn(inputCls(!!e.address), "h-auto py-2")} />
       </F>
       <div className="grid grid-cols-2 gap-3">
         <F label="PIN code" required={!pinOptional} error={e.pincode}>
-          <input disabled={disabled} inputMode="numeric" maxLength={6} value={value.pincode} onChange={(ev) => set({ pincode: ev.target.value.replace(/\D/g, "") })} placeholder="560034" className={inputCls(!!e.pincode)} />
+          <input disabled={disabled} data-filled={String(/^\d{6}$/.test(value.pincode.trim()))} inputMode="numeric" maxLength={6} value={value.pincode} onChange={(ev) => set({ pincode: ev.target.value.replace(/\D/g, "") })} placeholder="560034" className={inputCls(!!e.pincode)} />
         </F>
         <F label="Landmark">
           <input disabled={disabled} value={value.landmark} onChange={(ev) => set({ landmark: ev.target.value })} placeholder="Near …" className={inputCls()} />

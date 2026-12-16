@@ -64,7 +64,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           value={value}
           defaultValue={defaultValue}
           placeholder={animate ? animated : placeholder}
-          data-filled={value !== undefined ? String(value !== null && String(value) !== "") : undefined}
+          data-filled={value !== undefined && !animate && type !== "search" ? String(value !== null && String(value) !== "") : undefined}
+          aria-invalid={invalid || undefined}
           onFocus={(e) => { setFocused(true); onFocus?.(e); }}
           onBlur={(e) => { setFocused(false); onBlur?.(e); }}
           className={cn(
@@ -115,9 +116,17 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
 Textarea.displayName = "Textarea";
 
 export const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttributes<HTMLLabelElement>>(
-  ({ className, ...props }, ref) => (
-    <label ref={ref} className={cn("rox-field-label text-xs font-semibold tracking-wide", className)} {...props} />
-  )
+  ({ className, children, ...props }, ref) => {
+    // "Name *" → "Name" + a red required star. The star (class rox-req) also tells
+    // the field under this label to show the red "still empty" border.
+    const star = (txt: string) => <>{txt.replace(/\s*\*\s*$/, "")} <span className="rox-req text-rose-500">*</span></>;
+    const content = React.Children.map(children, (c) =>
+      typeof c === "string" && /\S\s*\*\s*$/.test(c) ? star(c) : c,
+    );
+    return (
+      <label ref={ref} className={cn("rox-field-label text-xs font-semibold tracking-wide", className)} {...props}>{content}</label>
+    );
+  }
 );
 Label.displayName = "Label";
 
@@ -212,6 +221,8 @@ export function Select({ value, defaultValue, onChange, options, className, plac
         disabled={disabled}
         onClick={() => !disabled && setOpen(!open)}
         data-filled={String(isFilled)}
+        data-required={required ? "true" : undefined}
+        aria-expanded={open}
         className={cn(
           "flex h-11 w-full items-center justify-between gap-2 rounded-xl border bg-card px-3.5 text-sm transition-all duration-150",
           accent
@@ -222,7 +233,7 @@ export function Select({ value, defaultValue, onChange, options, className, plac
         )}
       >
         <span className={cn("truncate text-left", isFilled ? "rox-filled-text" : "rox-placeholder-text")}>
-          {selected ? selected.label : (placeholder || "Select…")}{required && !isFilled && <span className="ml-0.5 not-italic text-rose-500">*</span>}
+          {selected ? selected.label : (placeholder || "Select…")}{required && !isFilled && <span className="rox-req ml-0.5 not-italic text-rose-500">*</span>}
         </span>
         <span className={cn("text-muted-foreground transition-transform duration-200", open && "rotate-180")}>▾</span>
       </button>
@@ -295,6 +306,7 @@ export function NumericInput({
         </span>
       )}
       <input
+        data-filled={String(value !== 0)}
         {...props}
         type="text"
         inputMode="numeric"

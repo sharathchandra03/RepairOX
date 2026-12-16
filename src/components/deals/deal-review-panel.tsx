@@ -218,7 +218,7 @@ export function DealReviewPanel({
                 );
               })()}
               <div className="space-y-1.5">
-                <Label>{mode === "approve" ? "Comment (optional)" : mode === "reject" ? "Rejection reason (required)" : "What should the agent change? (required)"}</Label>
+                <Label>{mode === "approve" ? "Comment (optional)" : mode === "reject" ? "Rejection reason (required)" : "What should the agent change? (required)"}{mode !== "approve" && <> <span className="rox-req text-rose-500">*</span></>}</Label>
                 <Textarea
                   value={decisionComment}
                   onChange={(e) => setDecisionComment(e.target.value)}

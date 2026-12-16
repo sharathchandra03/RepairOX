@@ -110,7 +110,7 @@ export function ReopenDialog({ ym, onClose, onDone }: { ym: string; onClose: () 
     <RoxCenteredForm open onClose={onClose} width="max-w-md" icon={LockOpen} title={`Reopen ${ym}`} subtitle="The frozen payslips are removed and the month goes back to live figures"
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={busy || !reason.trim()} onClick={() => void go()}>Reopen month</Button></>}>
       <p className="text-[12.5px] text-muted-foreground">This is recorded with your name and the reason. Close the month again once the figures are right.</p>
-      <Input className="mt-3" placeholder="Why is it being reopened? (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Input data-required="true" className="mt-3" placeholder="Why is it being reopened? (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
     </RoxCenteredForm>
   );
 }
@@ -175,7 +175,7 @@ export function PayBreakdown({ ninja, ym, tz, today, nowMs, roster, pay, ctx, ca
         <div>
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Bonus or deduction</p>
           {adj.map((a) => <div key={a.id} className="flex justify-between border-b border-border py-1.5 text-[12.5px]"><span className="truncate">{a.reason}</span><b className={cn("tabular-nums", a.amount < 0 && "text-rose-700")}>{inr2(a.amount)}</b></div>)}
-          {canManage && <div className="mt-2 grid grid-cols-[90px_1fr_auto] gap-2"><Input placeholder="± ₹" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.-]/g, ""))} /><Input placeholder="Reason (required)" value={why} onChange={(e) => setWhy(e.target.value)} /><Button disabled={busy} onClick={() => void addAdj()}>Add</Button></div>}
+          {canManage && <div className="mt-2 grid grid-cols-[90px_1fr_auto] gap-2"><Input data-required="true" placeholder="± ₹" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.-]/g, ""))} /><Input data-required="true" placeholder="Reason (required)" value={why} onChange={(e) => setWhy(e.target.value)} /><Button disabled={busy} onClick={() => void addAdj()}>Add</Button></div>}
         </div>
       </div>
 

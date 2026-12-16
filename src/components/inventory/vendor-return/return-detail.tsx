@@ -296,7 +296,7 @@ export function NoteDialog({ action, onClose, busy, doc, onSubmit }: { action: V
       title={action === "reject" ? "Reject this return?" : "Cancel this return?"}
       subtitle={action === "cancel" ? (doc.status === "return_pending" ? "Reserved items are released back to sellable stock." : "No stock has moved.") : "The requester can edit it and submit again."}
       cta={action === "reject" ? "Reject" : "Cancel return"} disabled={required && !note.trim()} onOk={() => action && onSubmit(action, note.trim())}>
-      <div><Label>Reason{required && <span className="text-rose-600"> *</span>}</Label><Textarea className="mt-1.5" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why?" /></div>
+      <div><Label>Reason{required && <span className="rox-req text-rose-600"> *</span>}</Label><Textarea className="mt-1.5" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why?" /></div>
     </DialogShell>
   );
 }

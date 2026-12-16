@@ -127,6 +127,7 @@ export function CustomerPicker({
           <>
             <Search className="h-4 w-4 text-zinc-400" />
             <input
+          data-no-fill=""
               type="text"
               placeholder={placeholder}
               value={query}

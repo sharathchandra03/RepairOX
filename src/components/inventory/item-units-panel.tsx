@@ -150,8 +150,8 @@ export function ItemUnitsPanel({ item, canEdit }: { item: InventoryItem; canEdit
         footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={() => { setOpen(false); setText(""); }}>Cancel</Button><Button onClick={fillSerials} disabled={busy || parsed.length === 0 || dupes.length > 0}>{busy ? "Saving…" : `Assign ${Math.min(parsed.length, blanks.length) || ""}`}</Button></div>}
       >
         <div className="space-y-2">
-          <Label>One serial / IMEI per line (or comma separated)</Label>
-          <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-xl border border-input bg-card px-3 py-2 font-mono text-[12.5px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
+          <Label>One serial / IMEI per line (or comma separated) *</Label>
+          <textarea rows={7} data-filled={String(text.trim() !== "")} value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-xl border border-input bg-card px-3 py-2 font-mono text-[12.5px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
           <p className="text-[12px] text-muted-foreground">They are given to the units without a serial, in Unit ID order. {parsed.length} found{dupes.length > 0 && <span className="text-rose-600"> · already registered: {dupes.slice(0, 3).join(", ")}{dupes.length > 3 ? "…" : ""}</span>}{parsed.length > blanks.length && <span className="text-amber-700"> · only {blanks.length} will be used</span>}</p>
         </div>
       </RoxCenteredForm>

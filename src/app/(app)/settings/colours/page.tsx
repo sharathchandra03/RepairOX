@@ -124,7 +124,7 @@ export default function ColoursSettingsPage() {
               </label>
             </div>
             <div className="flex-1 space-y-1">
-              <Label>Colour Name</Label>
+              <Label>Colour Name *</Label>
               <Input
                 value={newLabel}
                 onChange={(e: any) => setNewLabel(e.target.value)}

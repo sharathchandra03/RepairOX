@@ -141,7 +141,7 @@ export function BillForm({ open, onClose, prefill, onSaved }: { open: boolean; o
           <Select className="mt-1.5 h-[36px]" value={vendorName} onChange={(e) => { setVendorName(e.target.value); setPoRef(""); setGrnRefs([]); setProformaId(""); }} placeholder="Select supplier" options={vendors.filter((v) => v.active || v.name === vendorName).map((v) => ({ label: v.name, value: v.name }))} />{err("vendor")}</div>
         <div><Label>{kind === "credit_note" ? "Credit note no. (optional)" : "Supplier's document no. *"}</Label>
           <Input className="mt-1.5" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Number printed on their document" />{err("ref")}</div>
-        <div><Label>Document date</Label><div className="mt-1.5"><DateTimeField value={billDate} onChange={setBillDate} title="Document date" /></div>{err("date")}</div>
+        <div><Label>Document date *</Label><div className="mt-1.5"><DateTimeField value={billDate} onChange={setBillDate} title="Document date" /></div>{err("date")}</div>
 
         {vendorName && kind !== "credit_note" && (
           <>

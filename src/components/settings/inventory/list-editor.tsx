@@ -57,6 +57,8 @@ export function InventoryListEditor({
       </div>
       <div className="mt-3 flex items-center gap-2">
         <input
+          data-required="true"
+          data-filled={String(draft.trim() !== "")}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}

@@ -557,7 +557,7 @@ function SectionBasic({
       <CardContent>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>First Name <span className="text-rose-500">*</span></Label>
+            <Label>First Name <span className="rox-req text-rose-500">*</span></Label>
             <Input
               value={form.firstName}
               onChange={(e) => set("firstName", e.target.value)}
@@ -567,7 +567,7 @@ function SectionBasic({
             {errors.firstName && <p className="text-[11px] text-rose-500">{errors.firstName}</p>}
           </div>
           <div className="space-y-1.5">
-            <Label>Last Name <span className="text-rose-500">*</span></Label>
+            <Label>Last Name <span className="rox-req text-rose-500">*</span></Label>
             <Input
               value={form.lastName}
               onChange={(e) => set("lastName", e.target.value)}

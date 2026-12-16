@@ -195,7 +195,7 @@ function AddStaffInner() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="email">Email address {hasLogin && <span className="text-rose-500">*</span>}</Label>
+              <Label htmlFor="email">Email address {hasLogin && <span className="rox-req text-rose-500">*</span>}</Label>
               <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" iconLeft={<Mail className="h-4 w-4" />} />
               {hasLogin && <p className="text-[11px] text-muted-foreground">This email becomes their login username.</p>}
             </div>

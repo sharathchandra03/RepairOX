@@ -309,7 +309,7 @@ export default function StockAuditPage() {
           </Button></div>}
       >
         <Label>{closing === "recount" ? "Note for the counter (optional)" : "Reason *"}</Label>
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className={textArea} placeholder={closing === "recount" ? "e.g. Please check the second shelf" : "Why?"} />
+        <textarea data-filled={String(note.trim() !== "")} value={note} onChange={(e) => setNote(e.target.value)} rows={3} className={textArea} placeholder={closing === "recount" ? "e.g. Please check the second shelf" : "Why?"} />
       </RoxCenteredForm>
     </div>
   );
@@ -354,8 +354,8 @@ function CountDialog({ line, hideSystem, blind, onClose, onSave }: {
             <div><p className="text-[12px] text-muted-foreground">Physical count</p><p className="text-2xl font-extrabold tabular-nums">{valid ? n : "—"}</p></div>
           </div>
           <div>
-            <Label>Enter actual quantity counted</Label>
-            <input autoFocus type="number" inputMode="numeric" min={0} step={1} value={qty} onChange={(e) => setQty(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }}
+            <Label>Enter actual quantity counted *</Label>
+            <input autoFocus data-filled={String(qty.trim() !== "")} type="number" inputMode="numeric" min={0} step={1} value={qty} onChange={(e) => setQty(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }}
               className="mt-1.5 h-[40px] w-full rounded-xl border border-input bg-card px-3 text-[15px] tabular-nums outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
           </div>
           {!hideSystem && (

@@ -148,7 +148,7 @@ export function LeadFollowUpHistory({ lead, readOnly = false }: { lead: Lead; re
       {scheduling && (
         <div className="mb-3 rounded-xl border border-[#B3BFF6] bg-[#EEF1FD]/50 p-3">
           <div>
-            <label className="text-[11px] font-medium text-muted-foreground">Follow-Up Date &amp; Time</label>
+            <label className="text-[11px] font-medium text-muted-foreground">Follow-Up Date &amp; Time <span className="rox-req text-rose-500">*</span></label>
             <div className="mt-1"><DateTimePill date={date} time={time} title="Follow-up" className="h-[34px] rounded-lg" onChange={(d, t) => { setDate(d); setTime(t); }} /></div>
           </div>
           <div className="mt-2">
@@ -239,6 +239,7 @@ export function LeadFollowUpHistory({ lead, readOnly = false }: { lead: Lead; re
                     </label>
                     {scheduleNext && (
                       <div className="mt-2">
+                        <label className="mb-1 block text-[11px] font-medium text-muted-foreground">Next follow-up date &amp; time <span className="rox-req text-rose-500">*</span></label>
                         <DateTimePill date={nextDate} time={nextTime} title="Next follow-up" className="h-[34px] rounded-lg" onChange={(d, t) => { setNextDate(d); setNextTime(t); }} />
                       </div>
                     )}

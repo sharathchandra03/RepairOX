@@ -117,7 +117,7 @@ export default function CategoriesSettingsPage() {
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">Add New Category</p>
           <div className="flex items-end gap-3">
             <div className="flex-1 space-y-1">
-              <Label>Category Name</Label>
+              <Label>Category Name *</Label>
               <Input
                 value={newLabel}
                 onChange={(e: any) => setNewLabel(e.target.value)}
@@ -413,7 +413,7 @@ function BrandsModelsSection() {
           </p>
           <div className="flex items-end gap-3">
             <div className="flex-1 space-y-1">
-              <Label>Brand Name</Label>
+              <Label>Brand Name *</Label>
               <Input
                 value={newBrandName}
                 onChange={(e: any) => setNewBrandName(e.target.value)}
@@ -514,7 +514,7 @@ function BrandsModelsSection() {
                     {canManage && (
                       <div className="flex items-end gap-2 mb-3">
                         <div className="flex-1 space-y-1">
-                          <Label>Add Model to {brand.name}</Label>
+                          <Label>Add Model to {brand.name} <span className="rox-req text-rose-500">*</span></Label>
                           <Input
                             value={newModelName}
                             onChange={(e: any) => setNewModelName(e.target.value)}
@@ -660,7 +660,7 @@ function IssueLibrarySection() {
         <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">Add New Issue</p>
         <div className="flex items-end gap-3">
           <div className="flex-1 space-y-1">
-            <Label>Issue Name</Label>
+            <Label>Issue Name *</Label>
             <Input
               value={newIssue}
               onChange={(e: any) => setNewIssue(e.target.value)}

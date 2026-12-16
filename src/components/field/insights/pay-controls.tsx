@@ -386,7 +386,7 @@ export function DevicesDialog({ today, lists, onClose, onSaved }: { today: strin
       footer={<Button variant="outline" onClick={onClose}>Close</Button>}>
       <div className="grid grid-cols-[130px_1fr_90px_auto] items-end gap-2">
         <label className="block"><span className="mb-1 block text-[11px] font-semibold text-muted-foreground">Type</span><Select className="h-[38px]" value={kind} onChange={(e) => setKind(e.target.value as "macbook" | "iphone")} options={[{ label: "MacBook", value: "macbook" }, { label: "iPhone", value: "iphone" }]} /></label>
-        <label className="block"><span className="mb-1 block text-[11px] font-semibold text-muted-foreground">Model text (e.g. A2337, MacBook Air M1, iPhone 15)</span><Input value={pattern} onChange={(e) => setPattern(e.target.value)} /></label>
+        <label className="block"><span className="mb-1 block text-[11px] font-semibold text-muted-foreground">Model text (e.g. A2337, MacBook Air M1, iPhone 15) <span className="text-rose-500">*</span></span><Input data-required="true" value={pattern} onChange={(e) => setPattern(e.target.value)} /></label>
         <label className="block"><span className="mb-1 block text-[11px] font-semibold text-muted-foreground">Valid days</span><Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} /></label>
         <Button disabled={busy || !pattern.trim()} onClick={() => void add()}>Add</Button>
       </div>

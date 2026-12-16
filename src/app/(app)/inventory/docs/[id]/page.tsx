@@ -202,7 +202,7 @@ export default function InventoryDocPage() {
             <ul className="ml-6 list-disc">{over.map((o) => <li key={o.itemId}>{o.name}: ordered {o.ordered}, already received {o.before}, this receipt {o.thisReceipt} ({o.over} too many)</li>)}</ul>
             {reasonSaved ? <p className="ml-6">Allowed by an approver: “{reasonSaved}”.</p> : canOverride ? (
               <div className="ml-6 flex flex-wrap items-center gap-2">
-                <Input className="h-[34px] max-w-md flex-1 bg-white" value={overReason} onChange={(e) => setOverReason(e.target.value)} placeholder="Reason, e.g. supplier sent a free spare" aria-label="Reason for receiving more than ordered" />
+                <Input data-required="true" className="h-[34px] max-w-md flex-1 bg-white" value={overReason} onChange={(e) => setOverReason(e.target.value)} placeholder="Reason, e.g. supplier sent a free spare" aria-label="Reason for receiving more than ordered" />
                 <Button size="sm" disabled={!overReason.trim() || busy} onClick={async () => { setBusy(true); await saveDoc({ ...doc, data: { ...doc.data, overReceiveReason: overReason.trim() } }); setBusy(false); }}>Allow over-receipt</Button>
               </div>
             ) : <p className="ml-6">Delete this draft and receive only what is still due, or ask an approver to allow it.</p>}

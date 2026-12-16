@@ -332,7 +332,7 @@ export default function PurchaseOrderEditorPage() {
         </HeadCard>
         <HeadCard accent="violet" icon={Truck} title="Supplier" action={<span className="flex items-center gap-1.5">{canAddVendor && <button type="button" onClick={() => setVendorOpen(true)} className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold transition bg-[#4361EE] text-white shadow-sm hover:bg-[#3450D8]"><Plus className="h-3 w-3" />Add supplier</button>}<Link href="/inventory/vendors" className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold transition border border-[#4361EE]/40 bg-[#EEF1FD] text-[#4361EE] hover:bg-[#E3E9FC]"><Settings2 className="h-3 w-3" />Manage suppliers</Link></span>} fill>
           {vendors.length ? (
-            <Select className="h-[34px]" value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="Select supplier" options={vendors.filter((v) => v.active || v.name === vendorName).map((v) => ({ label: v.name, value: v.name }))} />
+            <Select className="h-[34px]" value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="Select supplier" required options={vendors.filter((v) => v.active || v.name === vendorName).map((v) => ({ label: v.name, value: v.name }))} />
           ) : (
             <p className="rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No suppliers yet. <button type="button" onClick={() => setVendorOpen(true)} className="font-semibold text-[#4361EE] hover:underline">Add a supplier</button> first.</p>
           )}

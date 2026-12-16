@@ -297,6 +297,8 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
                   <div className="space-y-1.5">
                     <Label>Amount (INR) *</Label>
                     <NumericInput
+                      data-required="true"
+                      data-filled={String(amount > 0)}
                       value={amount}
                       onChange={setAmount}
                       min={0}
@@ -321,6 +323,7 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
                     <Label>Date *</Label>
                     <input
                       type="date"
+                      data-filled={String(date !== "")}
                       value={date}
                       onChange={(e) => setDate(e.target.value)}
                       className="flex h-11 w-full rounded-xl border border-border bg-card px-3.5 text-sm transition-all duration-150 hover:border-[#4361EE]/40 focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15 focus:outline-none"

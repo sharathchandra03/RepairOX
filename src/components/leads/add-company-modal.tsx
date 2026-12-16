@@ -186,7 +186,7 @@ function Field({ label, required, hint, error, success, children }: {
     <div className="space-y-1.5">
       <Label>
         {label}
-        {required && <span className="ml-0.5 text-destructive">*</span>}
+        {required && <span className="rox-req ml-0.5 text-destructive">*</span>}
       </Label>
       {children}
       {error && (

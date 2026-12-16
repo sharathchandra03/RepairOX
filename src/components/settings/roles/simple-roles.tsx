@@ -256,7 +256,7 @@ export function RolesListTab({
       >
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Role name</Label>
+            <Label>Role name *</Label>
             <Input value={renameDraft.label} onChange={(e) => setRenameDraft((p) => ({ ...p, label: e.target.value }))} />
           </div>
           <div className="space-y-1.5">

@@ -386,6 +386,7 @@ export default function QualityCheckSettingsPage() {
           {canManage && (
             <div className="inline-flex items-center gap-1.5">
               <Input
+                data-required="true"
                 value={newTemplateName}
                 onChange={(e: any) => setNewTemplateName(e.target.value)}
                 onKeyDown={(e: any) => e.key === "Enter" && addTemplate()}
@@ -445,7 +446,7 @@ export default function QualityCheckSettingsPage() {
           <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Add QC Category to {activeTemplate?.name ?? "template"}</p>
           <div className="flex items-end gap-3">
             <div className="flex-1 space-y-1">
-              <Label>Category Name</Label>
+              <Label>Category Name *</Label>
               <Input
                 value={newCategoryLabel}
                 onChange={(e: any) => setNewCategoryLabel(e.target.value)}
@@ -582,6 +583,7 @@ export default function QualityCheckSettingsPage() {
                       {canManage && !cat.archived && (
                         <div className="flex items-center gap-2 px-4 py-2.5">
                           <Input
+                            data-required="true"
                             value={newItemLabel[cat.id] || ""}
                             onChange={(e: any) => setNewItemLabel((m) => ({ ...m, [cat.id]: e.target.value }))}
                             onKeyDown={(e: any) => e.key === "Enter" && addItem(cat.id)}

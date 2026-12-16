@@ -513,7 +513,7 @@ export default function WarrantySearchPage() {
 
             {/* New reported issue (stored SEPARATELY, spec §19). */}
             <div>
-              <label className="mb-1.5 block text-[13px] font-semibold">New reported issue<span className="text-rose-600"> *</span></label>
+              <label className="mb-1.5 block text-[13px] font-semibold">New reported issue<span className="rox-req text-rose-600"> *</span></label>
               <Input
                 value={newIssue}
                 onChange={(e) => setNewIssue((e.target as HTMLInputElement).value)}

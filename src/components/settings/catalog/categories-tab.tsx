@@ -485,7 +485,7 @@ function CategoryDrawer({
           <ImageUpload value={imageUrl} onChange={setImageUrl} size="lg" label="Shown across the price list & shop browser" />
         </div>
         <div className="space-y-1.5">
-          <Label>Category Name</Label>
+          <Label>Category Name *</Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Gaming Console" autoFocus />
         </div>
         <div className="space-y-1.5">

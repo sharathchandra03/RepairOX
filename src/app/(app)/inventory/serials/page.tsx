@@ -164,7 +164,7 @@ export default function SerialsPage() {
           </div>
           <div>
             <Label>Serial numbers / IMEIs *</Label>
-            <textarea rows={5} placeholder={"356938035643809\n356938035643817"} value={text} onChange={(e) => setText(e.target.value)} className="mt-1.5 w-full rounded-xl border border-input bg-card px-3 py-2 font-mono text-[12.5px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
+            <textarea rows={5} data-filled={String(text.trim() !== "")} placeholder={"356938035643809\n356938035643817"} value={text} onChange={(e) => setText(e.target.value)} className="mt-1.5 w-full rounded-xl border border-input bg-card px-3 py-2 font-mono text-[12.5px] outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/15" />
             <p className="mt-1 text-[12px] text-muted-foreground">{parsed.length} unique serial{parsed.length === 1 ? "" : "s"} found{dupes.length > 0 && <span className="text-rose-600"> · already registered: {dupes.slice(0, 3).join(", ")}{dupes.length > 3 ? "…" : ""}</span>}</p>
           </div>
           <div><Label>Vendor (optional)</Label><input className={field} value={vendor} onChange={(e) => setVendor(e.target.value)} /></div>

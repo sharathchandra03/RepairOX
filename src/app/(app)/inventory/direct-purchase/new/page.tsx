@@ -258,7 +258,7 @@ export default function DirectPurchaseEditorPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="Supplier" icon={Truck} accent="violet" action={<AddVendorLink onClick={() => setVendorOpen(true)} />}>
           {vendors.length ? (
-            <Select className="h-[34px]" value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="Select supplier" options={vendors.filter((v) => v.active || v.name === vendorName).map((v) => ({ label: v.name, value: v.name }))} />
+            <Select className="h-[34px]" value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="Select supplier" required options={vendors.filter((v) => v.active || v.name === vendorName).map((v) => ({ label: v.name, value: v.name }))} />
           ) : (
             <p className="rounded-xl border border-dashed border-input px-3 py-2 text-[12.5px] text-muted-foreground">No vendors yet. <button type="button" onClick={() => setVendorOpen(true)} className="font-semibold text-[#4361EE] hover:underline">Add a supplier</button> first.</p>
           )}

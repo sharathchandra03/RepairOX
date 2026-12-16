@@ -319,6 +319,9 @@ export function DateTimeField({
         type="button"
         onClick={(e) => { e.stopPropagation(); if (!disabled) setOpen(true); }}
         disabled={disabled}
+        data-filled={String(!!value)}
+        aria-expanded={open}
+        aria-invalid={invalid || undefined}
         className={cn(
           "flex h-[38px] w-full items-center justify-between gap-2 rounded-xl border bg-card px-3 text-[13px] transition-all",
           open ? "border-[#4361EE] ring-2 ring-[#4361EE]/15" : invalid ? "border-rose-300" : "border-input hover:border-[#4361EE]/40",

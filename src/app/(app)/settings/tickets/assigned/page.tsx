@@ -65,7 +65,7 @@ export default function AssignedSettingsPage() {
         {/* Add New */}
         <div className="flex items-end gap-3 mb-4">
           <div className="flex-1 space-y-1">
-            <Label>Name</Label>
+            <Label>Name *</Label>
             <Input
               value={newBy}
               onChange={(e: any) => setNewBy(e.target.value)}
@@ -132,7 +132,7 @@ export default function AssignedSettingsPage() {
         {/* Add New */}
         <div className="flex items-end gap-3 mb-4">
           <div className="flex-1 space-y-1">
-            <Label>Name</Label>
+            <Label>Name *</Label>
             <Input
               value={newTo}
               onChange={(e: any) => setNewTo(e.target.value)}
@@ -248,7 +248,7 @@ function TicketOptionSection({
       {canAdd && (
         <div className="flex items-end gap-3 mb-4">
           <div className="flex-1 space-y-1">
-            <Label>{label} name</Label>
+            <Label>{label} name *</Label>
             <Input
               value={value}
               onChange={(e: any) => setValue(e.target.value)}

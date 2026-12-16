@@ -27,10 +27,11 @@ const toYmd = (d: Date | null) => (d ? `${d.getFullYear()}-${String(d.getMonth()
 const show = (s: string) => { const d = toDate(s); return d ? d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : ""; };
 const money = <span className="text-[13px]">₹</span>;
 
-function F({ label, hint, className, children }: { label: string; hint?: string; className?: string; children: React.ReactNode }) {
+function F({ label, hint, className, required, children }: { label: string; hint?: string; className?: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <div className="flex items-center gap-1"><Label className="leading-tight">{label}</Label>{hint && <InfoHint content={hint} label={`About ${label}`} />}</div>
+      {required && <label aria-hidden className="hidden"><span className="rox-req" /></label>}
+      <div className="flex items-center gap-1"><Label className="leading-tight">{label}{required && <span className="rox-req ml-0.5 text-rose-500">*</span>}</Label>{hint && <InfoHint content={hint} label={`About ${label}`} />}</div>
       {children}
     </div>
   );
@@ -213,7 +214,7 @@ export function VariantsEditor({
       />
       {values.variantsOn && (
         <div className="grid grid-cols-12 gap-x-3 gap-y-3.5">
-          <F label="Variant group" hint="The base product, for example 'iPhone 16 Pro Max · Display'." className="col-span-12 sm:col-span-5">
+          <F label="Variant group" required hint="The base product, for example 'iPhone 16 Pro Max · Display'." className="col-span-12 sm:col-span-5">
             <InlineCombo value={values.variantGroup} onChange={(v) => set({ variantGroup: v })} options={groupOpts} onCreate={(n) => { setGroups((g) => [n, ...g]); set({ variantGroup: n }); }} placeholder="Select or create group" createLabel="Create group" />
           </F>
           <F label="Variant" hint="What makes this SKU different inside the group, for example 'Red · 256GB'." className="col-span-12 sm:col-span-7">

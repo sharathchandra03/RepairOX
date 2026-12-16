@@ -472,9 +472,9 @@ function StepReason({ draft, errors, onPatch }: { draft: ReturnDraft; errors: St
         <label className="flex flex-col justify-center gap-1.5 rounded-xl border-[1.5px] border-amber-300 bg-amber-50/60 px-3 py-2 transition focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20">
           <span className="flex items-center gap-2 text-[13.5px] font-semibold text-amber-900">
             <span className="grid h-6 w-6 place-items-center rounded-md bg-amber-100 text-amber-700"><StickyNote className="h-3.5 w-3.5" /></span>
-            Notes{pr === "other" ? <span className="text-rose-600">*</span> : <span className="text-[11.5px] font-normal text-amber-800/70">· issue not listed, or extra details</span>}
+            Notes{pr === "other" ? <span className="rox-req text-rose-600">*</span> : <span className="text-[11.5px] font-normal text-amber-800/70">· issue not listed, or extra details</span>}
           </span>
-          <textarea rows={1} value={draft.description} onChange={(e) => onPatch({ description: e.target.value })}
+          <textarea rows={1} data-filled={String(!!draft.description.trim())} data-required={pr === "other" ? "true" : undefined} value={draft.description} onChange={(e) => onPatch({ description: e.target.value })}
             placeholder={pr === "other" ? "Describe the reason for this return" : "Write the issue in your own words"}
             className="h-[30px] w-full resize-none rounded-lg border border-amber-200 bg-white/80 px-2.5 py-1 text-[13px] leading-5 outline-none placeholder:italic focus:border-amber-400 focus:h-[52px] transition-[height]" />
         </label>
@@ -490,7 +490,7 @@ function StepReason({ draft, errors, onPatch }: { draft: ReturnDraft; errors: St
           </div>
           <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 p-4 sm:grid-cols-2 lg:grid-cols-3">
             {sec.length > 0 && (
-              <div className="space-y-1.5"><Label>Specific reason</Label>
+              <div className="space-y-1.5"><Label>Specific reason <span className="rox-req text-rose-500">*</span></Label>
                 <Select className="h-[34px]" value={draft.secondaryReason} onChange={(e) => onPatch({ secondaryReason: e.target.value })} placeholder="Select…" options={sec.map((x) => ({ label: x, value: x }))} />
                 {err(errors.secondaryReason)}</div>
             )}
@@ -500,7 +500,7 @@ function StepReason({ draft, errors, onPatch }: { draft: ReturnDraft; errors: St
                   <Select className="h-[34px]" value={draft.inspectionStatus} onChange={(e) => onPatch({ inspectionStatus: e.target.value as ReturnDraft["inspectionStatus"] })} placeholder="Select…"
                     options={[{ label: "Inspection pending", value: "pending" }, { label: "Inspected", value: "inspected" }, { label: "Not required", value: "not_required" }]} /></div>
                 {isWarrantyReason(pr) ? (
-                  <div className="space-y-1.5"><Label>Warranty eligibility <span className="text-rose-600">*</span></Label>
+                  <div className="space-y-1.5"><Label>Warranty eligibility <span className="rox-req text-rose-600">*</span></Label>
                     <Select className="h-[34px]" value={draft.warrantyEligibility} onChange={(e) => onPatch({ warrantyEligibility: e.target.value as ReturnDraft["warrantyEligibility"] })} placeholder="Select…"
                       options={[{ label: "Under warranty", value: "yes" }, { label: "Warranty expired", value: "no" }, { label: "Not sure", value: "unknown" }]} />
                     {err(errors.warrantyEligibility)}
@@ -510,7 +510,7 @@ function StepReason({ draft, errors, onPatch }: { draft: ReturnDraft; errors: St
                     <Input value={draft.inspectionRemarks} onChange={(e) => onPatch({ inspectionRemarks: e.target.value })} placeholder="Findings from our inspection" /></div>
                 )}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Defect / damage description{needsDefectDetail(pr) && <span className="text-rose-600"> *</span>}</Label>
+                  <Label>Defect / damage description{needsDefectDetail(pr) && <span className="rox-req text-rose-600"> *</span>}</Label>
                   <Textarea rows={2} className="min-h-[72px] resize-none" value={draft.defectDescription} onChange={(e) => onPatch({ defectDescription: e.target.value })} placeholder="What is wrong with the item?" />
                   {err(errors.defectDescription)}
                 </div>

@@ -606,11 +606,13 @@ function Field({
     // Hints live in an (i) tooltip, never an inline sub-line, so a hinted and a
     // non-hinted field keep an identical header height and rows stay aligned.
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-field={fieldKey}>
+      {/* The label sits one level down, so a hidden direct-child marker lets the "mandatory" CSS reach the control. */}
+      {required && <label aria-hidden className="hidden"><span className="rox-req" /></label>}
       <div className="flex items-center gap-1">
         {step != null && <span className="mr-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#4361EE] text-[10px] font-bold text-white shadow-[0_2px_6px_-2px_rgba(67,97,238,0.6)]">{step}</span>}
         <Label className={cn("text-[12.5px] font-semibold leading-tight", invalid ? "text-rose-600" : accent && ACCENT_LABEL[accent])}>
           {label}
-          {required && <span className="ml-0.5 text-rose-500">*</span>}
+          {required && <span className="rox-req ml-0.5 text-rose-500">*</span>}
         </Label>
         {hint && <InfoHint content={hint} label={`About ${label}`} />}
         {aside && <span className="ml-auto min-w-0 leading-tight">{aside}</span>}
@@ -998,7 +1000,7 @@ export function InventoryItemFields({
               {isEdit && <CodeChip label="SKU" code={values.sku} />}
               {showSuppliers && (
                 <>
-                  <span className="hidden text-[12.5px] font-semibold text-[#3347B8] sm:inline">Select Supplier<span className="text-rose-500">*</span></span>
+                  <span className="hidden text-[12.5px] font-semibold text-[#3347B8] sm:inline">Select Supplier<span className="rox-req text-rose-500">*</span></span>
                   <div data-field="suppliers">
                     <Select value={mainSupplier?.vendorName ?? ""} onChange={(e) => pickSupplier(e.target.value)} options={supplierOptions} placeholder="Choose a supplier" required disabled={!canEdit} className={cn("h-[34px] w-[230px] rounded-xl bg-white shadow-[0_0_0_3px_rgba(67,97,238,0.10)]", bad("suppliers") ? "border-rose-500 bg-rose-50/60 shadow-[0_0_0_3px_rgba(244,63,94,0.15)]" : "border-[#4361EE]/60 hover:border-[#4361EE]")} />
                   </div>

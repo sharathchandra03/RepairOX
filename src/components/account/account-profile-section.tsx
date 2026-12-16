@@ -414,19 +414,19 @@ function ChangePassword({
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-1.5">
-        <Label htmlFor="cp-current">Current password</Label>
+        <Label htmlFor="cp-current">Current password *</Label>
         <Input id="cp-current" type={show ? "text" : "password"} autoComplete="current-password"
           value={current} onChange={(e) => setCurrent(e.target.value)} iconLeft={<Lock className="h-3.5 w-3.5" />} iconRight={eye} />
       </div>
       <div className="hidden sm:block" />
       <div className="space-y-1.5">
-        <Label htmlFor="cp-new">New password</Label>
+        <Label htmlFor="cp-new">New password *</Label>
         <Input id="cp-new" type={show ? "text" : "password"} autoComplete="new-password"
           value={next} onChange={(e) => setNext(e.target.value)} iconLeft={<Lock className="h-3.5 w-3.5" />} />
         <p className="text-[11px] text-muted-foreground">At least {PASSWORD_MIN_LENGTH} characters.</p>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="cp-confirm">Confirm new password</Label>
+        <Label htmlFor="cp-confirm">Confirm new password *</Label>
         <Input id="cp-confirm" type={show ? "text" : "password"} autoComplete="new-password"
           value={confirm} onChange={(e) => setConfirm(e.target.value)} iconLeft={<Lock className="h-3.5 w-3.5" />} />
       </div>
@@ -465,7 +465,7 @@ function Field({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={htmlFor}>
-        {label} {required && <span className="text-rose-500">*</span>}
+        {label} {required && <span className="rox-req text-rose-500">*</span>}
       </Label>
       {children}
       {(hint || action) && (

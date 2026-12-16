@@ -91,10 +91,10 @@ export function DayDialog({ ninja, cell, tz, policy, canManage, mark, onClose, o
           <div>
             <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Correct odometer reading</p>
             <div className="grid grid-cols-2 gap-3">
-              <Input inputMode="numeric" placeholder="Start" value={start} onChange={(e) => setStart(e.target.value.replace(/\D/g, ""))} />
+              <Input data-required="true" inputMode="numeric" placeholder="Start" value={start} onChange={(e) => setStart(e.target.value.replace(/\D/g, ""))} />
               <Input inputMode="numeric" placeholder="End" value={end} onChange={(e) => setEnd(e.target.value.replace(/\D/g, ""))} />
             </div>
-            <Input className="mt-3" placeholder="Reason for the correction (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Input data-required="true" className="mt-3" placeholder="Reason for the correction (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
             <div className="mt-3 flex items-center gap-3"><Button size="sm" disabled={busy || !start} onClick={() => void saveReading()}>Save reading</Button>{km != null && km >= 0 && <span className="text-[12.5px] font-semibold text-muted-foreground">{km} km</span>}</div>
           </div>
         </div>

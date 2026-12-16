@@ -158,6 +158,7 @@ export function AgentPicker({
       <button
         ref={triggerRef} type="button" onClick={toggle} disabled={disabled || locked}
         title={locked ? REASSIGN_LOCK_HINT : undefined}
+        data-filled={String(!!valueId)}
         className={cn(triggerCls(open, invalid), (disabled || locked) && "cursor-not-allowed bg-muted/40")}
         aria-haspopup="listbox" aria-expanded={open}
       >
@@ -443,6 +444,7 @@ function DeviceModelSearch({
     <>
       <div
         ref={triggerRef as unknown as React.RefObject<HTMLDivElement>}
+        data-filled={String(!!(value.label || value.modelId))}
         className={cn(triggerCls(open), "cursor-text")}
         onClick={() => { openPanel(); inputRef.current?.focus(); }}
       >
