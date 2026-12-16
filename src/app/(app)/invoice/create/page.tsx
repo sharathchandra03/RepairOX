@@ -6,9 +6,9 @@ import { AddCategoryDialog } from "@/components/wizard/category-wheel";
 import { useTicketFieldOptions } from "@/lib/ticket-field-options";
 import { genInvoiceId } from "@/lib/invoice-id";
 
-import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, Suspense } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, Suspense } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight, ArrowLeft, Check, Plus, Trash2, Save,
@@ -51,6 +51,7 @@ import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { BackPill } from "@/components/common/back-pill";
 import { NoPermission } from "@/components/common/no-permission";
+import { InfoHint } from "@/components/ui/info-hint";
 
 /* ─── Step Definitions ───────────────────────────────────────────────── */
 
@@ -58,13 +59,24 @@ const STEPS = [
   { id: 1, label: "Customer", icon: User },
   { id: 2, label: "Job Details", icon: Package },
   { id: 3, label: "Inventory & Pricing", icon: IndianRupee },
-  { id: 4, label: "Notes & Review", icon: StickyNote },
-  { id: 5, label: "Complete", icon: Sparkles },
+  { id: 4, label: "Complete", icon: Sparkles },
 ];
 
 /** View Invoice section → wizard step + anchor id it lives in. */
-const SECTION_STEP: Record<string, number> = { customer: 1, billing: 2, items: 2, tax: 3, terms: 4 };
+const SECTION_STEP: Record<string, number> = { customer: 1, billing: 2, items: 2, tax: 3, terms: 3 };
 
+/** The text printed in the invoice's Notes box: whatever was written in each device's
+ *  Notes (Device & Job). One device prints its note as written; several devices print
+ *  one line per device. Nothing written means nothing printed (older invoices keep
+ *  their saved note). Terms, warranty, footer and slogan always come from Settings → Printing. */
+function invoicePrintedNotes(form: InvoiceFormData): string {
+  const withNotes = form.devices
+    .map((d, i) => ({ label: [d.brand, d.model].filter(Boolean).join(" ") || `Device ${i + 1}`, note: (d.notes || "").trim() }))
+    .filter((x) => x.note);
+  if (withNotes.length === 0) return (form.notes.notes || "").trim();
+  if (form.devices.length === 1) return withNotes[0].note;
+  return withNotes.map((x) => `${x.label}: ${x.note}`).join("\n");
+}
 /* ─── Form Data Type ─────────────────────────────────────────────────── */
 
 /** A device entry within the invoice form */
@@ -249,6 +261,7 @@ function InvoiceWizard() {
   // opens the form directly at the step/block that holds that section.
   const sectionParam = searchParams.get("section");
   const [previewOpen, setPreviewOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
   const [step, setStep] = useState(() => (editId && sectionParam && SECTION_STEP[sectionParam]) || 1);
   const [form, setForm] = useState<InvoiceFormData>(DEFAULT_FORM);
   // Coming back from "Purchase Inventory": the form, step and draft id are restored exactly as they were left.
@@ -279,7 +292,7 @@ function InvoiceWizard() {
       if (!raw) return;
       const snap = JSON.parse(raw) as { form: InvoiceFormData; step: number; draftId: string | null };
       sessionStorage.removeItem(RESUME_KEY);
-      setForm(snap.form); setStep(snap.step); setDraftId(snap.draftId); setDirty(true);
+      setForm(snap.form); setStep(Math.min(Math.max(1, Number(snap.step) || 1), 3)); setDraftId(snap.draftId); setDirty(true);
     } catch { /* nothing to restore */ }
   }, [resuming]);
   // Pre-fill when editing
@@ -690,7 +703,7 @@ function InvoiceWizard() {
       sgstRate: totals.sgstRate,
       cgstRate: totals.cgstRate,
       total: totals.total,
-      notes: form.notes.notes || undefined,
+      notes: invoicePrintedNotes(form) || undefined,
       terms: form.notes.terms || undefined,
       slogan: form.notes.slogan || undefined,
       footer: form.notes.footer || undefined,
@@ -807,15 +820,23 @@ function InvoiceWizard() {
   }, [leads, tickets, updateLead, recordConversionEvent, autoLinkByIdentity]);
 
   // Submit (finalize / save)
-  const handleSubmit = useCallback(async () => {
+  const handleSubmitInner = useCallback(async (): Promise<boolean> => {
     const resolvedId = await resolveCustomerForSave();
     if (createdDateError) {
       toast.error(createdDateError);
-      return;
+      return false;
     }
     const invoice = buildInvoice(undefined, resolvedId);
-
     setDirty(false);
+    if (!isEdit && draftId) {
+      // A draft of this invoice was already saved: finalize THAT record
+      // instead of inserting a second invoice.
+      await updateInvoice(draftId, { ...invoice, id: draftId });
+      await linkFinalizedInvoiceToLead({ ...invoice, id: draftId });
+      setCreatedInvoiceId(draftId);
+      setShowSuccessAnimation(true);
+      return true;
+    }
     if (isEdit) {
       await updateInvoice(editId!, invoice);
       setCreatedInvoiceId(invoice.id);
@@ -823,6 +844,7 @@ function InvoiceWizard() {
       // originating Lead immediately too.
       await linkFinalizedInvoiceToLead(invoice);
       router.push("/invoice");
+      return true;
     } else {
       // Use the id actually persisted by the store — it may differ from the
       // locally generated one if it collided with an existing (or soft-deleted)
@@ -833,7 +855,7 @@ function InvoiceWizard() {
       // addInvoice already surfaced the reason via a toast.
       if (!savedId) {
         setDirty(true);
-        return;
+        return false;
       }
       // If this invoice was created FROM a proforma, mark the proforma as
       // converted + link it to this new invoice (the proforma stays as the
@@ -847,15 +869,32 @@ function InvoiceWizard() {
       await linkFinalizedInvoiceToLead({ ...invoice, id: savedId });
       setCreatedInvoiceId(savedId);
       setShowSuccessAnimation(true);
+      return true;
     }
-  }, [buildInvoice, editId, isEdit, addInvoice, updateInvoice, router, fromProformaId, resolveCustomerForSave, linkFinalizedInvoiceToLead, createdDateError, inventory, can]);
+  }, [draftId, buildInvoice, editId, isEdit, addInvoice, updateInvoice, router, fromProformaId, resolveCustomerForSave, linkFinalizedInvoiceToLead, createdDateError, inventory, can]);
 
+  // Re-entrancy guard: a double-click / Enter + click must never create the
+  // same invoice twice. Held for the whole async save; released on failure, or
+  // after a short cooldown on success so a repeat click can't slip in before
+  // the success screen / navigation takes over.
+  const submitLockRef = useRef(false);
+  const handleSubmit = useCallback(async () => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    let ok = false;
+    try {
+      ok = await handleSubmitInner();
+    } finally {
+      if (ok) setTimeout(() => { submitLockRef.current = false; }, 4000);
+      else submitLockRef.current = false;
+    }
+  }, [handleSubmitInner]);
   // Save Draft — persist current form to the DB with status "draft" without
   // finalizing the invoice or leaving the flow. Re-uses the same invoice store
   // logic as a normal save. Subsequent saves update the same draft record.
   const [savingDraft, setSavingDraft] = useState(false);
   const handleSaveDraft = useCallback(async () => {
-    if (savingDraft) return;
+    if (savingDraft || submitLockRef.current) return;
     if (createdDateError) {
       toast.error(createdDateError);
       return;
@@ -906,7 +945,7 @@ function InvoiceWizard() {
     setSubmitted(true); // the leave-warning must not fire for this planned trip
     router.push(`/inventory/direct-purchase/new?returnTo=${encodeURIComponent(back)}`);
   };
-  const printData = useMemo(() => (step === 4 ? buildInvoicePrintData(settings, buildInvoice()) : null), [step, settings, buildInvoice]);
+  const printData = useMemo(() => (step === 3 && previewOpen ? buildInvoicePrintData(settings, buildInvoice()) : null), [step, previewOpen, settings, buildInvoice]);
   const isDeviceStep = step === 2 || step === 3;
   const goNext = () => {
     // Warranty is MANDATORY on the Products step. Validate the ACTIVE device
@@ -932,7 +971,7 @@ function InvoiceWizard() {
     if (step === 2 && form.devices.length > 1) {
       updateForm((f) => ({ ...f, activeDeviceIndex: 0 }));
     }
-    setStep((s) => Math.min(s + 1, 4));
+    setStep((s) => Math.min(s + 1, 3));
   };
   const goBack = () => {
     if (isDeviceStep && form.devices.length > 1 && form.activeDeviceIndex > 0) {
@@ -958,7 +997,7 @@ function InvoiceWizard() {
     return () => window.clearTimeout(t);
   }, [editId, sectionParam]);
 
-  const goToStep = (s: number) => { if (s >= 1 && s <= 4) setStep(s); };
+  const goToStep = (s: number) => { if (s >= 1 && s <= 3) setStep(s); };
 
   if (showSuccessAnimation && !isEdit) {
     return (
@@ -1007,37 +1046,99 @@ function InvoiceWizard() {
 
       {/* Top bar */}
       <div className="relative w-full ">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        <div>
+      <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-4 pb-4 pt-7 sm:px-6 lg:px-8">
+        <div className="flex h-9 shrink-0 items-center gap-3">
           {isEdit && <BackPill label="Back to Invoice" onClick={() => attemptNav(`/invoice/${editId}`)} />}
-        </div>
-        <div className="flex -translate-x-[2px] items-center gap-3">
-
-        {/* Back + Breadcrumb — centered group. Matches the Ticket flow's blue
-            hover treatment (indigo tint + brand-blue border on hover). */}
         <button onClick={goBack} disabled={step === 1} className="grid h-8 w-8 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8] disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Previous step">
           <ArrowLeft className="rox-back-arrow h-4 w-4" />
         </button>
-
-        {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 rounded-full border border-[#4361EE] bg-card px-4 py-1.5 text-sm font-medium text-foreground shadow-card">
-          <button onClick={() => attemptNav("/dashboard")} className="text-foreground/80 hover:text-[#4361EE] transition">Dashboard</button>
-          <span>/</span>
-          <button onClick={() => attemptNav("/invoice")} className="text-foreground/80 hover:text-[#4361EE] transition">Invoices</button>
-          <span>/</span>
-          <span className="text-[#4361EE] font-semibold">{isEdit ? `Edit ${editId}` : (form.details.documentType === "proforma" ? "Create Proforma Invoice" : "Create Invoice")}</span>
-        </nav>
-        </div>
-        <div className="flex items-center justify-end gap-3">
         <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={savingDraft} className="border-[#4361EE]/60 bg-white text-[#4361EE] hover:border-[#4361EE] hover:bg-[#E0E6FC]">
           <Save className="h-3.5 w-3.5" /> {savingDraft ? "Saving…" : "Save Draft"}
         </Button>
-        {step === 4 && (
+        </div>
+        {/* Progress strip lives in the top bar (no breadcrumb) */}
+        <div className="hidden h-9 min-w-0 flex-1 items-center md:flex">
+          {STEPS.slice(0, 3).map((s, i) => {
+            const done = step > s.id;
+            const active = step === s.id;
+            const Icon = s.icon;
+            return (
+              <React.Fragment key={s.id}>
+                <button
+                  onClick={() => goToStep(s.id)}
+                  className="group flex shrink-0 cursor-pointer items-center gap-2"
+                  aria-current={active ? "step" : undefined}
+                >
+                  <span className="relative grid h-8 w-8 place-items-center">
+                    {active && !reduceMotion && [0, 1].map((k) => (
+                      <motion.span
+                        key={k}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-[#4361EE]/40"
+                        animate={{ scale: [1, 2], opacity: [0.55, 0] }}
+                        transition={{ duration: 1.8, ease: "easeOut", repeat: Infinity, delay: k * 0.9 }}
+                      />
+                    ))}
+                    <motion.span
+                      initial={false}
+                      animate={active ? { scale: 1.12, y: reduceMotion ? 0 : [0, -2, 0] } : { scale: 1, y: 0 }}
+                      transition={active ? { scale: { type: "spring", stiffness: 300, damping: 15 }, y: { duration: 2.2, repeat: Infinity, ease: "easeInOut" } } : { duration: 0.25 }}
+                      whileHover={{ scale: 1.2 }}
+                      className={cn(
+                        "relative z-10 grid h-8 w-8 place-items-center rounded-full text-xs font-bold ring-2",
+                        done ? "bg-gradient-to-br from-emerald-400 to-emerald-600 text-white ring-white shadow-[0_4px_10px_-2px_rgba(16,185,129,0.6)]"
+                          : active ? "brand-gradient text-white ring-white shadow-[0_6px_16px_-2px_rgba(67,97,238,0.7)]"
+                          : "bg-white text-muted-foreground ring-[#C9D3F5]"
+                      )}
+                    >
+                      {done ? (
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round">
+                          <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={reduceMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.45, ease: "easeOut" }} />
+                        </svg>
+                      ) : <Icon className="h-3.5 w-3.5" />}
+                    </motion.span>
+                  </span>
+                  <span className={cn("relative pb-1 text-xs font-semibold transition-colors", active ? "text-[#2B3FA8]" : done ? "text-emerald-700" : "text-muted-foreground group-hover:text-foreground")}>
+                    {s.label}
+                    {active && (
+                      <motion.span
+                        layoutId="invoice-step-underline"
+                        className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-gradient-to-r from-[#4361EE] to-[#7C5CFF]"
+                        transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                      />
+                    )}
+                  </span>
+                </button>
+                {i < 2 && (
+                  <div className="relative mx-3 h-[5px] min-w-[20px] flex-1 overflow-hidden rounded-full bg-white/70 shadow-[inset_0_1px_2px_rgba(43,63,168,0.18)]">
+                    <motion.div
+                      className="absolute inset-y-0 left-0 overflow-hidden rounded-full bg-gradient-to-r from-emerald-400 via-[#4361EE] to-[#7C5CFF]"
+                      initial={false}
+                      animate={{ width: done ? "100%" : "0%" }}
+                      transition={{ type: "spring", stiffness: 90, damping: 18 }}
+                    >
+                      {done && !reduceMotion && (
+                        <motion.span
+                          aria-hidden="true"
+                          className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+                          animate={{ x: ["-120%", "420%"] }}
+                          transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity, repeatDelay: 0.6 }}
+                        />
+                      )}
+                    </motion.div>
+                  </div>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </div>
+        <div className="ml-auto flex h-9 shrink-0 items-center justify-end gap-3">
+        {step === 3 && (
           <Button size="sm" onClick={() => setPreviewOpen((v) => !v)} aria-pressed={previewOpen}>
             <Printer className="h-3.5 w-3.5" /> {previewOpen ? "Hide Preview" : "Print Preview"}
           </Button>
         )}
-        <button onClick={() => attemptNav("/invoice")} className="grid h-9 w-9 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8]" aria-label="Close">
+        <button onClick={() => attemptNav("/invoice")} className="grid h-8 w-8 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8]" aria-label="Close">
           <X className="h-4 w-4" />
         </button>
         </div>
@@ -1045,42 +1146,15 @@ function InvoiceWizard() {
       </div>
 
       {/* Stepper */}
-      <div className="relative mx-auto w-full max-w-6xl px-4 pt-2 pb-2 sm:px-6 lg:px-8">
-        <div className="mx-auto hidden max-w-3xl items-center justify-between md:flex">
-          {STEPS.slice(0, 4).map((s, i) => {
-            const done = step > s.id;
-            const active = step === s.id;
-            const Icon = s.icon;
-            return (
-              <button
-                key={s.id}
-                onClick={() => goToStep(s.id)}
-                className={cn("flex items-center gap-2 group cursor-pointer")}
-              >
-                <motion.span
-                  initial={false}
-                  animate={active ? { scale: [1, 1.1, 1] } : {}}
-                  className={cn(
-                    "grid h-8 w-8 place-items-center rounded-full text-xs font-bold transition",
-                    done ? "bg-emerald-500 text-white" : active ? "bg-[#4361EE] text-white shadow-[0_4px_12px_-4px_rgba(67,97,238,0.5)]" : "bg-muted text-muted-foreground ring-1 ring-border"
-                  )}
-                >
-                  {done ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
-                </motion.span>
-                <span className={cn("text-xs font-medium transition", active ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>{s.label}</span>
-                {i < 3 && <div className={cn("mx-2 h-px flex-1 min-w-[20px] transition", done ? "bg-emerald-300" : "bg-border")} />}
-              </button>
-            );
-          })}
-        </div>
+      <div className="relative mx-auto w-full max-w-6xl px-4 pt-0 pb-2 sm:px-6 md:hidden lg:px-8">
         {/* Mobile progress */}
         <div className="md:hidden">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-muted-foreground">Step {step} of 4</span>
+            <span className="text-xs font-medium text-muted-foreground">Step {step} of 3</span>
             <span className="text-xs font-semibold">{STEPS[step - 1]?.label}</span>
           </div>
           <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-            <motion.div className="h-full rounded-full bg-[#4361EE]" animate={{ width: `${(step / 4) * 100}%` }} />
+            <motion.div className="h-full rounded-full bg-[#4361EE]" animate={{ width: `${(step / 3) * 100}%` }} />
           </div>
         </div>
       </div>
@@ -1113,14 +1187,15 @@ function InvoiceWizard() {
               </div>
             )}
             {step === 3 && <StepPricing form={form} updateForm={updateForm} totals={totals} onNext={goNext} onPurchaseInventory={goPurchaseInventory}
-              nextLabel={form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1 ? `Next Device (${form.activeDeviceIndex + 2}/${form.devices.length})` : "Next"} />}
-            {step === 4 && <StepNotes form={form} updateForm={updateForm} totals={totals} isEdit={isEdit} printData={printData} previewOpen={previewOpen} onSubmit={handleSubmit} />}
+              isEdit={isEdit} printData={printData} previewOpen={previewOpen} onSubmit={handleSubmit}
+              isFinal={!(form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1)}
+              nextLabel={`Next Device (${form.activeDeviceIndex + 2}/${form.devices.length})`} />}
           </motion.div>
         </AnimatePresence>
       </div>
 
       {/* Bottom nav — sits naturally below the form, sharing the page background */}
-      {step < 4 && step !== 3 && (
+      {step < 3 && (
         <div className="relative bg-[#EFF0F6]">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-end px-4 pb-6 pt-3 sm:px-6 lg:px-8">
             {step < 4 ? (
@@ -1434,6 +1509,9 @@ function StepCustomer({ form, updateForm }: { form: InvoiceFormData; updateForm:
 function StepDetails({ form, updateForm, isEdit, embedded = false }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; isEdit: boolean; embedded?: boolean }) {
   const { settings } = useStoreSettings();
   const d = form.details;
+  // Job Type is per-device; this header pill edits the ACTIVE device's value.
+  const { optionsFor: headerJobTypeOptionsFor } = useTicketFieldOptions();
+  const headerDevice = form.devices[form.activeDeviceIndex] || form.devices[0];
   const set = (k: keyof typeof d, v: string) => updateForm((f) => ({ ...f, details: { ...f.details, [k]: v } }));
 
   // Creation Date back-dating window. `backdateLimitDays` (Invoice Settings)
@@ -1468,13 +1546,13 @@ function StepDetails({ form, updateForm, isEdit, embedded = false }: { form: Inv
       <div className={cn("grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-3", embedded ? "px-6 pb-5 pt-3 sm:px-8" : "bg-[#F7F9FF] px-5 py-4 sm:px-6")}>
         <div className="space-y-1.5">
           <Label>Invoice Type *</Label>
-          <Select value={d.invoiceType} onChange={(e: any) => set("invoiceType", e.target.value)} options={[
+          <Select value={d.invoiceType} onChange={(e: any) => set("invoiceType", e.target.value)} className="h-[38px]" options={[
             { label: "Retail Invoice", value: "retail" }, { label: "Business Invoice", value: "business" },
           ]} />
         </div>
         <div className="space-y-1.5">
           <Label>Service / Accessories</Label>
-          <Select value={d.serviceCategory} onChange={(e: any) => set("serviceCategory", e.target.value)} options={[
+          <Select value={d.serviceCategory} onChange={(e: any) => set("serviceCategory", e.target.value)} className="h-[38px]" options={[
             { label: "Service", value: "service" }, { label: "Accessories", value: "accessories" },
           ]} />
         </div>
@@ -1523,7 +1601,18 @@ function StepDetails({ form, updateForm, isEdit, embedded = false }: { form: Inv
           />
         </div>
 
-        <div className="space-y-1.5"><Label>Created by</Label><Input value={d.employee} onChange={(e: any) => set("employee", e.target.value)} placeholder="Anjali R." /></div>
+        <div className="space-y-1.5">
+          <Label>Job Type</Label>
+          <Select
+            value={headerDevice?.jobType ?? ""}
+            onChange={(e: any) => updateForm((f) => ({
+              ...f,
+              devices: f.devices.map((dv, i) => i === (f.activeDeviceIndex ?? 0) ? { ...dv, jobType: e.target.value } : dv),
+            }))}
+            className="h-[38px]"
+            options={headerJobTypeOptionsFor("job_type", headerDevice?.jobType ?? "")}
+          />
+        </div>
       </div>
     </div>
   );
@@ -1576,7 +1665,7 @@ function LinkedTicketField({ form, updateForm }: { form: InvoiceFormData; update
   // Locked: relationship established via Push-to-Invoice — read-only.
   if (d.ticketLocked && d.ticketId) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2.5">
+      <div className="flex h-[38px] items-center gap-2 rounded-xl border border-border bg-muted/50 px-3">
         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#EEF1FD] text-[#4361EE]"><Link2 className="h-3.5 w-3.5" /></span>
         <span className="flex-1 text-sm font-medium tabular-nums">{d.ticketNo || d.ticketId}</span>
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200"><Check className="h-3 w-3" /> Linked</span>
@@ -1587,7 +1676,7 @@ function LinkedTicketField({ form, updateForm }: { form: InvoiceFormData; update
   // Selected (standalone) — show the chosen ticket with a clear button.
   if (d.ticketId) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-[#4361EE]/30 bg-[#EEF1FD]/40 px-3 py-2.5">
+      <div className="flex h-[38px] items-center gap-2 rounded-xl border border-[#4361EE]/30 bg-[#EEF1FD]/40 px-3">
         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#EEF1FD] text-[#4361EE]"><Link2 className="h-3.5 w-3.5" /></span>
         <span className="flex-1 text-sm font-medium tabular-nums">{d.ticketNo || d.ticketId}</span>
         <button type="button" onClick={clearTicket} className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-muted" aria-label="Remove linked ticket"><X className="h-3.5 w-3.5" /></button>
@@ -1603,6 +1692,7 @@ function LinkedTicketField({ form, updateForm }: { form: InvoiceFormData; update
         onChange={(e: any) => { setQ(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
         placeholder="Search a ticket to link (optional)"
+        className="h-[38px]"
         iconLeft={<Search className="h-3.5 w-3.5" />}
       />
       {open && results.length > 0 && (
@@ -2446,9 +2536,9 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
               {/* Notes — moved up into the Device Details row alongside IMEI /
                   Serial and Warranty (per the detail layout). Same field, same
                   data + persistence; only its placement changed. */}
-              <div className="space-y-1">
-                <Label>Notes</Label>
-                <Input value={activeDevice.notes} onChange={(e: any) => setDeviceField("notes", e.target.value)} placeholder="Optional notes" className="h-9 border-zinc-900 bg-[#FFFDE7] hover:border-black focus:border-black focus:ring-black/10" />
+              <div className="flex flex-col space-y-1 md:row-span-2 md:mt-1.5">
+                <Label>Notes <InfoHint className="ml-1 align-middle">Printed in the Notes box on the invoice. Leave empty to print no note. Terms, warranty and footer always come from Settings, Printing.</InfoHint></Label>
+                <Textarea value={activeDevice.notes} onChange={(e: any) => setDeviceField("notes", e.target.value)} placeholder="Optional notes" rows={1} className="min-h-0 flex-1 basis-0 resize-none rounded-xl border-zinc-900 bg-[#FFFDE7] hover:border-black focus:border-black focus:ring-black/10" />
               </div>
               <div className="space-y-1">
                 <Label>Issue</Label>
@@ -2464,10 +2554,6 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
                   pillRemoveClassName="hover:bg-rose-600/15"
                   inputClassName="h-[22px] leading-[22px] text-[13px]"
                 />
-              </div>
-              <div className="space-y-1">
-                <Label>Job Type</Label>
-                <Select value={activeDevice.jobType} onChange={(e: any) => setDeviceField("jobType", e.target.value)} className="h-9" options={jobTypeOptionsFor("job_type", activeDevice.jobType)} />
               </div>
               {/* Technician is NOT entered here — it's internal attribution,
                   carried from the ticket and editable later in View Invoice
@@ -2485,7 +2571,6 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
                   className="h-9 tabular-nums pl-8 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
                   iconLeft={<IndianRupee className="h-3.5 w-3.5" />}
                 />
-                <p className="text-[11px] leading-snug text-muted-foreground">From the ticket. Add it to the bill on the Pricing step.</p>
               </div>
             </div>
           </div>
@@ -2584,7 +2669,7 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
                   <button
                     type="button"
                     onClick={() => searchWrapRef.current?.querySelector("input")?.focus()}
-                    className="flex w-full items-center justify-center gap-2.5 rounded-l-xl px-4 py-3 text-center transition hover:bg-[#EEF1FD]/40"
+                    className="flex min-h-[112px] w-full items-center justify-center gap-2.5 rounded-l-xl px-4 py-8 text-center transition hover:bg-[#EEF1FD]/40"
                   >
                     <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
                       <Search className="h-4 w-4" />
@@ -2597,7 +2682,7 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
                   <button
                     type="button"
                     onClick={addService}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-r-xl px-4 py-3 text-[13px] font-medium text-[#4361EE] transition hover:bg-[#EEF1FD]/60"
+                    className="flex min-h-[112px] w-full items-center justify-center gap-1.5 rounded-r-xl px-4 py-8 text-[13px] font-medium text-[#4361EE] transition hover:bg-[#EEF1FD]/60"
                   >
                     <Plus className="h-3.5 w-3.5" /> Add Row
                   </button>
@@ -2702,7 +2787,7 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
 
 /* ─── Step 4: Pricing ────────────────────────────────────────────────── */
 
-function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseInventory }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number } ; onNext: () => void; nextLabel: string; onPurchaseInventory: () => void }) {
+function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseInventory, isEdit, printData, previewOpen, onSubmit, isFinal }: { isEdit: boolean; printData: PrintDocumentData | null; previewOpen: boolean; onSubmit: () => void; isFinal: boolean; form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number } ; onNext: () => void; nextLabel: string; onPurchaseInventory: () => void }) {
   const { settings } = useStoreSettings();
   const { updateDeviceStatus, invoices } = useStore();
   const gstPresets = settings.invoiceGstRates?.length ? settings.invoiceGstRates : [0, 12, 18];
@@ -2784,7 +2869,7 @@ function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseIn
       )}
 
       <StepProducts section="inventory" form={form} updateForm={updateForm} onPurchaseInventory={onPurchaseInventory} />
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-stretch">
         {/* Pricing & payment settings */}
         <div className="min-w-0 overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
           <div className="flex items-center gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-3.5 text-white">
@@ -2922,14 +3007,14 @@ function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseIn
       </div>
           </div>
         </div>
-        {/* Running bill summary + Next */}
-        <div className="min-w-0 space-y-4 lg:sticky lg:top-[72px]">
-        <div className="overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
+        {/* Running bill summary + Create — same height as Pricing & Payment */}
+        <div className="flex min-w-0">
+        <div className="flex w-full flex-col overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
           <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-3.5 text-white">
             <h2 className="font-display text-base font-bold leading-tight">Bill summary</h2>
             <span className="text-[11px] font-semibold text-white/80">{multiDevice ? `${form.devices.length} devices` : "Live total"}</span>
           </div>
-          <div className="p-5">
+          <div className="flex flex-1 flex-col p-5">
         <div className="space-y-2 text-sm">
           {multiDevice && activeDevice && (
             <div className="flex justify-between border-b border-border/60 pb-2"><span className="text-muted-foreground">{activeDeviceLabel} subtotal</span><span className="tabular-nums font-medium">{formatINR(activeDeviceSubtotal)}</span></div>
@@ -2952,33 +3037,27 @@ function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseIn
           {totals.cgst > 0 && <div className="flex justify-between"><span className="text-muted-foreground">CGST ({totals.cgstRate}%)</span><span className="tabular-nums">{formatINR(totals.cgst)}</span></div>}
           <div className="flex justify-between border-t border-border pt-2 text-base font-bold"><span>{multiDevice ? "Grand Total" : "Total"}</span><span className="tabular-nums brand-gradient-text">{formatINR(totals.total)}</span></div>
         </div>
-      </div>
-        </div>
-        <div className="flex justify-end">
-          <Button size="md" onClick={onNext}>{nextLabel} <ArrowRight className="h-4 w-4" /></Button>
-        </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-/* ─── Step 5: Notes & Review ─────────────────────────────────────────── */
-/** One labelled field row: icon + label, a "prints in" tag, optional reset, then the control. */
-function NoteField({ icon: Icon, label, prints, count, onReset, children }: { icon: React.ComponentType<{ className?: string }>; label: string; prints: string; count?: string; onReset?: () => void; children: React.ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]"><Icon className="h-3.5 w-3.5" /></span>
-          <span className="text-[13px] font-semibold text-foreground">{label}</span>
-          <span className="rounded-full bg-[#EEF1FD] px-2 py-0.5 text-[10.5px] font-semibold text-[#3347B8]">Prints in: {prints}</span>
-        </div>
-        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-          {count && <span className="tabular-nums">{count}</span>}
-          {onReset && <button type="button" onClick={onReset} className="font-semibold text-[#4361EE] hover:underline">Reset to default</button>}
+        <div className="mt-auto pt-5">
+          {isFinal ? (
+            <Button size="lg" onClick={onSubmit} className="w-full justify-center">
+              <Save className="h-4 w-4" /> {(() => {
+                const noun = form.details.documentType === "proforma" ? "Proforma" : "Invoice";
+                return isEdit ? `Save ${noun}` : `Create ${noun}`;
+              })()}
+            </Button>
+          ) : (
+            <Button size="lg" onClick={onNext} className="w-full justify-center">{nextLabel} <ArrowRight className="h-4 w-4" /></Button>
+          )}
         </div>
       </div>
-      {children}
+        </div>
+        </div>
+      </div>
+      {/* Review (and the print preview when open) under the pricing row */}
+      <div className={cn("grid grid-cols-1 gap-5", previewOpen ? "lg:grid-cols-[minmax(0,1fr)_470px] lg:items-stretch" : "lg:items-start")}>
+        <StepReview form={form} totals={totals} isEdit={isEdit} />
+        {previewOpen && <LivePrintPreview data={printData} />}
+      </div>
     </div>
   );
 }
@@ -3024,63 +3103,12 @@ function LivePrintPreview({ data }: { data: PrintDocumentData | null }) {
     </div>
   );
 }
-function StepNotes({ form, updateForm, totals, isEdit, printData, previewOpen, onSubmit }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: Parameters<typeof StepReview>[0]["totals"]; isEdit: boolean; printData: PrintDocumentData | null; previewOpen: boolean; onSubmit: () => void }) {
-  const n = form.notes;
-  const { settings } = useStoreSettings();
-  const set = (k: keyof typeof n, v: string) => updateForm((f) => ({ ...f, notes: { ...f.notes, [k]: v } }));
-  const dflt = (k: "terms" | "slogan" | "footer", v?: string) => (v !== undefined && v !== n[k] ? () => set(k, v) : undefined);
-  return (
-    <div className={cn("grid grid-cols-1 gap-6 lg:items-start", previewOpen ? "lg:grid-cols-[minmax(0,1fr)_470px]" : "mx-auto max-w-4xl")}>
-      <div className="min-w-0 space-y-6">
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-          <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-4 text-white sm:px-6">
-            <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><StickyNote className="h-5 w-5" /></span>
-              <div>
-                <h2 className="font-display text-lg font-bold leading-tight">Notes & Terms</h2>
-                <p className="text-[12px] font-medium text-white/80">What you write here prints on the invoice.</p>
-              </div>
-            </div>
-          </div>
-          <div className="space-y-5 bg-[#F7F9FF] p-5 sm:p-6">
-            <NoteField icon={StickyNote} label="Notes for the customer" prints="Notes box" count={`${n.notes.length} characters`}>
-              <Textarea value={n.notes} onChange={(e: any) => set("notes", e.target.value)} placeholder="Anything the customer should know about this job or payment…" rows={3} />
-            </NoteField>
-            <div className="h-px bg-border" />
-            <NoteField icon={FileText} label="Terms & conditions" prints="Terms & Conditions box" count={`${n.terms.split("\n").filter((l) => l.trim()).length} lines`} onReset={dflt("terms", settings.invoiceTerms)}>
-              <Textarea value={n.terms} onChange={(e: any) => set("terms", e.target.value)} placeholder="One point per line" rows={4} />
-            </NoteField>
-            <div className="h-px bg-border" />
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <NoteField icon={Sparkles} label="Slogan" prints="above footer" onReset={dflt("slogan", settings.invoiceSlogan)}>
-                <Input value={n.slogan} onChange={(e: any) => set("slogan", e.target.value)} placeholder="Your invoice slogan" />
-              </NoteField>
-              <NoteField icon={Check} label="Footer line" prints="bottom band" onReset={dflt("footer", settings.invoiceFooter)}>
-                <Input value={n.footer} onChange={(e: any) => set("footer", e.target.value)} placeholder="THANK YOU FOR CHOOSING…" />
-              </NoteField>
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start">
-          <div className="min-w-0 flex-1"><StepReview form={form} totals={totals} isEdit={isEdit} /></div>
-          <Button size="md" onClick={onSubmit} className="h-[66px] shrink-0 rounded-2xl px-6 text-[14px]">
-            <Save className="h-4 w-4" /> {(() => {
-              const noun = form.details.documentType === "proforma" ? "Proforma" : "Invoice";
-              return isEdit ? `Save ${noun}` : `Create ${noun}`;
-            })()}
-          </Button>
-        </div>
-      </div>
-      {previewOpen && <div className="lg:sticky lg:top-[72px]"><LivePrintPreview data={printData} /></div>}
-    </div>
-  );
-}
-/* ─── Review (shown inside the Notes & Review step) ─────────────────────────────────────────────────── */
+/* ─── Review (shown inside the Inventory & Pricing step) ─────────────────────────────────────────────────── */
 
-function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number }; isEdit: boolean }) {
+function StepReview({ form, totals, isEdit, defaultOpen = false }: { defaultOpen?: boolean; form: InvoiceFormData; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number }; isEdit: boolean }) {
   const hasDevices = form.devices.length > 0 && form.devices.some((d) => d.brand || d.model || d.parts.length > 0 || Number(d.estimateValue) > 0 || Number(d.repairCost) > 0);
   const statusLabel = (form.details.status || "draft").replace(/\b\w/g, (c) => c.toUpperCase());
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const boxRef = useRef<HTMLDivElement>(null);
   // Opening brings the whole box to the top of the screen so nobody has to scroll to it.
   const toggle = () => {
@@ -3089,8 +3117,8 @@ function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: {
     if (next) window.setTimeout(() => boxRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 120);
   };
   return (
-    <div ref={boxRef} className="w-full scroll-mt-24">
-      <div className="overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
+    <div ref={boxRef} className={cn("w-full scroll-mt-24", open ? "h-full" : "self-start")}>
+      <div className={cn("flex flex-col overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card", open && "h-full")}>
         {/* Header band: click anywhere to collapse / expand */}
         <button type="button" onClick={toggle} aria-expanded={open}
           className="flex w-full items-center justify-between gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-6 py-3.5 text-left text-white transition hover:brightness-110 sm:px-8">
@@ -3110,15 +3138,15 @@ function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: {
         </button>
         <AnimatePresence initial={false}>
           {open && (
-            <motion.div key="review-body" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="overflow-hidden">
+            <motion.div key="review-body" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="min-h-0 flex-1 overflow-hidden bg-[#F7F9FF]">
         {/* Two-column body — sections are paired row-by-row so the two boxes
             on each row share the same height. Short boxes distribute their
             content to fill the matched height. */}
-        <div className="grid grid-cols-1 items-stretch gap-x-6 gap-y-5 p-6 sm:p-8 lg:grid-cols-2">
+        <div className="grid h-full grid-cols-1 items-stretch gap-x-6 gap-y-5 p-6 sm:p-8 lg:grid-cols-2">
           {/* Row 1 — Customer / Line Items (or Devices) */}
           <section className="flex flex-col">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Customer</p>
-            <div className="flex flex-1 flex-col justify-center rounded-xl border border-border bg-muted/20 p-4">
+            <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" />Customer</p>
+            <div className="flex flex-1 flex-col justify-center rounded-xl border-2 border-emerald-300 bg-emerald-50/70 p-4">
               <p className="text-sm font-semibold leading-tight">{form.customer.name || "Walk-in Customer"}</p>
               <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                 {form.customer.phone && <p>{form.customer.phone}</p>}
@@ -3131,14 +3159,14 @@ function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: {
 
           {hasDevices ? (
             <section className="flex flex-col">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Devices ({form.devices.length})</p>
+              <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-700"><span className="h-2 w-2 rounded-full bg-indigo-500" />Devices ({form.devices.length})</p>
               <div className="flex flex-1 flex-col gap-3">
                 {form.devices.map((dev, idx) => {
                   const devLabel = [dev.brand, dev.model].filter(Boolean).join(" ") || `Device ${idx + 1}`;
                   const devTotal = dev.parts.reduce((s, p) => s + p.total, 0);
                   return (
-                    <div key={dev.id} className="overflow-hidden rounded-xl border border-border">
-                      <div className="flex items-center justify-between bg-muted/40 px-4 py-2.5">
+                    <div key={dev.id} className="overflow-hidden rounded-xl border-2 border-indigo-300 bg-white">
+                      <div className="flex items-center justify-between bg-indigo-50 px-4 py-2.5">
                         <div className="flex items-center gap-2">
                           <span className="grid h-5 w-5 place-items-center rounded bg-[#4361EE] text-[9px] font-bold text-white">{idx + 1}</span>
                           <span className="text-sm font-semibold">{devLabel}</span>
@@ -3179,8 +3207,8 @@ function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: {
             </section>
           ) : (
             <section className="flex flex-col">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Line Items ({form.items.length})</p>
-              <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-border">
+              <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-700"><span className="h-2 w-2 rounded-full bg-indigo-500" />Line Items ({form.items.length})</p>
+              <div className="flex flex-1 flex-col overflow-hidden rounded-xl border-2 border-indigo-300 bg-white">
                 <table className="w-full text-sm">
                   <thead className="bg-[#EEF1FD]">
                     <tr className="text-[10px] font-semibold uppercase tracking-wider text-[#4361EE]">
@@ -3211,8 +3239,8 @@ function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: {
           {/* Row 2 — Details / Summary. Rows stay grouped at the top; the blue
               Total bar sits directly under the line items at a natural size. */}
           <section className="flex flex-col">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Details</p>
-            <div className="flex flex-1 flex-col rounded-xl border border-border bg-muted/20 p-4 text-[13px]">
+            <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-violet-700"><span className="h-2 w-2 rounded-full bg-violet-500" />Details</p>
+            <div className="flex flex-1 flex-col rounded-xl border-2 border-violet-300 bg-violet-50/70 p-4 text-[13px]">
               <div className="flex items-center justify-between gap-3 py-1.5"><span className="text-muted-foreground">Linked Ticket</span><span className="font-medium">{form.details.ticketNo || form.details.ticketId || "—"}</span></div>
               <div className="h-px bg-border/50" />
               <div className="flex items-center justify-between gap-3 py-1.5"><span className="text-muted-foreground">Creation Date</span><span className="font-medium">{form.details.createdAt ? new Date(form.details.createdAt).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "Today"}</span></div>
@@ -3224,8 +3252,8 @@ function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: {
           </section>
 
           <section className="flex flex-col">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Summary</p>
-            <div className="flex flex-1 flex-col rounded-xl border border-border bg-muted/20 p-4 text-[13px]">
+            <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#2B3FA8]"><span className="h-2 w-2 rounded-full bg-[#4361EE]" />Summary</p>
+            <div className="flex flex-1 flex-col rounded-xl border-2 border-[#4361EE]/40 bg-[#EEF1FD]/70 p-4 text-[13px]">
               {(totals.estimateTotal > 0 || totals.repairCost > 0) && <><div className="flex items-center justify-between py-1.5"><span className="text-muted-foreground">Parts &amp; Services</span><span className="tabular-nums">{formatINR(totals.partsTotal)}</span></div><div className="h-px bg-border/50" /></>}
               {totals.estimateTotal > 0 && <><div className="flex items-center justify-between py-1.5"><span className="text-muted-foreground">Estimate</span><span className="tabular-nums">{formatINR(totals.estimateTotal)}</span></div><div className="h-px bg-border/50" /></>}
               {totals.repairCost > 0 && <><div className="flex items-center justify-between py-1.5"><span className="text-muted-foreground">Repair Cost</span><span className="tabular-nums">{formatINR(totals.repairCost)}</span></div><div className="h-px bg-border/50" /></>}
@@ -3233,26 +3261,26 @@ function StepReview({ form, totals, isEdit }: { form: InvoiceFormData; totals: {
               {totals.discount > 0 && <><div className="h-px bg-border/50" /><div className="flex items-center justify-between py-1.5"><span className="text-muted-foreground">Discount</span><span className="tabular-nums text-emerald-600">-{formatINR(totals.discount)}</span></div></>}
               {totals.sgst > 0 && <><div className="h-px bg-border/50" /><div className="flex items-center justify-between py-1.5"><span className="text-muted-foreground">SGST ({totals.sgstRate}%)</span><span className="tabular-nums">{formatINR(totals.sgst)}</span></div></>}
               {totals.cgst > 0 && <><div className="h-px bg-border/50" /><div className="flex items-center justify-between py-1.5"><span className="text-muted-foreground">CGST ({totals.cgstRate}%)</span><span className="tabular-nums">{formatINR(totals.cgst)}</span></div></>}
-              <div className="mt-3 flex items-center justify-between rounded-lg bg-[#4361EE]/10 px-3.5 py-2.5">
-                <span className="text-sm font-semibold text-foreground">Total</span>
-                <span className="font-display text-base font-bold tabular-nums text-[#4361EE]">{formatINR(totals.total)}</span>
+              <div className="mt-auto flex items-center justify-between rounded-lg bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-3.5 py-2.5">
+                <span className="text-sm font-semibold text-white">Total</span>
+                <span className="font-display text-base font-bold tabular-nums text-white">{formatINR(totals.total)}</span>
               </div>
             </div>
           </section>
 
           {/* Notes / payment — spans full width below the paired rows */}
-          {(form.pricing.paymentMode || form.notes.notes) && (
+          {(form.pricing.paymentMode || invoicePrintedNotes(form)) && (
             <section className="flex flex-col lg:col-span-2">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Notes</p>
-              <div className="rounded-xl border border-border bg-muted/20 p-4 text-sm">
+              <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-700"><span className="h-2 w-2 rounded-full bg-amber-500" />Notes</p>
+              <div className="rounded-xl border-2 border-amber-300 bg-amber-50/70 p-4 text-sm">
                 {form.pricing.paymentMode && (
-                  <div className={form.notes.notes ? "mb-2 border-b border-border/60 pb-2" : undefined}>
+                  <div className={invoicePrintedNotes(form) ? "mb-2 border-b border-border/60 pb-2" : undefined}>
                     <p className="text-xs text-muted-foreground">Payment Mode</p>
                     <p className="font-medium capitalize">{form.pricing.paymentMode}</p>
                   </div>
                 )}
-                {form.notes.notes && (
-                  <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">{form.notes.notes}</p>
+                {invoicePrintedNotes(form) && (
+                  <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">{invoicePrintedNotes(form)}</p>
                 )}
               </div>
             </section>

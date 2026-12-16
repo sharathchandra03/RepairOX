@@ -2226,12 +2226,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           description: `DB error [${res.error?.code ?? "?"}]: ${res.error?.message ?? "unknown"}`,
         });
         // Keep locally so the user doesn't lose their work mid-session.
-        setState((s) => ({ ...s, tickets: [current, ...s.tickets] }));
+        setState((s) => ({ ...s, tickets: [current, ...s.tickets.filter((r_) => r_.id !== current.id)] }));
         logActivity({ module: "Ticket", action: "Ticket Created", severity: "success", entity: "Ticket", reference: current.ticketNo || current.id, description: `Created a new repair ticket for ${current.model || current.device} (${current.customer}).`, meta: { Device: current.device, Technician: current.technician || "Unassigned", Amount: inr(current.amount) } });
         return current.id;
       }
       const saved = rowToTicket(res.data);
-      setState((s) => ({ ...s, tickets: [saved, ...s.tickets] }));
+      setState((s) => ({ ...s, tickets: [saved, ...s.tickets.filter((r_) => r_.id !== saved.id)] }));
       logActivity({ module: "Ticket", action: "Ticket Created", severity: "success", entity: "Ticket", reference: saved.ticketNo || saved.id, description: `Created a new repair ticket for ${saved.model || saved.device} (${saved.customer}).`, meta: { Device: saved.device, Technician: saved.technician || "Unassigned", Amount: inr(saved.amount) } });
       return saved.id;
     }
@@ -2244,7 +2244,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }, 0);
     const localSeq = formatTicketNo(localMax + 1, null, localLetter);
     const localTicket: Ticket = { ...ticket, id: genUniqueTicketId(), ticketNo: localSeq };
-    setState((s) => ({ ...s, tickets: [localTicket, ...s.tickets] }));
+    setState((s) => ({ ...s, tickets: [localTicket, ...s.tickets.filter((r_) => r_.id !== localTicket.id)] }));
     logActivity({ module: "Ticket", action: "Ticket Created", severity: "success", entity: "Ticket", reference: localTicket.ticketNo || localTicket.id, description: `Created a new repair ticket for ${localTicket.model || localTicket.device} (${localTicket.customer}).`, meta: { Device: localTicket.device, Technician: localTicket.technician || "Unassigned", Amount: inr(localTicket.amount) } });
     return localTicket.id;
   }, []);
@@ -2952,7 +2952,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         });
         // Last resort: keep locally so the user doesn't lose their work. (Won't
         // survive a reload, but avoids data loss mid-session.)
-        setState((s) => ({ ...s, invoices: [current, ...s.invoices] }));
+        setState((s) => ({ ...s, invoices: [current, ...s.invoices.filter((r_) => r_.id !== current.id)] }));
         // Make the new invoice visible to stateRef SYNCHRONOUSLY. stateRef is
         // otherwise refreshed only by a useEffect (a tick later), so the very
         // next line's syncTicketStatusFromInvoice — and the "Create an invoice
@@ -2960,7 +2960,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // updateDeviceStatus) — would read a stale invoice list and silently
         // reject the default "Repaired & Collected" write. (Root cause of the
         // ticket staying "In Progress" until the status was re-clicked.)
-        stateRef.current = { ...stateRef.current, invoices: [current, ...stateRef.current.invoices] };
+        stateRef.current = { ...stateRef.current, invoices: [current, ...stateRef.current.invoices.filter((r_) => r_.id !== current.id)] };
         logActivity({ module: "Invoice", action: "Invoice Created", severity: "success", entity: "Invoice", reference: current.reference || current.id, description: `Generated invoice for ${current.customer}.`, meta: { Total: inr(current.total) } });
         // Sync the (possibly default) repairStatus onto the linked ticket's
         // BILLED devices (selective invoicing).
@@ -2979,11 +2979,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await persistInvoiceLineCosts(current);
       saved.items = current.items;
       saved.devices = current.devices;
-      setState((s) => ({ ...s, invoices: [saved, ...s.invoices] }));
+      setState((s) => ({ ...s, invoices: [saved, ...s.invoices.filter((r_) => r_.id !== saved.id)] }));
       // See note above: refresh stateRef synchronously so the immediately
       // following syncTicketStatusFromInvoice + hasInvoice guards see this
       // invoice this tick (not one useEffect later).
-      stateRef.current = { ...stateRef.current, invoices: [saved, ...stateRef.current.invoices] };
+      stateRef.current = { ...stateRef.current, invoices: [saved, ...stateRef.current.invoices.filter((r_) => r_.id !== saved.id)] };
       logActivity({ module: "Invoice", action: "Invoice Created", severity: "success", entity: "Invoice", reference: saved.reference || saved.id, description: `Generated invoice for ${saved.customer}.`, meta: { Total: inr(saved.total) } });
       // CRITICAL: propagate the invoice's repairStatus (defaults to
       // "Repaired & Collected") back to the originating ticket's BILLED devices
@@ -3014,11 +3014,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       return saved.id;
     }
-    setState((s) => ({ ...s, invoices: [invoice, ...s.invoices] }));
+    setState((s) => ({ ...s, invoices: [invoice, ...s.invoices.filter((r_) => r_.id !== invoice.id)] }));
     // See note above: refresh stateRef synchronously so the immediately
     // following syncTicketStatusFromInvoice + hasInvoice guards see this invoice
     // this tick (not one useEffect later). Matters in local/demo mode too.
-    stateRef.current = { ...stateRef.current, invoices: [invoice, ...stateRef.current.invoices] };
+    stateRef.current = { ...stateRef.current, invoices: [invoice, ...stateRef.current.invoices.filter((r_) => r_.id !== invoice.id)] };
     logActivity({ module: "Invoice", action: "Invoice Created", severity: "success", entity: "Invoice", reference: invoice.reference || invoice.id, description: `Generated invoice for ${invoice.customer}.`, meta: { Total: inr(invoice.total) } });
     await syncTicketStatusFromInvoice(invoice.ticketId, invoice.repairStatus, billedTicketDeviceIds(invoice));
     if (invoice.status === "paid") {
@@ -3839,18 +3839,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           description: `DB error [${error?.code ?? "?"}]: ${error?.message ?? "unknown"}`,
         });
         // Last resort: keep locally so the user doesn't lose their work.
-        setState((s) => ({ ...s, walkIns: [walkIn, ...s.walkIns] }));
-        stateRef.current = { ...stateRef.current, walkIns: [walkIn, ...stateRef.current.walkIns] };
+        setState((s) => ({ ...s, walkIns: [walkIn, ...s.walkIns.filter((r_) => r_.id !== walkIn.id)] }));
+        stateRef.current = { ...stateRef.current, walkIns: [walkIn, ...stateRef.current.walkIns.filter((r_) => r_.id !== walkIn.id)] };
         return;
       }
       const saved = rowToWalkIn(data);
-      setState((s) => ({ ...s, walkIns: [saved, ...s.walkIns] }));
-      stateRef.current = { ...stateRef.current, walkIns: [saved, ...stateRef.current.walkIns] };
+      setState((s) => ({ ...s, walkIns: [saved, ...s.walkIns.filter((r_) => r_.id !== saved.id)] }));
+      stateRef.current = { ...stateRef.current, walkIns: [saved, ...stateRef.current.walkIns.filter((r_) => r_.id !== saved.id)] };
       logActivity({ module: "Walk-In", action: "Walk-In Created", severity: "success", entity: "Walk-In", reference: saved.id, description: `Logged a walk-in for ${saved.customer} (${saved.model}).`, meta: { Source: saved.source, Category: saved.category } });
       return;
     }
-    setState((s) => ({ ...s, walkIns: [walkIn, ...s.walkIns] }));
-    stateRef.current = { ...stateRef.current, walkIns: [walkIn, ...stateRef.current.walkIns] };
+    setState((s) => ({ ...s, walkIns: [walkIn, ...s.walkIns.filter((r_) => r_.id !== walkIn.id)] }));
+    stateRef.current = { ...stateRef.current, walkIns: [walkIn, ...stateRef.current.walkIns.filter((r_) => r_.id !== walkIn.id)] };
     logActivity({ module: "Walk-In", action: "Walk-In Created", severity: "success", entity: "Walk-In", reference: walkIn.id, description: `Logged a walk-in for ${walkIn.customer} (${walkIn.model}).`, meta: { Source: walkIn.source, Category: walkIn.category } });
   }, []);
 
@@ -4125,7 +4125,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
     setState((s) => ({
       ...s,
-      inventory: [localItem, ...s.inventory],
+      inventory: [localItem, ...s.inventory.filter((r_) => r_.id !== localItem.id)],
       inventoryStockLayers: opening ? [...s.inventoryStockLayers, { item_id: localItem.id, qty_in: opening.qty, unit_cost: opening.unitCost, received_at: new Date().toISOString(), source: "opening" }] : s.inventoryStockLayers,
     }));
     logActivity({ module: "Inventory", action: "Item Added", severity: "success", entity: "Item", reference: localItem.id, description: `Added new inventory item: ${localItem.name}.`, meta: { Category: localItem.category, Stock: String(localItem.currentStock) } });
@@ -4302,16 +4302,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return null;
       }
       const saved = rowToCustomer(res.data);
-      setState((s) => ({ ...s, customers: [saved, ...s.customers] }));
+      setState((s) => ({ ...s, customers: [saved, ...s.customers.filter((r_) => r_.id !== saved.id)] }));
       // Make the new customer visible to stateRef SYNCHRONOUSLY so a caller that
       // immediately creates a dependent record (walk-in/ticket/invoice carrying
       // this customer_id) sees it this tick rather than one useEffect later.
-      stateRef.current = { ...stateRef.current, customers: [saved, ...stateRef.current.customers] };
+      stateRef.current = { ...stateRef.current, customers: [saved, ...stateRef.current.customers.filter((r_) => r_.id !== saved.id)] };
       logActivity({ module: "Customer", action: "Customer Created", severity: "success", entity: "Customer", reference: saved.id, description: `Added new customer ${saved.fullName}.`, meta: { Mobile: saved.mobile, ...(saved.company ? { Company: saved.company } : {}) } });
       return saved;
     }
-    setState((s) => ({ ...s, customers: [customer, ...s.customers] }));
-    stateRef.current = { ...stateRef.current, customers: [customer, ...stateRef.current.customers] };
+    setState((s) => ({ ...s, customers: [customer, ...s.customers.filter((r_) => r_.id !== customer.id)] }));
+    stateRef.current = { ...stateRef.current, customers: [customer, ...stateRef.current.customers.filter((r_) => r_.id !== customer.id)] };
     logActivity({ module: "Customer", action: "Customer Created", severity: "success", entity: "Customer", reference: customer.id, description: `Added new customer ${customer.fullName}.`, meta: { Mobile: customer.mobile, ...(customer.company ? { Company: customer.company } : {}) } });
     return customer;
   }, []);
@@ -4645,11 +4645,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const { data, error } = await db.from("companies").insert(companyToRow(company)).select("*").single();
       if (error || !data) { console.error("[store] addCompany failed:", error?.message); return; }
       const saved = rowToCompany(data);
-      setState((s) => ({ ...s, companies: [saved, ...s.companies] }));
+      setState((s) => ({ ...s, companies: [saved, ...s.companies.filter((r_) => r_.id !== saved.id)] }));
       logActivity({ module: "Company", action: "Company Created", severity: "success", entity: "Company", reference: saved.id, description: `Added new company ${saved.name}.`, meta: { Industry: saved.industry || "—", Owner: saved.owner || "—" } });
       return;
     }
-    setState((s) => ({ ...s, companies: [company, ...s.companies] }));
+    setState((s) => ({ ...s, companies: [company, ...s.companies.filter((r_) => r_.id !== company.id)] }));
     logActivity({ module: "Company", action: "Company Created", severity: "success", entity: "Company", reference: company.id, description: `Added new company ${company.name}.`, meta: { Industry: company.industry || "—", Owner: company.owner || "—" } });
   }, []);
 

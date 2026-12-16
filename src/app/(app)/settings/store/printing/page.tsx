@@ -124,20 +124,20 @@ export default function PrintingSettingsPage() {
     <SettingsPage
       breadcrumbs={[{ label: "Store", href: "/settings/store" }, { label: "Printing" }]}
       title="Printing"
-      description="All print-document text in one place. Ticket and Invoice terms are independent; the Master Default feeds custom document types."
+      description="Manage the text that prints on your documents: terms, warranty, footer and slogan. Tickets and invoices have their own text; the Master Default is used by custom templates."
       onSave={handleSave}
       saving={saving}
       canEdit={canEdit}
     >
       <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/40 px-4 py-3 text-[12.5px] text-muted-foreground">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>Ticket and Invoice prints are independent. Custom templates inherit the Master Default.</p>
+        <p>Tickets and invoices each print their own text, set below. Custom templates use the Master Default for any field you leave blank.</p>
       </div>
 
       {/* ── STORE MASTER DEFAULT ── */}
       <SettingsSection
         title="Master Default (Store)"
-        description="House-style terms, warranty, footer and slogan. Custom Print Templates inherit these unless they override a field. Tickets and invoices do NOT use this."
+        description="Your store's standard terms, warranty, footer and slogan. Custom print templates use this text for any field they leave blank. Tickets and invoices do not use it."
         icon={Building2}
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -159,7 +159,7 @@ export default function PrintingSettingsPage() {
       {/* ── TICKET TERMS & NOTES ── */}
       <SettingsSection
         title="Ticket Terms & Notes"
-        description="Terms, warranty and footer printed on Ticket documents (A4 & thermal). Independent of the Master Default."
+        description="Terms, warranty and footer printed on every ticket (A4 and thermal). This does not use the Master Default."
         icon={Ticket}
       >
         <div className="grid grid-cols-1 gap-4">
@@ -190,7 +190,7 @@ export default function PrintingSettingsPage() {
       {/* ── INVOICE TERMS & NOTES ── */}
       <SettingsSection
         title="Invoice Terms & Notes"
-        description="Terms, warranty, footer and slogan printed on Invoice documents. Independent of the Master Default. Terms/footer/slogan seed each new invoice and can be overridden per invoice."
+        description="Terms, warranty, footer and slogan printed on every invoice. This does not use the Master Default. Notes typed on an invoice's Job Details print in its Notes box."
         icon={Receipt}
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -238,8 +238,8 @@ export default function PrintingSettingsPage() {
             const inheritedHint = (val: string, master: string) =>
               tpl.inheritFromStore && !val.trim()
                 ? master.trim()
-                  ? "Inheriting Master Default"
-                  : "Master Default is empty"
+                  ? "Using the Master Default"
+                  : "Master Default has no text yet"
                 : undefined;
 
             return (
@@ -275,7 +275,7 @@ export default function PrintingSettingsPage() {
                     aria-label="Inherit from Master Default"
                   />
                   <span className="text-[12.5px]">
-                    Inherit from Master Default — leave a field blank below to use the store house style.
+                    Use the Master Default for any field left blank below.
                   </span>
                 </label>
 
@@ -293,7 +293,7 @@ export default function PrintingSettingsPage() {
                       onChange={(e) => updateTemplate(tpl.id, { terms: e.target.value })}
                       rows={4}
                       className="min-h-0 font-mono text-xs"
-                      placeholder={tpl.inheritFromStore ? "Blank = use Master Default terms" : "Terms for this template…"}
+                      placeholder={tpl.inheritFromStore ? "Leave blank to use the Master Default terms" : "Terms for this template…"}
                     />
                   </div>
                   <div className="space-y-1.5 md:col-span-2">
@@ -308,7 +308,7 @@ export default function PrintingSettingsPage() {
                       onChange={(e) => updateTemplate(tpl.id, { warrantyText: e.target.value })}
                       rows={4}
                       className="min-h-0 font-mono text-xs"
-                      placeholder={tpl.inheritFromStore ? "Blank = use Master Default warranty" : "Warranty for this template…"}
+                      placeholder={tpl.inheritFromStore ? "Leave blank to use the Master Default warranty" : "Warranty for this template…"}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -321,7 +321,7 @@ export default function PrintingSettingsPage() {
                     <Input
                       value={tpl.footer}
                       onChange={(e) => updateTemplate(tpl.id, { footer: e.target.value })}
-                      placeholder={tpl.inheritFromStore ? "Blank = Master Default" : "Footer…"}
+                      placeholder={tpl.inheritFromStore ? "Leave blank to use the Master Default footer" : "Footer…"}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -334,7 +334,7 @@ export default function PrintingSettingsPage() {
                     <Input
                       value={tpl.slogan}
                       onChange={(e) => updateTemplate(tpl.id, { slogan: e.target.value })}
-                      placeholder={tpl.inheritFromStore ? "Blank = Master Default" : "Slogan…"}
+                      placeholder={tpl.inheritFromStore ? "Leave blank to use the Master Default slogan" : "Slogan…"}
                     />
                   </div>
                 </div>

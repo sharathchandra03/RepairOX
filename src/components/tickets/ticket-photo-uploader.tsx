@@ -182,7 +182,7 @@ export function TicketPhotoUploader({
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={busy}
-              className={cn("grid place-items-center rounded-xl border border-dashed border-border bg-white/60 text-[12px] text-muted-foreground transition hover:border-[#4361EE]/50 hover:text-[#4361EE]", compact ? "aspect-square" : "aspect-[4/3]")}
+              className={cn("grid place-items-center rounded-xl border-2 border-dashed border-[#4361EE]/30 bg-white/60 text-[12px] text-muted-foreground transition hover:border-[#4361EE]/50 hover:text-[#4361EE]", compact ? "aspect-square" : "aspect-[4/3]")}
             >
               {busy && i === 0 ? <Loader2 className="h-5 w-5 animate-spin text-[#4361EE]" /> : <span>Empty slot</span>}
             </button>

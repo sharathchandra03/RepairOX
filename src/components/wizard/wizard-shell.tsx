@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ArrowLeft, X, Check, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,6 @@ const STEP_LABELS = [
   "Category",
   "Device & Job",
   "Parts & Quote",
-  "QC Form",
   "Photos & Confirm",
 ];
 const TOTAL_STEPS = STEP_LABELS.length;
@@ -41,6 +40,7 @@ export function WizardShell({
   isEdit?: boolean;
   footer?: React.ReactNode;
 }) {
+  const reduce = useReducedMotion();
   const pct = Math.round(((step - 1) / TOTAL_STEPS) * 100);
 
   return (
@@ -122,12 +122,11 @@ export function WizardShell({
         )}
       </div>
 
-      {/* Step indicator strip */}
-      <div className="relative mx-auto flex max-w-6xl items-center gap-2 px-4 sm:px-6 mb-2">
+      {/* Mobile progress bar */}
+      <div className="relative mx-auto mb-2 flex max-w-6xl items-center gap-2 px-4 sm:px-6 md:hidden">
         <Progress value={pct} className="hidden sm:block" />
-        {/* Mobile progress bar */}
         <div className="block w-full sm:hidden">
-          <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
             <motion.div
               className="h-full rounded-full brand-gradient"
               initial={{ width: 0 }}
@@ -137,62 +136,109 @@ export function WizardShell({
           </div>
         </div>
       </div>
-
-      {/* Stepper labels (desktop) */}
-      <div className="relative mx-auto hidden max-w-6xl px-6 md:block">
-        <ol className="grid grid-cols-7 gap-1.5 text-[10px]">
+      {/* Animated journey stepper (desktop) */}
+      <div className="relative mx-auto hidden max-w-6xl px-6 pb-1 pt-2 md:block">
+        <div className="relative">
+          {/* Track: runs from the centre of the first node to the centre of the last */}
+          <div className="absolute top-[14px] h-[5px] -translate-y-1/2" style={{ left: `${50 / TOTAL_STEPS}%`, right: `${50 / TOTAL_STEPS}%` }}>
+            <div className="absolute inset-0 rounded-full bg-white/70 shadow-[inset_0_1px_2px_rgba(43,63,168,0.18)]" />
+            <motion.div
+              className="absolute inset-y-0 left-0 overflow-hidden rounded-full bg-gradient-to-r from-emerald-400 via-[#4361EE] to-[#7C5CFF]"
+              initial={false}
+              animate={{ width: `${((step - 1) / (TOTAL_STEPS - 1)) * 100}%` }}
+              transition={{ type: "spring", stiffness: 90, damping: 18 }}
+            >
+              {!reduce && (
+                <motion.span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+                  animate={{ x: ["-120%", "420%"] }}
+                  transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity, repeatDelay: 0.6 }}
+                />
+              )}
+            </motion.div>
+            {/* Glowing head that travels with the fill */}
+            <motion.span
+              aria-hidden="true"
+              className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_3px_rgba(67,97,238,0.35),0_0_14px_4px_rgba(124,92,255,0.55)]"
+              initial={false}
+              animate={{ left: `${((step - 1) / (TOTAL_STEPS - 1)) * 100}%` }}
+              transition={{ type: "spring", stiffness: 90, damping: 18 }}
+            />
+          </div>
+          <ol className="relative grid grid-cols-6 gap-1.5 text-[11px]">
             {STEP_LABELS.map((label, i) => {
               const idx = i + 1;
               const done = idx < step;
               const active = idx === step;
               const clickable = !!onStepClick;
               return (
-                <li key={label} className="flex flex-col items-center gap-1">
-                  <motion.button
+                <li key={label} className="flex flex-col items-center gap-1.5">
+                  <div className="relative grid h-7 w-7 place-items-center">
+                    {active && !reduce && [0, 1].map((k) => (
+                      <motion.span
+                        key={k}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-[#4361EE]/40"
+                        animate={{ scale: [1, 2.1], opacity: [0.55, 0] }}
+                        transition={{ duration: 1.8, ease: "easeOut", repeat: Infinity, delay: k * 0.9 }}
+                      />
+                    ))}
+                    <motion.button
+                      type="button"
+                      onClick={clickable ? () => onStepClick!(idx) : undefined}
+                      disabled={!clickable}
+                      initial={false}
+                      animate={active ? { scale: 1.12, y: reduce ? 0 : [0, -2, 0] } : { scale: 1, y: 0 }}
+                      transition={active ? { scale: { type: "spring", stiffness: 300, damping: 15 }, y: { duration: 2.2, repeat: Infinity, ease: "easeInOut" } } : { duration: 0.25 }}
+                      whileHover={clickable ? { scale: 1.2, rotate: done ? 0 : 4 } : undefined}
+                      whileTap={clickable ? { scale: 0.92 } : undefined}
+                      aria-label={`Go to step ${idx}: ${label}`}
+                      aria-current={active ? "step" : undefined}
+                      className={cn(
+                        "relative z-10 grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold ring-2 transition-colors",
+                        done ? "bg-gradient-to-br from-emerald-400 to-emerald-600 text-white ring-white shadow-[0_4px_10px_-2px_rgba(16,185,129,0.6)]"
+                          : active ? "brand-gradient text-white ring-white shadow-[0_6px_16px_-2px_rgba(67,97,238,0.7)]"
+                          : "bg-white text-zinc-600 ring-[#C9D3F5]",
+                        clickable ? "cursor-pointer" : "cursor-default"
+                      )}
+                    >
+                      {done ? (
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round">
+                          <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.45, ease: "easeOut" }} />
+                        </svg>
+                      ) : idx}
+                    </motion.button>
+                  </div>
+                  <button
                     type="button"
                     onClick={clickable ? () => onStepClick!(idx) : undefined}
                     disabled={!clickable}
-                    initial={false}
-                    animate={active ? { scale: [1, 1.15, 1] } : {}}
-                    whileHover={clickable ? { scale: 1.12 } : undefined}
-                    whileTap={clickable ? { scale: 0.94 } : undefined}
-                    transition={{ duration: 0.3 }}
-                    aria-label={`Go to step ${idx}: ${label}`}
-                    aria-current={active ? "step" : undefined}
                     className={cn(
-                      "grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold transition ring-1 ring-black/40",
-                      done ? "bg-emerald-500 text-white"
-                        : active ? "brand-gradient text-white shadow-glow"
-                        : "bg-white text-zinc-800",
-                      clickable ? "cursor-pointer" : "cursor-default"
+                      "relative truncate pb-1 text-center font-semibold transition-colors",
+                      active ? "text-[#2B3FA8]" : done ? "text-emerald-700" : "text-zinc-600 hover:text-foreground"
                     )}
                   >
-                    {done ? <Check className="h-3 w-3" /> : idx}
-                  </motion.button>
-                  {clickable ? (
-                    <button
-                      type="button"
-                      onClick={() => onStepClick!(idx)}
-                      className={cn("truncate text-center font-medium transition hover:text-foreground", active ? "text-foreground" : "text-zinc-700")}
-                    >
-                      {label}
-                    </button>
-                  ) : (
-                    <span className={cn("truncate text-center font-medium", active ? "text-foreground" : "text-zinc-700")}>
-                      {label}
-                    </span>
-                  )}
+                    {label}
+                    {active && (
+                      <motion.span
+                        layoutId="wizard-step-underline"
+                        className="absolute inset-x-1 bottom-0 h-[3px] rounded-full bg-gradient-to-r from-[#4361EE] to-[#7C5CFF]"
+                        transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                      />
+                    )}
+                  </button>
                 </li>
               );
             })}
           </ol>
         </div>
-
+      </div>
       {/* Title. The one-screen QC step (6) pulls its title up tighter so the
           whole inspection block sits higher and fits the viewport better. */}
       <div className={cn(
         "relative mx-auto max-w-6xl px-4 text-center sm:px-6",
-        (step === 6 || step === 4) ? "mt-2 sm:mt-3" : "mt-6 sm:mt-8"
+        step === 4 ? "mt-2 sm:mt-3" : "mt-6 sm:mt-8"
       )}>
         <motion.h1
           key={title}
@@ -222,8 +268,8 @@ export function WizardShell({
           + the fixed footer would otherwise push the checklist off-screen). */}
       <div className={cn(
         "relative mx-auto max-w-6xl px-4 sm:px-6",
-        (step === 6 || step === 4) ? "mt-3" : "mt-6",
-        step === 6 ? "pb-4" : step === 4 ? (isEdit ? "pb-20" : "pb-4") : isEdit ? "pb-24" : "pb-16"
+        step === 4 ? "mt-3" : "mt-6",
+        step === 4 ? (isEdit ? "pb-20" : "pb-4") : isEdit ? "pb-24" : "pb-16"
       )}>
         <AnimatePresence mode="wait">
           <motion.div

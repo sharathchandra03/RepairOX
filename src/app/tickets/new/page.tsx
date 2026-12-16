@@ -10,7 +10,7 @@ import {
   FileText, Plus, Search, User, UserPlus, Building2, Sparkles,
   ArrowLeft, RotateCcw, Trash2, Package, AlertTriangle, Minus,
   Shield, ChevronDown, StickyNote, CircleDot, ClipboardList, Clock,
-  IndianRupee, Zap, BarChart3, Store as StoreIcon, Link2, ImagePlus,
+  IndianRupee, Zap, BarChart3, Store as StoreIcon, Link2, ImagePlus, ClipboardCheck, X,
 } from "lucide-react";
 import { InfoHint } from "@/components/ui/info-hint";
 import { AddDeviceButton, DeviceSummaryCard, EditingBanner, EditingFlash } from "@/components/common/device-cards";
@@ -87,6 +87,20 @@ const QC_GROUPS = [
   { id: "connectivity", label: "Connectivity", items: ["Network", "WiFi / Bluetooth"] },
 ];
 
+/** Ids of the QC checkpoints that apply to a device (its selected template, or
+ *  the built-in defaults until the org config resolves). Used by the mandatory
+ *  Quality Check gate on the Device & Job step. */
+function qcRequiredIds(cfg: QCConfig | null, dev: { qcTemplateId?: string }): string[] {
+  const tpl = cfg ? qcResolveTemplate(cfg, dev.qcTemplateId) : null;
+  const cats = tpl ? qcActiveCategoriesForTemplate(tpl) : null;
+  if (cats && cats.length > 0) return cats.flatMap((c) => c.items.map((i) => i.id));
+  return QC_GROUPS.flatMap((g) => g.items);
+}
+/** Number of QC checkpoints on a device that are still unmarked. */
+function qcPendingCount(cfg: QCConfig | null, dev: { qc?: Record<string, any>; qcTemplateId?: string }): number {
+  const qc = dev.qc || {};
+  return qcRequiredIds(cfg, dev).filter((id) => !qc[id]).length;
+}
 /* ---------------- Types ---------------- */
 
 type WizardDeviceData = {
@@ -398,6 +412,15 @@ function NewTicketWizard() {
   const [step, setStep] = useState(
     editId || fromWalkInId || fromFieldJobId || fromEstimateId || fromProformaId || fromTicketId ? 4 : skipToCategory ? 2 : 1
   );
+  // Quality Check is no longer its own step: it is a mandatory window opened
+  // from the Device & Job step (button next to Estimate).
+  const [qcOpen, setQcOpen] = useState(false);
+  const [qcCfg, setQcCfg] = useState<QCConfig | null>(() => getCachedQCConfig());
+  useEffect(() => {
+    let alive = true;
+    loadQCConfig().then((c) => { if (alive) setQcCfg(c); });
+    return () => { alive = false; };
+  }, []);
   const [data, setData] = useState<WizardData>(
     skipToCategory ? { ...DEFAULT, process: "ticket" } : DEFAULT
   );
@@ -656,8 +679,17 @@ function NewTicketWizard() {
   // Device-scoped steps (walked per-device with multiple devices): Device
   // & Job Details (4), Parts & Quote (5), QC (6). Quote was merged into Parts and
   // Job Details into Device, so the flow is 8 steps.
-  const DEVICE_SCOPED_STEPS = [4, 5, 6];
+  const DEVICE_SCOPED_STEPS = [4, 5];
   const next = () => {
+    // Quality Check is mandatory for each device before leaving Device & Job.
+    if (!isEdit && step === 4) {
+      const dev = data.devices[data.activeDeviceIndex];
+      if (dev && qcPendingCount(qcCfg, dev) > 0) {
+        toast.error("Quality Check is required", { description: "Complete the Quality Check for this device to continue." });
+        setQcOpen(true);
+        return;
+      }
+    }
     if (DEVICE_SCOPED_STEPS.includes(step) && data.devices.length > 1 && data.activeDeviceIndex < data.devices.length - 1) {
       setData((prev) => ({ ...prev, activeDeviceIndex: prev.activeDeviceIndex + 1 }));
       return;
@@ -665,7 +697,7 @@ function NewTicketWizard() {
     if (DEVICE_SCOPED_STEPS.includes(step)) {
       setData((prev) => ({ ...prev, activeDeviceIndex: 0 }));
     }
-    setStep((s) => Math.min(s + 1, 7));
+    setStep((s) => Math.min(s + 1, 6));
   };
   const back = () => {
     if (DEVICE_SCOPED_STEPS.includes(step) && data.devices.length > 1 && data.activeDeviceIndex > 0) {
@@ -694,7 +726,7 @@ function NewTicketWizard() {
   // Jumping into a device-scoped step always starts at device 1, consistent
   // with Next/Back.
   const goToStep = (target: number) => {
-    const clamped = Math.min(Math.max(1, target), 7);
+    const clamped = Math.min(Math.max(1, target), 6);
     if (DEVICE_SCOPED_STEPS.includes(clamped) && clamped !== step) {
       setData((prev) => ({ ...prev, activeDeviceIndex: 0 }));
     }
@@ -725,7 +757,36 @@ function NewTicketWizard() {
     const { saved, error } = await uploadTicketPhotos(ticketId, data.photos, photoUser?.name);
     if (error) toast.error(saved > 0 ? `${saved} photo(s) saved, some failed` : "Photos not saved", { description: error });
   };
+  // Re-entrancy guard: a double-click / Enter + click must never create the
+  // same ticket twice. Held for the whole async save; released on early exit or
+  // error, and after a cooldown on success (page navigates away meanwhile).
+  const saveLockRef = useRef(false);
   const handleSave = async () => {
+    if (saveLockRef.current) return;
+    saveLockRef.current = true;
+    let finished = false;
+    try {
+      await handleSaveInner();
+      finished = true;
+    } finally {
+      if (finished && !formInvalidRef.current) setTimeout(() => { saveLockRef.current = false; }, 4000);
+      else saveLockRef.current = false;
+      formInvalidRef.current = false;
+    }
+  };
+  const formInvalidRef = useRef(false);
+  const handleSaveInner = async () => {
+    if (!isEdit) {
+      const missing = data.devices.findIndex((d) => qcPendingCount(qcCfg, d) > 0);
+      if (missing >= 0) {
+        toast.error("Quality Check is required", { description: data.devices.length > 1 ? `Complete the Quality Check for device ${missing + 1}.` : "Complete the Quality Check on the Device & Job step." });
+        setData((prev) => ({ ...prev, activeDeviceIndex: missing }));
+        setStep(4);
+        setQcOpen(true);
+        formInvalidRef.current = true;
+        return;
+      }
+    }
     const customerName = `${data.customer.first} ${data.customer.last}`.trim() || "Walk-in Customer";
     const primaryDevice = data.devices[0];
     const allParts = data.devices.flatMap((d) => d.parts);
@@ -1267,10 +1328,10 @@ function NewTicketWizard() {
           ? `Edit ${isEstimateMode ? "Estimate" : "Ticket"} ${tickets.find((t) => t.id === editId)?.ticketNo ?? editId}`
           // On the final Confirmation step in estimate mode, relabel the big
           // heading "Estimate Confirmation" (matches the Create Estimate CTA).
-          : (isEstimateMode && step === 7 ? "Photos & Estimate Confirmation" : titleFor(step))}
+          : (isEstimateMode && step === 6 ? "Photos & Estimate Confirmation" : titleFor(step))}
         subtitle={isEdit
           ? `Update ${isEstimateMode ? "estimate" : "ticket"} details below.`
-          : (isEstimateMode && step === 7 ? "Add photos, then verify all details before creating the estimate." : subtitleFor(step))}
+          : (isEstimateMode && step === 6 ? "Add photos, then verify all details before creating the estimate." : subtitleFor(step))}
         isEdit={isEdit}
         footer={isEdit ? (
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
@@ -1280,7 +1341,7 @@ function NewTicketWizard() {
             <Button size="md" onClick={handleSave}>
               Save Changes
             </Button>
-            <Button variant="outline" size="md" onClick={next} disabled={step >= 7}>
+            <Button variant="outline" size="md" onClick={next} disabled={step >= 6}>
               {DEVICE_SCOPED_STEPS.includes(step) && data.devices.length > 1 && data.activeDeviceIndex < data.devices.length - 1
                 ? <>Next Device ({data.activeDeviceIndex + 2}/{data.devices.length})</>
                 : <>Next</>} <ArrowRight className="h-4 w-4" />
@@ -1288,7 +1349,7 @@ function NewTicketWizard() {
           </div>
         ) : undefined}
       >
-        <div className={cn("mx-auto", step === 6 ? "max-w-6xl" : (step === 2 || step === 3 || step === 4 || step === 7) ? "max-w-5xl" : "max-w-3xl")}>
+        <div className={cn("mx-auto", (step === 2 || step === 3 || step === 4 || step === 6) ? "max-w-5xl" : "max-w-3xl")}>
           {step === 1 && (
             <ProcessSelector
               value={data.process}
@@ -1348,15 +1409,26 @@ function NewTicketWizard() {
                   key={data.devices[data.activeDeviceIndex]?.id}
                   data={data}
                   setData={setData}
+                  qcPending={qcPendingCount(qcCfg, data.devices[data.activeDeviceIndex])}
+                  qcTotal={qcRequiredIds(qcCfg, data.devices[data.activeDeviceIndex]).length}
+                  onOpenQC={() => setQcOpen(true)}
                 />
               }
             />
           )}
           {step === 5 && <PartsAssignment data={data} setData={setData} onNext={next} isEdit={isEdit} />}
-          {step === 6 && <QCForm data={data} setData={setData} onNext={next} isEdit={isEdit} />}
-          {step === 7 && <PhotosConfirmStep data={data} setData={setData} onSubmit={handleSubmit} isEdit={isEdit} ticketId={editId} isEstimate={isEstimateMode} />}
+          {step === 6 && <PhotosConfirmStep data={data} setData={setData} onSubmit={handleSubmit} isEdit={isEdit} ticketId={editId} isEstimate={isEstimateMode} />}
         </div>
       </WizardShell>
+      {qcOpen && (
+        <QCForm
+          data={data}
+          setData={setData}
+          isEdit={isEdit}
+          onFinish={() => setQcOpen(false)}
+          onClose={() => setQcOpen(false)}
+        />
+      )}
 
       {/* Unsaved changes dialog */}
       {showLeaveDialog && (
@@ -1632,7 +1704,6 @@ function titleFor(step: number) {
     "Select Your Category",
     "Device & Job Details",
     "Parts & Quotation",
-    "Pre-Quality Check",
     "Photos & Confirmation",
   ][step - 1];
 }
@@ -1643,7 +1714,6 @@ function subtitleFor(step: number) {
     "What kind of device is it?",
     "Capture the device, its identifiers and the repair job.",
     "Add spare parts and services, and review what the customer pays.",
-    "Mark each checkpoint as Pass, Fail or Skip.",
     "Add up to 3 device photos, then verify and create the ticket.",
   ][step - 1];
 }
@@ -2448,7 +2518,7 @@ function DeviceForm({ data, setData, onNext, isEdit, after }: any) {
 }
 
 /* ---------------- Job Details (rendered inside the merged step 4) ---------------- */
-function JobDetailsForm({ data, setData }: any) {
+function JobDetailsForm({ data, setData, qcPending = 0, qcTotal = 0, onOpenQC }: any) {
   const activeIdx = data.activeDeviceIndex;
   const activeDevice = data.devices[activeIdx];
   const j = activeDevice.job;
@@ -2686,7 +2756,7 @@ function JobDetailsForm({ data, setData }: any) {
         <Field label="User Accessories" hint="Items received with the device (charger, case, SIM tray…)." className="md:col-span-2">
           <Input value={j.accessories} onChange={(e: any) => set("accessories", e.target.value)} placeholder="e.g. Charger, case, SIM tray received" className="h-[34px]" />
         </Field>
-        <Field label="Estimate" hint="A service / labour charge. Choose whether to add it in the Parts step." className="md:col-span-2">
+        <Field label="Estimate" hint="A service / labour charge. Choose whether to add it in the Parts step." className="md:col-span-1">
           {/* Typing a value auto-enables it (included by default); the Parts
               step still lets the user add it to the bill or leave it out. */}
           <Input
@@ -2705,6 +2775,22 @@ function JobDetailsForm({ data, setData }: any) {
             className="h-[34px] tabular-nums pl-9 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
             iconLeft={<IndianRupee className="h-3.5 w-3.5" />}
           />
+        </Field>
+        <Field label={<>Quality Check <span className="text-rose-600">*</span></>} hint="Mandatory. Opens the checklist in a window. Mark every checkpoint Pass, Fail or Skip." className="md:col-span-1">
+          <button
+            type="button"
+            onClick={onOpenQC}
+            className={cn(
+              "inline-flex h-[34px] w-full items-center justify-center gap-2 rounded-lg border px-3 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/40",
+              qcPending === 0
+                ? "border-emerald-600 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                : "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-500/20 hover:bg-rose-100"
+            )}
+          >
+            {qcPending === 0 ? <CheckCircle2 className="h-4 w-4" /> : <ClipboardCheck className="h-4 w-4" />}
+            {qcPending === 0 ? "Quality Check done" : "Quality Check"}
+            {qcPending > 0 && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">{qcTotal - qcPending}/{qcTotal}</span>}
+          </button>
         </Field>
       </div>
 
@@ -2959,7 +3045,7 @@ function SectionLabel({
   );
 }
 
-function Field({ label, children, hint, className }: { label: string; children: React.ReactNode; hint?: string; className?: string }) {
+function Field({ label, children, hint, className }: { label: React.ReactNode; children: React.ReactNode; hint?: string; className?: string }) {
   return (
     <div className={cn("space-y-1", className)}>
       {/* Field labels are nudged one subtle step darker than the default muted
@@ -3085,17 +3171,20 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
   };
 
   return (
-    <div className="rounded-[20px] border border-[#E2E8F8]/80 bg-[#F7FAFF] p-6 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)] sm:p-8">
-      <DeviceSwitcher data={data} setData={setData} />
-
+    <div className="overflow-hidden rounded-[20px] border-2 border-[#4361EE]/45 bg-[#F7FAFF] shadow-[0_2px_10px_-2px_rgba(15,23,42,0.06),0_14px_34px_-14px_rgba(67,97,238,0.25)] transition hover:border-[#4361EE]/70">
       {/* Actions: Search Inventory (add existing) + Add Inventory (create a
           master record). Mirrors the invoice Products step. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-foreground">Parts &amp; Items</p>
-          <p className="text-[12px] text-muted-foreground">Search inventory to add a part, or create a new inventory item.</p>
+      <div className="flex flex-col gap-3 border-b-2 border-[#4361EE]/20 bg-gradient-to-r from-[#EEF1FD] to-[#F7FAFF] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#4361EE] to-[#2B3FA8] text-white shadow-md shadow-[#4361EE]/30">
+            <Package className="h-4.5 w-4.5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-bold uppercase tracking-wider text-[#2B3FA8]">Parts &amp; Items</p>
+            <p className="text-[12px] text-muted-foreground">Search inventory to add a part, or create a new inventory item.</p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
           {/* Search Inventory is the PRIMARY action (filled) — it's the common
               path. Add Inventory (create a master record) is secondary. */}
           <Button size="sm" onClick={() => setShowInventorySearch((v) => !v)}>
@@ -3108,7 +3197,8 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
           </Can>
         </div>
       </div>
-
+      <div className="p-6 pt-4 sm:p-8 sm:pt-5">
+      <DeviceSwitcher data={data} setData={setData} />
       {/* Live inventory search — selecting a result adds it as a part line. The
           empty-state "+ Add Inventory" is gated on CAP.inventory.create. */}
       {showInventorySearch && (
@@ -3130,7 +3220,7 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
       )}
 
       {/* Added Parts List */}
-      <div className="mt-5 rounded-xl border border-border overflow-hidden">
+      <div className="mt-5 overflow-hidden rounded-xl border-2 border-[#4361EE]/25 bg-white">
         {parts.length > 0 ? (
           <table className="w-full text-sm">
             <thead className="bg-[#EEF1FD]">
@@ -3197,7 +3287,7 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
       {/* ── Summary row: small "Add service estimate" checkbox (left) +
           Parts / Estimate / Device total breakdown (right). The amount is
           entered in Job Details; here you only choose whether to include it. */}
-      <div className="mt-4 flex flex-col gap-4 rounded-xl border border-border bg-background px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-4 flex flex-col gap-4 rounded-xl border-2 border-emerald-500/40 bg-gradient-to-r from-emerald-50/70 to-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         {/* Left — small checkbox + label (whole area toggles) */}
         <div className="flex cursor-pointer select-none items-start gap-2.5" onClick={toggleEstimate}>
           <Checkbox checked={estimateEnabled} onChange={toggleEstimate} aria-label="Add service estimate" className="mt-0.5" />
@@ -3275,6 +3365,7 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
         initialName={addInventorySeed}
         onCreated={(item) => addPart(item)}
       />
+      </div>
     </div>
   );
 }
@@ -3738,8 +3829,9 @@ function devEstimateOf(d: WizardDevice): number {
   return d.job.estimateEnabled ? (Number(d.job.estimate) || 0) : 0;
 }
 
-/* ---------------- Step 6: QC (Premium Inspection) ---------------- */
-function QCForm({ data, setData, onNext, isEdit }: any) {
+/* ---------------- Quality Check window (opened from Device & Job) ---------------- */
+function QCForm({ data, setData, onFinish, onClose }: any) {
+  const isEdit = false; // Finish QC is always shown in the window
   const [filter, setFilter] = useState<"all" | "pass" | "fail" | "skip" | "pending">("all");
   const [noteOpen, setNoteOpen] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
@@ -4187,14 +4279,10 @@ function QCForm({ data, setData, onNext, isEdit }: any) {
       {/* Finish QC — pinned to the BOTTOM, OUTSIDE the scroll region, so it is
           always visible even when the sections above scroll internally.
           Hidden in edit mode (Save lives in the fixed edit footer). */}
-      {!isEdit && (
-        <Button size="md" className="w-full shrink-0 justify-center" onClick={onNext}>
-          <CheckCircle2 className="h-4 w-4" />
-          {data.devices.length > 1 && activeIdx < data.devices.length - 1
-            ? <>Next Device ({activeIdx + 2}/{data.devices.length})</>
-            : <>Finish QC</>}
-        </Button>
-      )}
+      <Button size="md" className="w-full shrink-0 justify-center" onClick={onFinish} disabled={pending > 0}>
+        <CheckCircle2 className="h-4 w-4" />
+        {pending > 0 ? <>Mark all {pending} remaining to finish</> : <>Finish QC</>}
+      </Button>
     </aside>
   );
 
@@ -4205,7 +4293,21 @@ function QCForm({ data, setData, onNext, isEdit }: any) {
     // block tight to the viewport (-mb-16). In edit a fixed ~66px footer bar
     // (Previous / Save / Next) overlays the bottom, so we reserve that height
     // (pb-20) so the LAST rows clear the footer instead of hiding under it.
-    <div className={cn("min-w-0", isEdit ? "pb-20" : "-mb-16")}>
+    <ModalPortal>
+    <div className="fixed inset-0 z-[9998] grid place-items-center bg-foreground/40 p-3 backdrop-blur-[2px]" onClick={onClose}>
+    <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className="flex max-h-[94vh] w-full max-w-6xl min-w-0 flex-col overflow-hidden rounded-2xl bg-[#F7F9FF] shadow-2xl ring-1 ring-border">
+      <div className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-6 py-3.5 text-white">
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><ClipboardCheck className="h-4.5 w-4.5" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-bold leading-tight">Quality Check{data.devices.length > 1 ? ` · Device ${activeIdx + 1}` : ""}</h2>
+          <p className="truncate text-[12px] text-white/80">{[activeDevice.device.brand, activeDevice.device.model].filter(Boolean).join(" ") || "Mark each checkpoint as Pass, Fail or Skip."} · Required</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg border border-white/50 text-white transition hover:bg-white/15">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+    <div className="min-w-0">
       {/* The device switcher lives INSIDE the right utility panel for this step
           (not a row above the grid), so multiple devices never push the QC
           layout down — the grid starts at the same height either way. */}
@@ -4222,7 +4324,7 @@ function QCForm({ data, setData, onNext, isEdit }: any) {
               above the grid; the progress label + bar sit on the right. */}
           <div className="mb-2 rounded-xl border border-border bg-card px-4 py-2">
             <div className="mb-1 flex items-center justify-between gap-3">
-              {data.devices.length > 1 ? (
+              {false ? (
                 <div className="rox-rail-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
                   {data.devices.map((dev: WizardDevice, idx: number) => {
                     const label = [dev.device.brand, dev.device.model].filter(Boolean).join(" ") || `Device ${idx + 1}`;
@@ -4282,10 +4384,14 @@ function QCForm({ data, setData, onNext, isEdit }: any) {
         </ModalPortal>
       )}
     </div>
+      </div>
+    </div>
+    </div>
+    </ModalPortal>
   );
 }
 
-/* ---------------- Step 7: Photos + Confirmation (merged) ----------------
+/* ---------------- Step 6: Photos + Confirmation (merged) ----------------
    Left: device photos (optional). Right: the final verification + Create. The
    two are independent cards in one row so the step fits a single view. */
 function PhotosConfirmStep({ data, setData, onSubmit, isEdit, ticketId, isEstimate }: any) {
@@ -4293,16 +4399,17 @@ function PhotosConfirmStep({ data, setData, onSubmit, isEdit, ticketId, isEstima
   const { photos: existing } = useTicketPhotos(isEdit ? ticketId : null);
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-stretch">
-      <div className="rounded-[20px] border border-[#E2E8F8]/80 bg-[#F7FAFF] p-5 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)] sm:p-6">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE]">
+      <div className="overflow-hidden rounded-[20px] border-2 border-[#4361EE]/45 bg-[#F7FAFF] p-0 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.06),0_14px_34px_-14px_rgba(67,97,238,0.25)] transition hover:border-[#4361EE]/70">
+        <div className="flex items-center gap-3 border-b-2 border-[#4361EE]/20 bg-gradient-to-r from-[#EEF1FD] to-[#F7FAFF] px-5 py-3.5">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#4361EE] to-[#2B3FA8] text-white shadow-md shadow-[#4361EE]/30">
             <ImagePlus className="h-4.5 w-4.5" />
           </span>
           <div>
-            <h3 className="text-sm font-bold">Device Photos</h3>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#2B3FA8]">Device Photos</h3>
             <p className="text-[11px] text-muted-foreground">Optional · up to 3 photos, 1 MB each.</p>
           </div>
         </div>
+        <div className="p-5">
         <TicketPhotoUploader
           compact
           pending={data.photos}
@@ -4311,6 +4418,7 @@ function PhotosConfirmStep({ data, setData, onSubmit, isEdit, ticketId, isEstima
           removedIds={data.removedPhotoIds}
           onRemoveExisting={(id) => setData({ ...data, removedPhotoIds: [...data.removedPhotoIds, id] })}
         />
+        </div>
       </div>
       <ConfirmationStep onSubmit={onSubmit} isEdit={isEdit} data={data} isEstimate={isEstimate} />
     </div>
@@ -4330,20 +4438,20 @@ function ConfirmationStep({ onSubmit, isEdit, data, isEstimate = false }: { onSu
   const hasEstimate = !!(Number(primaryDevice?.job?.estimate) > 0 || data.devices.some((d: any) => d.parts.length > 0));
 
   return (
-    <div className="flex flex-col rounded-[20px] border border-[#E2E8F8]/80 bg-[#F7FAFF] p-5 sm:p-6 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05),0_10px_30px_-12px_rgba(67,97,238,0.06)]">
+    <div className="flex flex-col overflow-hidden rounded-[20px] border-2 border-emerald-500/45 bg-[#F7FAFF] p-0 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.06),0_14px_34px_-14px_rgba(16,185,129,0.25)] transition hover:border-emerald-500/70">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-4">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE]">
+      <div className="mb-4 flex items-center gap-3 border-b-2 border-emerald-500/25 bg-gradient-to-r from-emerald-50 to-[#F7FAFF] px-5 py-3.5">
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-md shadow-emerald-500/30">
           <ShieldCheck className="h-4.5 w-4.5" />
         </span>
         <div>
-          <h3 className="text-sm font-bold">{isEdit ? "Confirm Changes" : `${noun} Confirmation`}</h3>
+          <h3 className="text-sm font-bold uppercase tracking-wider text-emerald-800">{isEdit ? "Confirm Changes" : `${noun} Confirmation`}</h3>
           <p className="text-[11px] text-muted-foreground">Verify all details before {isEdit ? "saving" : `creating the ${nounLower}`}.</p>
         </div>
       </div>
 
       {/* Verification Checklist — compact grid */}
-      <div className="mb-4 grid grid-cols-1 gap-2">
+      <div className="mx-5 mb-4 grid grid-cols-1 gap-2">
         <ConfirmCheckItem checked={!!customerName && customerName !== "Walk-in Customer"} label="Customer verified" sublabel={customerName} />
         <ConfirmCheckItem checked={!!(primaryDevice?.device?.brand || primaryDevice?.device?.model)} label="Device verified" sublabel={[primaryDevice?.device?.brand, primaryDevice?.device?.model].filter(Boolean).join(" ") || "Not specified"} />
         <ConfirmCheckItem checked={hasIssue} label="Problem confirmed" sublabel={primaryDevice?.job?.issue || primaryDevice?.job?.description || "Not specified"} />
@@ -4351,7 +4459,7 @@ function ConfirmationStep({ onSubmit, isEdit, data, isEstimate = false }: { onSu
       </div>
 
       {/* Confirmation Checkbox + Submit — inline */}
-      <div className="mt-auto flex flex-col gap-3 rounded-xl border border-border bg-white px-4 py-3">
+      <div className="mx-5 mb-5 mt-auto flex flex-col gap-3 rounded-xl border-2 border-zinc-300 bg-white px-4 py-3">
         <label className="flex min-w-0 cursor-pointer select-none items-center gap-2.5">
           <Checkbox
             checked={confirmed}
@@ -4372,7 +4480,7 @@ function ConfirmationStep({ onSubmit, isEdit, data, isEstimate = false }: { onSu
 
 function ConfirmCheckItem({ checked, label, sublabel }: { checked: boolean; label: string; sublabel: string }) {
   return (
-    <div className={cn("flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition", checked ? "bg-emerald-50/70 border border-emerald-100" : "bg-amber-50/60 border border-amber-100")}>
+    <div className={cn("flex items-center gap-2.5 rounded-lg px-3 py-2.5 transition", checked ? "bg-emerald-50/70 border-2 border-emerald-400" : "bg-amber-50/60 border-2 border-amber-300")}>
       <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full", checked ? "bg-emerald-500 text-white" : "bg-amber-300 text-amber-800")}>
         {checked ? <Check className="h-3 w-3" strokeWidth={3} /> : <Minus className="h-3 w-3" strokeWidth={3} />}
       </span>
