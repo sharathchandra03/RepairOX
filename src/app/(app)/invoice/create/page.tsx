@@ -182,6 +182,35 @@ const DEFAULT_FORM: InvoiceFormData = {
   notes: { notes: "", terms: "Limited Warranty\nWe stand behind our repair services.\nYour repaired device is covered by a service warranty.", slogan: "", footer: "THANK YOU FOR CHOOSING FIX IND" },
 };
 
+/** Mandatory-field check run before an invoice / proforma is created or saved.
+ *  Returns every problem (in step order) so the user sees what is missing. */
+type InvoiceIssue = { step: 1 | 2 | 3; message: string; deviceIndex?: number };
+function validateInvoiceForm(form: InvoiceFormData): InvoiceIssue[] {
+  const issues: InvoiceIssue[] = [];
+  const c = form.customer;
+  if (!c.name.trim()) issues.push({ step: 1, message: "Customer name is required." });
+  const digits = c.phone.replace(/\D/g, "");
+  if (!digits) issues.push({ step: 1, message: "Contact number is required." });
+  else if (digits.length < 10) issues.push({ step: 1, message: "Enter a valid 10-digit contact number." });
+  if (form.details.invoiceType === "business") {
+    if (!c.company.trim()) issues.push({ step: 1, message: "Company / Organization is required for a business invoice." });
+    if (!c.gstNumber.trim()) issues.push({ step: 1, message: "GST number is required for a business invoice." });
+    else if (c.gstNumber.trim().length !== 15) issues.push({ step: 1, message: "GST number must be 15 characters." });
+  }
+  form.devices.forEach((dev, i) => {
+    if (dev.warrantyValue.trim() === "" || !dev.warrantyUnit) {
+      issues.push({ step: 2, deviceIndex: i, message: form.devices.length > 1 ? `Warranty is required for device ${i + 1}.` : "Warranty is required." });
+    }
+  });
+  const hasLines = form.items.length > 0 || form.devices.some((d) => d.parts.length > 0 || (d.includeEstimate && Number(d.estimateValue) > 0) || Number(d.repairCost) > 0);
+  if (!hasLines) issues.push({ step: 3, message: "Add at least one item to bill." });
+  const unnamed = form.devices.some((d) => d.parts.some((pt) => !pt.name.trim())) || form.items.some((pt) => !pt.name.trim());
+  if (unnamed) issues.push({ step: 3, message: "Every item row needs a name." });
+  if ((form.details.status === "paid" || form.details.status === "partial") && !form.pricing.paymentMode) {
+    issues.push({ step: 3, message: "Mode of payment is required for a paid invoice." });
+  }
+  return issues;
+}
 function genLineId(): string {
   return `li-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -271,6 +300,7 @@ function InvoiceWizard() {
   // complete warranty; drives the red-border indication on the field (matches
   // the Lead form's touched-then-highlight pattern).
   const [showProductErrors, setShowProductErrors] = useState(false);
+  const [showSubmitErrors, setShowSubmitErrors] = useState(false);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const [pendingNav, setPendingNav] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -821,6 +851,16 @@ function InvoiceWizard() {
 
   // Submit (finalize / save)
   const handleSubmitInner = useCallback(async (): Promise<boolean> => {
+    const issues = validateInvoiceForm(form);
+    if (issues.length > 0) {
+      const first = issues[0];
+      setShowSubmitErrors(true);
+      setShowProductErrors(issues.some((i) => i.step === 2));
+      if (first.step !== step) setStep(first.step);
+      if (first.deviceIndex !== undefined) updateForm((f) => ({ ...f, activeDeviceIndex: first.deviceIndex! }));
+      toast.error("Please fill the mandatory fields", { description: issues.map((i) => i.message).join(" ") });
+      return false;
+    }
     const resolvedId = await resolveCustomerForSave();
     if (createdDateError) {
       toast.error(createdDateError);
@@ -871,7 +911,7 @@ function InvoiceWizard() {
       setShowSuccessAnimation(true);
       return true;
     }
-  }, [draftId, buildInvoice, editId, isEdit, addInvoice, updateInvoice, router, fromProformaId, resolveCustomerForSave, linkFinalizedInvoiceToLead, createdDateError, inventory, can]);
+  }, [draftId, buildInvoice, editId, isEdit, addInvoice, updateInvoice, router, fromProformaId, resolveCustomerForSave, linkFinalizedInvoiceToLead, createdDateError, inventory, can, form, step, updateForm]);
 
   // Re-entrancy guard: a double-click / Enter + click must never create the
   // same invoice twice. Held for the whole async save; released on failure, or
@@ -1163,7 +1203,7 @@ function InvoiceWizard() {
       <div className={cn("relative mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 lg:px-8", step === 2 ? "pb-0" : "pb-4")}>
         <AnimatePresence mode="wait">
           <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
-            {step === 1 && <StepCustomer form={form} updateForm={updateForm} />}
+            {step === 1 && <StepCustomer form={form} updateForm={updateForm} showErrors={showSubmitErrors} />}
             {step === 2 && (
               <div className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
                 <div className="flex items-center gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-5 py-3.5 text-white sm:px-6">
@@ -1187,7 +1227,7 @@ function InvoiceWizard() {
               </div>
             )}
             {step === 3 && <StepPricing form={form} updateForm={updateForm} totals={totals} onNext={goNext} onPurchaseInventory={goPurchaseInventory}
-              isEdit={isEdit} printData={printData} previewOpen={previewOpen} onSubmit={handleSubmit}
+              isEdit={isEdit} printData={printData} previewOpen={previewOpen} onTogglePreview={() => setPreviewOpen((v) => !v)} onSubmit={handleSubmit}
               isFinal={!(form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1)}
               nextLabel={`Next Device (${form.activeDeviceIndex + 2}/${form.devices.length})`} />}
           </motion.div>
@@ -1277,7 +1317,7 @@ function invoiceToForm(inv: Invoice, ticketNo?: string): InvoiceFormData {
 
 /* ─── Step 1: Customer ───────────────────────────────────────────────── */
 
-function StepCustomer({ form, updateForm }: { form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void }) {
+function StepCustomer({ form, updateForm, showErrors = false }: { showErrors?: boolean; form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void }) {
   const { customers } = useStore();
   const { contacts } = useLeads();
   const c = form.customer;
@@ -1428,8 +1468,9 @@ function StepCustomer({ form, updateForm }: { form: InvoiceFormData; updateForm:
           </div>
           <div className="grid grid-cols-1 gap-x-5 gap-y-4 p-5 sm:grid-cols-2 sm:p-6">
             <div className="space-y-1 sm:col-span-2">
-              <Label>Customer Name *</Label>
+              <Label>Customer Name <span className="rox-req text-rose-500">*</span></Label>
               <Input
+                invalid={showErrors && !c.name.trim()}
                 value={c.name}
                 onChange={(e: any) => { set("name", e.target.value); setShowResults(false); }}
                 placeholder="Rahul Kapoor"
@@ -1437,8 +1478,8 @@ function StepCustomer({ form, updateForm }: { form: InvoiceFormData; updateForm:
               />
             </div>
             <div className="space-y-1">
-              <Label>Contact Number</Label>
-              <Input value={c.phone} onChange={(e: any) => set("phone", e.target.value)} placeholder="+91 98456 12345" iconLeft={<Phone className="h-3.5 w-3.5" />} />
+              <Label>Contact Number <span className="rox-req text-rose-500">*</span></Label>
+              <Input invalid={showErrors && c.phone.replace(/\D/g, "").length < 10} value={c.phone} onChange={(e: any) => set("phone", e.target.value)} placeholder="+91 98456 12345" iconLeft={<Phone className="h-3.5 w-3.5" />} />
             </div>
             <div className="space-y-1">
               <Label>Alternate Number</Label>
@@ -1473,12 +1514,13 @@ function StepCustomer({ form, updateForm }: { form: InvoiceFormData; updateForm:
           {isBiz ? (
             <div className="grid grid-cols-1 gap-x-5 gap-y-4 p-5 sm:p-6">
               <div className="space-y-1">
-                <Label>Company / Organization</Label>
-                <Input value={c.company} onChange={(e: any) => set("company", e.target.value)} placeholder="e.g. Kapoor Electronics" iconLeft={<Building2 className="h-3.5 w-3.5" />} />
+                <Label>Company / Organization <span className="rox-req text-rose-500">*</span></Label>
+                <Input invalid={showErrors && !c.company.trim()} value={c.company} onChange={(e: any) => set("company", e.target.value)} placeholder="e.g. Kapoor Electronics" iconLeft={<Building2 className="h-3.5 w-3.5" />} />
               </div>
               <div className="space-y-1">
-                <Label>GST Number</Label>
+                <Label>GST Number <span className="rox-req text-rose-500">*</span></Label>
                 <Input
+                  invalid={showErrors && c.gstNumber.trim().length !== 15}
                   value={c.gstNumber}
                   onChange={(e: any) => set("gstNumber", e.target.value.toUpperCase())}
                   placeholder="e.g. 29ABCDE1234F1Z5"
@@ -1869,13 +1911,13 @@ function LineItemNameInput({
                       onMouseDown={(e) => { e.preventDefault(); onPick(item); setOpen(false); }}
                       className="flex w-full items-center gap-3 border-b border-border px-3 py-2 text-left transition last:border-0 hover:bg-indigo-50/50"
                     >
-                      {/* Part = blue Package · Repair Service / Labour = amber Wrench */}
+                      {/* Part = blue Package · Service = amber Wrench */}
                       <span
                         className={cn(
                           "grid h-7 w-7 shrink-0 place-items-center rounded-lg",
                           isService ? "bg-amber-100 text-amber-600" : "bg-[#EEF1FD] text-[#4361EE]",
                         )}
-                        title={isService ? "Repair Service / Labour" : "Part / Product"}
+                        title={isService ? "Service" : "Part / Product"}
                       >
                         {isService ? <Wrench className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
                       </span>
@@ -2789,7 +2831,7 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
 
 /* ─── Step 4: Pricing ────────────────────────────────────────────────── */
 
-function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseInventory, isEdit, printData, previewOpen, onSubmit, isFinal }: { isEdit: boolean; printData: PrintDocumentData | null; previewOpen: boolean; onSubmit: () => void; isFinal: boolean; form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number } ; onNext: () => void; nextLabel: string; onPurchaseInventory: () => void }) {
+function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseInventory, isEdit, printData, previewOpen, onTogglePreview, onSubmit, isFinal }: { onTogglePreview: () => void; isEdit: boolean; printData: PrintDocumentData | null; previewOpen: boolean; onSubmit: () => void; isFinal: boolean; form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number } ; onNext: () => void; nextLabel: string; onPurchaseInventory: () => void }) {
   const { settings } = useStoreSettings();
   const { updateDeviceStatus, invoices } = useStore();
   const gstPresets = settings.invoiceGstRates?.length ? settings.invoiceGstRates : [0, 12, 18];
@@ -2900,8 +2942,8 @@ function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseIn
           )}
         </div>
         <div className="space-y-1.5">
-          <Label>Mode of Payment</Label>
-          <Select value={p.paymentMode} onChange={(e: any) => updateForm((f) => ({ ...f, pricing: { ...f.pricing, paymentMode: e.target.value } }))} options={paymentModeOptions} />
+          <Label>Mode of Payment{(d.status === "paid" || d.status === "partial") && <span className="rox-req text-rose-500"> *</span>}</Label>
+          <Select required={d.status === "paid" || d.status === "partial"} value={p.paymentMode} onChange={(e: any) => updateForm((f) => ({ ...f, pricing: { ...f.pricing, paymentMode: e.target.value } }))} options={paymentModeOptions} />
         </div>
         <div className="space-y-1.5"><Label>Discount (flat amount)</Label><NumericInput value={p.discount} onChange={(v) => updateForm((f) => ({ ...f, pricing: { ...f.pricing, discount: v } }))} iconLeft={<span className="text-[13px]">₹</span>} /></div>
         <div className="space-y-1.5">
@@ -3039,26 +3081,55 @@ function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseIn
           {totals.cgst > 0 && <div className="flex justify-between"><span className="text-muted-foreground">CGST ({totals.cgstRate}%)</span><span className="tabular-nums">{formatINR(totals.cgst)}</span></div>}
           <div className="flex justify-between border-t border-border pt-2 text-base font-bold"><span>{multiDevice ? "Grand Total" : "Total"}</span><span className="tabular-nums brand-gradient-text">{formatINR(totals.total)}</span></div>
         </div>
-        <div className="mt-auto pt-5">
-          {isFinal ? (
-            <Button size="lg" onClick={onSubmit} className="w-full justify-center">
-              <Save className="h-4 w-4" /> {(() => {
-                const noun = form.details.documentType === "proforma" ? "Proforma" : "Invoice";
-                return isEdit ? `Save ${noun}` : `Create ${noun}`;
-              })()}
-            </Button>
-          ) : (
+        {!isFinal && (
+          <div className="mt-auto pt-5">
             <Button size="lg" onClick={onNext} className="w-full justify-center">{nextLabel} <ArrowRight className="h-4 w-4" /></Button>
+          </div>
+        )}
+      </div>
+        </div>
+        </div>
+      </div>
+      {/* Print preview band (replaces the old Review section) with Create Invoice on the right */}
+      <PrintPreviewBand open={previewOpen} onToggle={onTogglePreview} data={printData} form={form} isEdit={isEdit} isFinal={isFinal} onSubmit={onSubmit} />
+    </div>
+  );
+}
+function PrintPreviewBand({ open, onToggle, data, form, isEdit, isFinal, onSubmit }: { open: boolean; onToggle: () => void; data: PrintDocumentData | null; form: InvoiceFormData; isEdit: boolean; isFinal: boolean; onSubmit: () => void }) {
+  const statusLabel = (form.details.status || "draft").replace(/\b\w/g, (c) => c.toUpperCase());
+  const noun = form.details.documentType === "proforma" ? "Proforma" : "Invoice";
+  return (
+    <div className="w-full">
+      <div className="overflow-hidden rounded-2xl border border-black/15 bg-card shadow-card">
+        <div className="flex w-full items-stretch bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] text-white">
+          {/* Left: Print preview toggle */}
+          <button type="button" onClick={onToggle} aria-expanded={open}
+            className="flex min-w-0 flex-1 items-center justify-between gap-3 px-6 py-3.5 text-left transition hover:bg-white/10 sm:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="rox-icon-breathe grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><Printer className="h-[18px] w-[18px]" /></span>
+              <div className="min-w-0">
+                <h2 className="font-display text-base font-bold leading-tight">Print Preview</h2>
+                <p className="truncate text-[11.5px] font-medium text-white/80">{open ? "This is exactly what will be printed." : "Click to open the print preview."}</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              <span className="rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white">{statusLabel}</span>
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-white/20 ring-1 ring-inset ring-white/30" aria-hidden>
+                <ChevronDown className={cn("h-4 w-4", open ? "rotate-180" : "rox-bob-down")} />
+              </span>
+            </div>
+          </button>
+          {/* Right: dedicated Create Invoice segment */}
+          {isFinal && (
+            <div className="flex shrink-0 items-center border-l-2 border-white/30 px-5 sm:px-6">
+              <button type="button" onClick={onSubmit}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-5 text-[13.5px] font-bold text-[#2B3FA8] shadow-[0_6px_18px_-6px_rgba(0,0,0,0.35)] transition hover:bg-[#EEF1FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+                <Save className="h-4 w-4" /> {isEdit ? `Save ${noun}` : `Create ${noun}`}
+              </button>
+            </div>
           )}
         </div>
-      </div>
-        </div>
-        </div>
-      </div>
-      {/* Review (and the print preview when open) under the pricing row */}
-      <div className={cn("grid grid-cols-1 gap-5", previewOpen ? "lg:grid-cols-[minmax(0,1fr)_470px] lg:items-stretch" : "lg:items-start")}>
-        <StepReview form={form} totals={totals} isEdit={isEdit} />
-        {previewOpen && <LivePrintPreview data={printData} />}
+        {open && <div className="bg-[#F7F9FF] p-4"><LivePrintPreview data={data} /></div>}
       </div>
     </div>
   );

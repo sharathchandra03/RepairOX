@@ -34,6 +34,7 @@ import { useDeals } from "@/lib/lead-deals-context";
 import { useQuotations } from "@/lib/quotations-context";
 import { currentDealForLead, formatDealDiscount } from "@/lib/lead-deals";
 import { buildStoreInfo, getQuotationPrintUrl } from "@/lib/print-utils";
+import { useShareLink } from "@/components/common/share-document-dialog";
 import { sendQuotationOnWhatsApp } from "@/lib/quotation-send";
 import {
   type Quotation, type QuotationDraft,
@@ -54,6 +55,7 @@ export function SendQuotationFlow({
 }) {
   const { can } = usePermissions();
   const { settings } = useStoreSettings();
+  const shareLink = useShareLink();
   const { salesAgentsFor } = useLeads();
   const { deals } = useDeals();
   const { createQuotation, updateQuotation, sendQuotation, currentQuotationForLead } = useQuotations();
@@ -133,7 +135,7 @@ export function SendQuotationFlow({
 
   const persistDraft = async (): Promise<Quotation | null> => {
     const v = validateQuotationForGenerate(draft);
-    if (!v.ok) { toast.error("Can't generate quotation", { description: v.errors[0] }); return null; }
+    if (!v.ok) { toast.error("Please fill the mandatory fields", { description: v.errors.join(" ") }); return null; }
     if (created) {
       const ok = await updateQuotation(created.id, {
         items: draft.items, warranty: draft.warranty, discount: draft.discount,
@@ -170,13 +172,13 @@ export function SendQuotationFlow({
     if (!q) { setSaving(false); return; }
     const sent = await sendQuotation(q.id);
     const sentQ = { ...q, sentAt: q.sentAt || new Date().toISOString() } as Quotation;
-    const res = await sendQuotationOnWhatsApp(sentQ, settings);
+    const res = await sendQuotationOnWhatsApp(sentQ, settings, { getLink: () => shareLink("quotation", q.id) });
     setSaving(false);
     if (sent) {
       if (res.noPhone) {
         toast.success("Quotation ready", { description: `${q.quotationNo} saved${res.pdfDownloaded ? " (PDF downloaded)" : ""}. Add a phone number to send on WhatsApp.` });
       } else {
-        toast.success("Opening WhatsApp", { description: `${q.quotationNo} — PDF downloaded, attach it in the chat.` });
+        toast.success("Opening WhatsApp", { description: res.linked ? `${q.quotationNo} — the message has a link the customer can open.` : `${q.quotationNo} — PDF downloaded, attach it in the chat.` });
       }
       onClose();
     }

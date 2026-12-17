@@ -6,6 +6,7 @@
    Buttons shown = valid for the current status AND the user's permission.
    Every state change goes through vendor_return_transition (server-enforced).
    ────────────────────────────────────────────────────────────────────────── */
+import { requireFields } from "@/lib/form-validation";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -295,7 +296,7 @@ export function NoteDialog({ action, onClose, busy, doc, onSubmit }: { action: V
     <DialogShell open={open} onClose={onClose} busy={busy} width="max-w-md"
       title={action === "reject" ? "Reject this return?" : "Cancel this return?"}
       subtitle={action === "cancel" ? (doc.status === "return_pending" ? "Reserved items are released back to sellable stock." : "No stock has moved.") : "The requester can edit it and submit again."}
-      cta={action === "reject" ? "Reject" : "Cancel return"} disabled={required && !note.trim()} onOk={() => action && onSubmit(action, note.trim())}>
+      cta={action === "reject" ? "Reject" : "Cancel return"} disabled={required && !note.trim()} onOk={() => { if (!action) return; if (required && !requireFields([["Reason", !note.trim()]])) return; onSubmit(action, note.trim()); }}>
       <div><Label>Reason{required && <span className="rox-req text-rose-600"> *</span>}</Label><Textarea className="mt-1.5" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why?" /></div>
     </DialogShell>
   );
@@ -307,7 +308,7 @@ export function DispatchDialog({ open, onClose, busy, doc, onSubmit }: { open: b
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   return (
     <DialogShell open={open} onClose={onClose} busy={busy} title="Mark as dispatched" subtitle="Stock leaves your shelves when you confirm. Reserved items are not deducted twice." cta="Dispatch & remove from stock" disabled={!f.method}
-      onOk={() => onSubmit({ dispatch: { method: f.method, at: f.date, rmaNumber: f.rmaNumber, courierName: f.courierName, trackingNumber: f.trackingNumber, remarks: f.remarks } })}>
+      onOk={() => { if (!requireFields([["Dispatch method", !f.method]])) return; onSubmit({ dispatch: { method: f.method, at: f.date, rmaNumber: f.rmaNumber, courierName: f.courierName, trackingNumber: f.trackingNumber, remarks: f.remarks } }); }}>
       <div className="grid gap-4 sm:grid-cols-2">
         <div><Label>Dispatch method *</Label><Select className="mt-1.5 h-[36px]" value={f.method} onChange={(e) => set({ method: e.target.value })} placeholder="Select…" options={DISPATCH_METHODS.map((m) => ({ label: m.label, value: m.value }))} /></div>
         <div><Label>Dispatch date</Label><div className="mt-1.5"><DateTimeField value={f.date} onChange={(v) => set({ date: v })} title="Dispatch date" /></div></div>

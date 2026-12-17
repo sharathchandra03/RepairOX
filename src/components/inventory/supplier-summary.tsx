@@ -72,11 +72,13 @@ export function SupplierSummary({ vendor, address, onAddress, className }: { ven
       <div className="grid grid-cols-2 gap-2 border-t border-violet-100 px-4 py-3">
         <InfoTile icon={Phone} label="Phone" value={vendor.phone || "Not added"} tone={vendor.phone ? "neutral" : "warn"} />
         <InfoTile icon={WalletCards} label="Payment terms" value={vendor.paymentTerms || "Not set"} />
-        <InfoTile icon={Mail} label="Email" value={vendor.email || "Not added"} className="col-span-2" />
+        <InfoTile icon={Mail} label="Email" value={vendor.email || "Not added"} />
+        <InfoTile icon={MapPin} label="Supplier address" value={address || (addresses.length ? addresses[0] : "No address on file")} tone={addresses.length ? "neutral" : "warn"} />
       </div>
+      {addresses.length > 1 && (
       <div className="flex-1 border-t border-violet-100 px-4 py-3">
-        <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{addresses.length > 1 ? "Supplier address · choose one" : "Supplier address"}</p>
-        {addresses.length === 0 ? <p className="text-[12.5px] text-muted-foreground">No address on file. Add it from the supplier record.</p> : (
+        <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><MapPin className="h-3.5 w-3.5" />Supplier address · choose one</p>
+        {(
           <div role="radiogroup" aria-label="Supplier address" className="flex flex-col gap-2">
             {addresses.map((a) => {
               const on = a === address;
@@ -92,6 +94,8 @@ export function SupplierSummary({ vendor, address, onAddress, className }: { ven
           </div>
         )}
       </div>
+      )}
+      {addresses.length <= 1 && <div className="flex-1" />}
       {vendor.notes && <div className="flex items-start gap-2 border-t border-violet-100 px-4 py-2.5 text-[12px] text-muted-foreground"><ReceiptText className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="break-words">{vendor.notes}</span></div>}
     </div>
   );
@@ -112,14 +116,10 @@ export function SupplierSummaryPlaceholder({ className }: { className?: string }
       <div className="grid grid-cols-2 gap-2 border-t border-zinc-200/80 px-4 py-3">
         <InfoTile ghost icon={Phone} label="Phone" value="—" />
         <InfoTile ghost icon={WalletCards} label="Payment terms" value="—" />
-        <InfoTile ghost icon={Mail} label="Email" value="—" className="col-span-2" />
+        <InfoTile ghost icon={Mail} label="Email" value="—" />
+        <InfoTile ghost icon={MapPin} label="Supplier address" value="Appears here" />
       </div>
-      <div className="flex-1 border-t border-zinc-200/80 px-4 py-3">
-        <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400"><MapPin className="h-3.5 w-3.5" />Supplier address</p>
-        <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/70 px-3 py-2 text-[12.5px] text-zinc-400">
-          <span className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-zinc-300" />Address appears here
-        </div>
-      </div>
+      <div className="flex-1" />
       <p className="border-t border-zinc-200/80 bg-zinc-50 px-4 py-2 text-center text-[11.5px] font-medium text-zinc-500">Choose a supplier above to fill in these details</p>
     </div>
   );

@@ -19,7 +19,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import type { StoreSettings } from "@/lib/store-settings";
-import { buildStoreInfo, buildQuotationPrintData, getQuotationPrintUrl } from "@/lib/print-utils";
+import { buildStoreInfo, buildQuotationPrintData } from "@/lib/print-utils";
 import { downloadSinglePdf } from "@/lib/pdf-generator";
 import {
   type Quotation, type QuotationPolicy, DEFAULT_QUOTATION_POLICY,
@@ -59,6 +59,8 @@ function quotationPrintData(q: Quotation, settings: StoreSettings, policy: Quota
 }
 
 export interface SendWhatsAppResult {
+  /** True when the message carries the customer view link. */
+  linked?: boolean;
   /** True when a WhatsApp window was opened. */
   opened: boolean;
   /** True when the PDF was generated + downloaded. */
@@ -78,11 +80,18 @@ export interface SendWhatsAppResult {
 export async function sendQuotationOnWhatsApp(
   q: Quotation,
   settings: StoreSettings,
-  opts?: { policy?: QuotationPolicy; downloadPdf?: boolean },
+  opts?: { policy?: QuotationPolicy; downloadPdf?: boolean; getLink?: () => Promise<string> },
 ): Promise<SendWhatsAppResult> {
   const policy = opts?.policy ?? DEFAULT_QUOTATION_POLICY;
   const store = buildStoreInfo(settings);
-  const documentUrl = typeof window !== "undefined" ? `${window.location.origin}${getQuotationPrintUrl(q.id)}` : undefined;
+  // The customer link (/d/<token>) opens without login. When it can't be issued
+  // (no server / no permission) fall back to attaching the downloaded PDF.
+  let documentUrl: string | undefined;
+  if (opts?.getLink) {
+    try { documentUrl = await opts.getLink(); } catch { documentUrl = undefined; }
+  }
+  if (!documentUrl) opts = { ...opts, downloadPdf: opts?.downloadPdf ?? true };
+  else opts = { ...opts, downloadPdf: opts?.downloadPdf ?? false };
   const waUrl = buildQuotationWhatsAppUrl(q, store, policy, { documentUrl });
 
   if (!waUrl) {
@@ -109,7 +118,7 @@ export async function sendQuotationOnWhatsApp(
     window.open(waUrl, "_blank");
   }
 
-  return { opened: true, pdfDownloaded, noPhone: false };
+  return { opened: true, pdfDownloaded, noPhone: false, linked: !!documentUrl };
 }
 
 async function tryDownloadPdf(

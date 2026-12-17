@@ -9,6 +9,7 @@
    back to read mode). Cancel discards and restores saved values.
    ────────────────────────────────────────────────────────────────────────── */
 
+import { toast } from "@/components/ui/toaster";
 import { useEffect, useMemo, useState } from "react";
 import {
   Pencil, Trash2, Phone, Mail, MessageSquare, CalendarClock, Check, X,
@@ -178,7 +179,10 @@ function EditableSection({
   const dirty = fields.some((k) => draft[k] !== lead[k]);
 
   const save = async () => {
-    if (!okToSave) return;
+    if (!okToSave) {
+      toast.error("Please fill the mandatory fields", { description: Object.values(errors).filter(Boolean).join(" ") });
+      return;
+    }
     setSaving(true);
     try {
       const updates: Partial<Lead> = {};

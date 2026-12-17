@@ -212,7 +212,8 @@ export function StockTransferDialog({ open, onClose, editDoc }: { open: boolean;
   }
 
   async function submit(transferNow: boolean) {
-    if (!canSave) return;
+    if (saving) return;
+    if (blockers.length > 0) { toast.error("Please fill the mandatory fields", { description: blockers.join(". ") }); return; }
     setSaving(transferNow ? "now" : "save");
     try {
       const lines = buildLines();
@@ -255,8 +256,8 @@ export function StockTransferDialog({ open, onClose, editDoc }: { open: boolean;
           </p>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="outline" onClick={() => submit(false)} disabled={!canSave}>{saving === "save" ? "Saving…" : editDoc ? "Save changes" : "Save as requested"}</Button>
-            <Button onClick={() => submit(true)} disabled={!canSave}>{saving === "now" ? "Transferring…" : "Save & transfer now"}</Button>
+            <Button variant="outline" onClick={() => submit(false)} disabled={!!saving}>{saving === "save" ? "Saving…" : editDoc ? "Save changes" : "Save as requested"}</Button>
+            <Button onClick={() => submit(true)} disabled={!!saving}>{saving === "now" ? "Transferring…" : "Save & transfer now"}</Button>
           </div>
         </div>
       }

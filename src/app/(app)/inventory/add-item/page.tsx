@@ -77,7 +77,7 @@ export default function AddItemPage() {
   useEffect(() => {
     if (hydrated || !ops.ready) return;
     if (editItem) {
-      setValues({ ...inventoryFormFromItem(editItem, ops.suppliersFor(editItem.id)), repairs: repairDraftsFor(editItem.id, inventory) });
+      setValues({ ...inventoryFormFromItem(editItem, ops.suppliersFor(editItem.id)), repairs: [] });
       setHydrated(true);
     } else if (copyItem) {
       setValues({
@@ -152,7 +152,7 @@ export default function AddItemPage() {
   /** "Save repair" on a separate repair row: saves just that repair, without the part. */
   async function saveSeparateRepair(r: RepairDraft): Promise<boolean> {
     if (!r.name.trim()) { flashToast("Give the repair a name first"); return false; }
-    if ((r.charge !== "" && Number(r.charge) < 0) || (r.labourCost !== "" && Number(r.labourCost) < 0)) { flashToast("Repair charges can't be negative"); return false; }
+    if ((r.charge !== "" && Number(r.charge) < 0) || (r.labourCost !== "" && Number(r.labourCost) < 0)) { flashToast("Service charges can't be negative"); return false; }
     const id = await saveRepairRow(r, null);
     flashToast(id ? `Repair "${r.name.trim()}" saved` : "The repair could not be saved");
     return !!id;
@@ -195,7 +195,7 @@ export default function AddItemPage() {
         const dropped = (editItem?.images ?? []).filter((u) => !values.images.includes(u));
         if (dropped.length) void deleteInventoryImages(dropped);
         if (canSuppliers && values.kind === "part") await ops.saveItemSuppliers(editId, values.suppliers);
-        const repairFails = values.kind === "part" ? await saveRepairs(editId, values.repairs) : 0;
+        const repairFails = 0;
         flashToast(repairFails ? `Item updated, but ${repairFails} repair${repairFails === 1 ? "" : "s"} could not be saved` : "Item updated successfully");
         return;
       }
@@ -215,7 +215,7 @@ export default function AddItemPage() {
         const ok = await postStock({ itemId: saved.id, delta: buyQty, label: `Purchase · ${mainSupplierName(values) || "Add item"}`, type: "Inward", unitCost: buyCost, doc: `BUY-${saved.id}`, vendor: mainSupplierName(values) });
         buyFailed = !ok;
       }
-      const repairFails = values.kind === "part" ? await saveRepairs(saved.id, values.repairs) : 0;
+      const repairFails = 0;
       const repairsSaved = values.repairs.filter((r) => r.name.trim() && !r.separate).length - repairFails;
       let msg = addNew ? "Item saved. Ready for the next one" : repairsSaved > 0 ? `Item saved with ${repairsSaved} repair${repairsSaved === 1 ? "" : "s"}` : "Item saved successfully";
       if (repairFails) msg = `Item saved, but ${repairFails} repair${repairFails === 1 ? "" : "s"} could not be saved`;
@@ -252,7 +252,7 @@ export default function AddItemPage() {
     }
   }
 
-  const nav = useMemo(() => itemSectionNav(values.kind, { suppliers: canSuppliers, repairs: true }), [values.kind, canSuppliers]);
+  const nav = useMemo(() => itemSectionNav(values.kind, { suppliers: canSuppliers, repairs: false }), [values.kind, canSuppliers]);
   // Highlight the section being read (scroll-spy). The scroller is the app-shell
   // overflow column (found by its overflow style, not its height, so it is found
   // even before the form has rendered tall). Active = the last section whose top
@@ -356,7 +356,7 @@ export default function AddItemPage() {
       <PageHeader
         eyebrow="Inventory Management"
         title={isEdit ? "Edit Item" : "Add Item"}
-        subtitle={isEdit ? `Editing ${editItem?.name || editId}` : "Describe the part, set its price and stock, and add the repairs you do with it."}
+        subtitle={isEdit ? `Editing ${editItem?.name || editId}` : "Choose Part or Service, then set its details, price and stock."}
         actions={
           <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
             <BackLink href="/inventory/item-master" label="Item Master" />
@@ -394,7 +394,7 @@ export default function AddItemPage() {
               <span className="text-[12px] font-medium text-muted-foreground">Item Type</span>
               <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-input bg-muted/40 px-3 text-[13px] font-medium">
                 {isService ? <Wrench className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
-                {isService ? "Repair Service / Labour" : "Part / Product"}
+                {isService ? "Service" : "Part / Product"}
               </span>
               <InfoHint content="Item Type is permanent and can't be changed after creation." />
             </span>
@@ -407,7 +407,7 @@ export default function AddItemPage() {
         <>
           {/* ── Form column — the shared canonical field set (scrolls) ── */}
           <div className="min-w-0">
-            <InventoryItemFields key={`${formKey}-${hydrated}`} values={values} onChange={set} canEdit={canUse} lockItemType={isEdit} hideLockedItemType invalidFields={invalid} showRepairs={values.kind === "part"} onSaveSeparateRepair={saveSeparateRepair} />
+            <InventoryItemFields key={`${formKey}-${hydrated}`} values={values} onChange={set} canEdit={canUse} lockItemType={isEdit} hideLockedItemType invalidFields={invalid} showRepairs={false} onSaveSeparateRepair={saveSeparateRepair} />
           </div>
 
         </>

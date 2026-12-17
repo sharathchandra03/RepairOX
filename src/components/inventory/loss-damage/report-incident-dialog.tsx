@@ -61,7 +61,15 @@ export function ReportIncidentDialog({ open, onClose, initialItem }: { open: boo
   function pickItem(it: InventoryItem) { setItem(it); setModel(modelOfItem(it)); }
 
   async function save() {
-    if (!item || !qtyOk || !noteOk || saving || !canReport) return;
+    if (saving || !canReport) return;
+    if (!item || !qtyOk || !noteOk) {
+      const missing: string[] = [];
+      if (!item) missing.push("Item");
+      else if (!qtyOk) missing.push(n > room ? `Quantity (only ${room} available to report)` : "Quantity");
+      if (!noteOk) missing.push("Remarks (required for a loss)");
+      toast.error("Please fill the mandatory fields", { description: missing.join(", ") });
+      return;
+    }
     setSaving(true);
     try {
       const doc = await reportIncident({
@@ -83,7 +91,7 @@ export function ReportIncidentDialog({ open, onClose, initialItem }: { open: boo
           </p>
           <div className="flex gap-2">
             <Button variant="outline" onClick={close}>Cancel</Button>
-            <Button onClick={save} disabled={!qtyOk || !noteOk || saving}>{saving ? "Submitting…" : "Submit report"}</Button>
+            <Button onClick={save} disabled={saving}>{saving ? "Submitting…" : "Submit report"}</Button>
           </div>
         </div>
       }

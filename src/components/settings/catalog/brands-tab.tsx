@@ -1,5 +1,6 @@
 "use client";
 
+import { requireFields } from "@/lib/form-validation";
 import { useMemo, useState } from "react";
 import { Plus, Search, Pencil, Trash2, Building2, ChevronRight, Layers, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -274,7 +275,7 @@ function BrandDrawer({
       footer={
         <div className="flex justify-start gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" disabled={!name.trim() || !cat} onClick={() => onSave({ name: name.trim(), categoryId: cat, logoUrl: logoUrl || undefined })}>
+          <Button size="sm" onClick={() => { if (!requireFields([["Brand name", !name.trim()], ["Category", !cat]])) return; onSave({ name: name.trim(), categoryId: cat, logoUrl: logoUrl || undefined }); }}>
             {brand ? "Save Changes" : "Create Brand"}
           </Button>
         </div>

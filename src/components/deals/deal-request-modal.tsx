@@ -19,6 +19,7 @@ import { cn, formatINR } from "@/lib/utils";
 import { useDeals } from "@/lib/lead-deals-context";
 import { currentDealForLead, type LeadDeal } from "@/lib/lead-deals";
 import type { Lead } from "@/lib/leads-data";
+import { toast } from "@/components/ui/toaster";
 
 export function DealRequestModal({
   open, onClose, lead, deal, onDone,
@@ -94,7 +95,10 @@ export function DealRequestModal({
 
   const submit = async () => {
     setTouched(true);
-    if (reasonMissing || priceInvalid) return;
+    if (reasonMissing || priceInvalid) {
+      toast.error(reasonMissing ? "Please fill the mandatory fields" : "Check the requested price", { description: reasonMissing ? "Reason for discount" : "The requested price can't be negative or above the quote." });
+      return;
+    }
     setSaving(true);
     try {
       // Convert the customer's requested price → the stored discount (amount
@@ -214,7 +218,7 @@ export function DealRequestModal({
               {/* Footer */}
               <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
                 <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
-                <Button size="sm" className="gap-1.5" loading={saving} disabled={reasonMissing || priceInvalid} onClick={submit}>
+                <Button size="sm" className="gap-1.5" loading={saving} onClick={submit}>
                   {resubmit ? "Resubmit for Approval" : "Submit for Approval"}
                 </Button>
               </div>

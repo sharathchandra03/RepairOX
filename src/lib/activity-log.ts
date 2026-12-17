@@ -11,6 +11,7 @@
  * Components subscribe via `useActivityLog()` (React 18 useSyncExternalStore).
  */
 
+import { displayId, humanizeIds } from "@/lib/display-id-core";
 import { useSyncExternalStore } from "react";
 import { supabase, isSupabaseConfigured } from "./supabase";
 import { currentRole } from "./permissions";
@@ -141,8 +142,8 @@ function rowToActivity(r: any): ActivityEntry {
     severity: r.severity ?? "info",
     entity: r.entity_type ?? undefined,
     // Only a meaningful reference (doc/lead number) — a bare UUID is dropped.
-    reference: human.reference,
-    description: human.description,
+    reference: human.reference ? displayId(human.reference) : human.reference,
+    description: humanizeIds(human.description),
     actor: r.actor ?? "System",
     role: r.role ?? undefined,
     branch: r.branch ?? undefined,
@@ -223,8 +224,10 @@ function ensureHydrated() {
   }
 }
 
-export function logActivity(input: ActivityInput): ActivityEntry {
+export function logActivity(rawInput: ActivityInput): ActivityEntry {
   ensureHydrated();
+  // Never store an internal record id (TK-…, uuid) in a user-facing log: use the business number (T-092, L-040).
+  const input: ActivityInput = { ...rawInput, reference: rawInput.reference ? displayId(rawInput.reference) : rawInput.reference, description: humanizeIds(rawInput.description) };
   const role = currentRole();
   // Actor = the REAL signed-in account name (from staff, via setCurrentActor).
   // Never fall back to a hardcoded/mock person — use "System" when unknown so

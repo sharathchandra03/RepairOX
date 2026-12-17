@@ -1103,7 +1103,7 @@ function InvoiceA4({ data }: { data: PrintDocumentData }) {
                 )}
                 {inv.ticketId ? (
                   <span style={{ fontSize: 9.5, color: BRAND.slate }}>
-                    <span style={{ fontWeight: 700, color: BRAND.navy }}>Ticket: </span>{inv.ticketId}
+                    <span style={{ fontWeight: 700, color: BRAND.navy }}>Ticket: </span>{inv.linkedTicketNo || inv.ticketId}
                   </span>
                 ) : null}
               </div>

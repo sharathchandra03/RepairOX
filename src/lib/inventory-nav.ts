@@ -88,6 +88,7 @@ export const INVENTORY_NAV: InvNavSection[] = [
       { href: "/inventory/loss-damage", label: "Loss & Damage", icon: ShieldAlert, permission: CAP.lossDamage.view },
       { href: "/inventory/approvals", label: "Approvals", icon: CheckSquare, permission: CAP.inventory.approve },
       { href: "/inventory/stock-movement", label: "Movement Ledger", icon: BookOpen },
+      { href: "/inventory/usage", label: "Item Usage", icon: BarChart3, permission: CAP.inventory.view },
     ],
   },
   {

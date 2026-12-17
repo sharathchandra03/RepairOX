@@ -117,6 +117,7 @@ function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
     } else if (stage === "details") {
       setTouched(true);
       if (detailsValid) setStage("confirm");
+      else toast.error("Please fill the mandatory fields", { description: [...Object.values(locErrors).filter(Boolean), commError].filter(Boolean).join(" ") });
     }
   }
   function back() {
@@ -126,6 +127,15 @@ function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
 
   async function performRoute() {
     if (!route || submitting.current) return;
+    if (route === "STORE_VISIT" && !store) {
+      toast.error("Please fill the mandatory fields", { description: "Assigned Store" });
+      return;
+    }
+    if (isFieldRoute && !detailsValid) {
+      setTouched(true); setStage("details");
+      toast.error("Please fill the mandatory fields", { description: [...Object.values(locErrors).filter(Boolean), commError].filter(Boolean).join(" ") });
+      return;
+    }
     submitting.current = true; setBusy(true);
     try {
       const { customerId, created } = resolveCustomer(customers, {

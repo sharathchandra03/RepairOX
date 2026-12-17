@@ -267,7 +267,11 @@ export function AddContactModal({
     if (primaryEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(primaryEmail)) errs.email = "Invalid email format";
     if (form.gstNumber && !/^\d{2}[A-Z]{5}\d{4}[A-Z]{1}\d[Z]{1}[A-Z\d]{1}$/.test(form.gstNumber)) errs.gstNumber = "Invalid GST format";
     setErrors(errs);
-    if (Object.keys(errs).length > 0) { scrollToSection("basic"); return false; }
+    if (Object.keys(errs).length > 0) {
+      toast.error("Please fill the mandatory fields", { description: Object.values(errs).join(", ") });
+      scrollToSection("basic");
+      return false;
+    }
     return true;
   };
 

@@ -400,6 +400,7 @@ function Inner({ onClose, onCreated }: { onClose: () => void; onCreated?: (job: 
   async function save() {
     setTouched(true);
     if (!valid) {
+      toast.error("Please fill the mandatory fields", { description: [...Object.values(errors), ...Object.values(locErrors)].filter(Boolean).join(" ") });
       const n = stepOf();
       go(n);
       if (n === 4) { const firstBad = d.devices.find((x) => deviceErrors[x.id]); if (firstBad) setExpandedId(firstBad.id); }

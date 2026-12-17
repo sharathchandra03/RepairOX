@@ -23,7 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Building2, Ticket, ShoppingBag, ReceiptText, Wallet, Package,
-  ChevronRight, TrendingUp, Store as StoreIcon, CalendarDays, Check, ChevronDown,
+  ChevronRight, TrendingUp, Store as StoreIcon, Check, ChevronDown,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { KpiCard } from "@/components/dashboard/kpi-card";
@@ -31,6 +31,9 @@ import { RoxFilterPanelHeader, ActiveFiltersBar } from "@/components/ui/rox-filt
 import { usePermissions } from "@/lib/permissions-context";
 import { useStoreContext } from "@/lib/store-context";
 import { RequireCapability } from "@/components/common/require-capability";
+import { SegmentedTabs } from "@/components/ui/tabs";
+import { ScrollHint } from "@/components/common/scroll-hint";
+import { DateRangePicker } from "@/components/filters/date-range-picker";
 import { cn } from "@/lib/utils";
 
 /** Normalized monthly projection horizon. Projection for any selected period is
@@ -127,7 +130,7 @@ function storeAvatarColor(id: string): string {
 function StorePerfCols() {
   return (
     <colgroup>
-      <col className="w-[22%]" />
+      <col className="w-[calc(22%-5px)]" />
       <col className="w-[8%]" />
       <col className="w-[8%]" />
       <col className="w-[8%]" />
@@ -456,32 +459,11 @@ function OwnerDashboardInner() {
         )}
 
         <span className="mx-1 hidden h-4 w-px bg-border sm:block" />
-        <div className="flex flex-wrap items-center gap-1.5">
-          {PRESETS.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => setPreset(p.id)}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-[12px] font-medium transition",
-                preset === p.id
-                  ? "border-[#4361EE] bg-[#4361EE] text-white"
-                  : "border-border bg-card text-zinc-600 hover:bg-muted"
-              )}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        {preset === "custom" && (
-          <div className="flex items-center gap-1.5">
-            <CalendarDays className="h-4 w-4 text-muted-foreground" />
-            <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)}
-              className="rounded-lg border border-border bg-card px-2 py-1 text-[12px]" />
-            <span className="text-muted-foreground">–</span>
-            <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)}
-              className="rounded-lg border border-border bg-card px-2 py-1 text-[12px]" />
-          </div>
-        )}
+        <ScrollHint framed className="min-w-0 flex-initial">
+          <SegmentedTabs size="sm" value={preset} onChange={(v) => setPreset(v as PresetId)} className="border-0 bg-transparent p-0"
+            options={PRESETS.map((p) => ({ label: p.label, value: p.id }))} />
+        </ScrollHint>
+        <DateRangePicker open={preset === "custom"} from={customFrom} to={customTo} onFromChange={setCustomFrom} onToChange={setCustomTo} />
       </div>
 
       {/* Applied multi-store filters as individually-removable chips (design
@@ -513,12 +495,14 @@ function OwnerDashboardInner() {
         {/* Sharper corners for the management-console feel; the "6 stores" hint
             pill is intentionally removed so Total Sales stays focused on sales
             (the store count already lives on the Store Performance header). */}
-        <KpiCard title="Total Sales" value={shownTotals.totalSales} format={inr} tone="blue" icon={TrendingUp} sharp />
-        <KpiCard title="Payment Received" value={shownTotals.paymentReceived} format={inr} tone="emerald" icon={Wallet} sharp />
-        <KpiCard title="Outstanding" value={shownTotals.outstanding} format={inr} tone="overdue" icon={ReceiptText} sharp />
-        <KpiCard title="Tickets" value={shownTotals.tickets} tone="sky" icon={Ticket} sharp />
-        <KpiCard title="Walk-Ins" value={shownTotals.walkIns} tone="violet" icon={ShoppingBag} sharp />
-        <KpiCard title="Stock Value" value={shownTotals.stockValue} format={inr} tone="amber" icon={Package} sharp />
+        <KpiCard variant="fill" title="Total Sales" value={shownTotals.totalSales} format={inr} tone="blue" icon={TrendingUp} sharp hint={`Projected ${inr(totalProjection)}`} />
+        <KpiCard variant="fill" title="Payment Received" value={shownTotals.paymentReceived} format={inr} tone="emerald" icon={Wallet} sharp
+          progress={{ value: shownTotals.totalSales > 0 ? Math.round((shownTotals.paymentReceived / shownTotals.totalSales) * 100) : 0, label: "Collected" }} />
+        <KpiCard variant="fill" title="Outstanding" value={shownTotals.outstanding} format={inr} tone="overdue" icon={ReceiptText} sharp
+          progress={{ value: shownTotals.totalSales > 0 ? Math.min(100, Math.round((shownTotals.outstanding / shownTotals.totalSales) * 100)) : 0, label: "Of sales" }} />
+        <KpiCard variant="fill" title="Tickets" value={shownTotals.tickets} tone="sky" icon={Ticket} sharp hint={`${shownTotals.pickup} pickup · ${shownTotals.onsite} onsite`} />
+        <KpiCard variant="fill" title="Walk-Ins" value={shownTotals.walkIns} tone="violet" icon={ShoppingBag} sharp hint={`${shownTotals.invoices} invoice${shownTotals.invoices === 1 ? "" : "s"}`} />
+        <KpiCard variant="fill" title="Stock Value" value={shownTotals.stockValue} format={inr} tone="amber" icon={Package} sharp hint={`${visibleRows.length} store${visibleRows.length === 1 ? "" : "s"}`} />
       </div>
 
       {/* ── Store Performance — the PRIMARY multi-store comparison surface ──
@@ -537,18 +521,20 @@ function OwnerDashboardInner() {
             direction). Icon sits in a translucent tile; the live store count
             rides on the right in a soft capsule. Kept flat/clean — no decorative
             graphics — so it still reads as RepairOX, not a template. */}
-        <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#4361EE] via-[#4A5CF0] to-[#6366F1] px-5 py-4">
+        <div className="flex items-center justify-between gap-3 relative overflow-hidden bg-gradient-to-r from-[#1F2E86] via-[#3550D8] to-[#6D7CFF] px-5 py-2">
+          <span aria-hidden className="pointer-events-none absolute -right-10 -top-14 h-28 w-28 rounded-full bg-white/20 blur-2xl" />
+          <span aria-hidden className="pointer-events-none absolute left-1/3 -top-10 h-24 w-24 rounded-full bg-[#9FB0FF]/25 blur-2xl" />
           <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 text-white ring-1 ring-white/20">
-              <Building2 className="h-[18px] w-[18px]" />
+            <span className="relative grid h-7 w-7 place-items-center rounded-lg bg-white/20 text-white ring-1 ring-inset ring-white/35 backdrop-blur-sm">
+              <Building2 className="h-[15px] w-[15px]" />
             </span>
-            <div>
-              <h3 className="font-display text-[16px] font-bold leading-tight text-white">Store Performance</h3>
-              <p className="mt-0.5 text-[12px] font-medium text-white/70">Compare every store, then open one with View Reports</p>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+              <h3 className="relative font-display text-[14.5px] font-bold leading-tight text-white">Store Performance</h3>
+              <p className="relative hidden truncate text-[11.5px] font-medium text-white/75 md:block">Compare every store, then open one with View Reports</p>
             </div>
           </div>
           {!loading && visibleRows.length > 0 && (
-            <span className="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white ring-1 ring-white/20 sm:inline-block">
+            <span className="shrink-0 relative shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-[11.5px] font-semibold text-white ring-1 ring-inset ring-white/35 sm:inline-block">
               {visibleRows.length} store{visibleRows.length !== 1 ? "s" : ""}
             </span>
           )}
@@ -581,16 +567,16 @@ function OwnerDashboardInner() {
                   text for strong readability, a firm bottom border to separate it
                   from the body, and 1px vertical dividers between every column so
                   columns are easy to scan. */}
-              <tr className="text-[12px] font-bold uppercase tracking-wider text-slate-700 [&>th]:border-b-2 [&>th]:border-b-slate-400 [&>th]:bg-slate-100 [&>th+th]:border-l [&>th+th]:border-l-slate-200">
-                <th className="px-5 py-3.5 text-left">Store</th>
-                <th className="border-l-2 !border-l-slate-400 px-3 py-3.5 text-center">Tickets</th>
-                <th className="px-3 py-3.5 text-center">Pickup</th>
-                <th className="px-3 py-3.5 text-center">Onsite</th>
-                <th className="px-3 py-3.5 text-center">Walk-In</th>
-                <th className="px-4 py-3.5 text-right">Total Sales</th>
-                <th className="px-4 py-3.5 text-right">Payment Received</th>
-                <th className="px-4 py-3.5 text-right">Avg / Day</th>
-                <th className="px-4 py-3.5 text-right">Projection</th>
+              <tr className="text-[12px] font-bold uppercase tracking-wider text-white [&>th]:border-b-2 [&>th]:border-b-white/35 [&>th]:border-t [&>th]:border-t-white/15 [&>th]:bg-[#2B3553]">
+                <th className="border-r border-r-white/25 px-5 py-2 text-left">Store</th>
+                <th className="px-3 py-2 text-center">Tickets</th>
+                <th className="px-3 py-2 text-center">Pickup</th>
+                <th className="px-3 py-2 text-center">Onsite</th>
+                <th className="px-3 py-2 text-center">Walk-In</th>
+                <th className="px-4 py-2 text-right">Total Sales</th>
+                <th className="py-2 pl-4 pr-1 text-right">Payment Received</th>
+                <th className="px-4 py-2 text-right">Avg / Day</th>
+                <th className="px-4 py-2 text-right"><span className="inline-flex items-center justify-end gap-1.5">Projection<TrendingUp className="h-3.5 w-3.5 text-emerald-300" /></span></th>
               </tr>
             </thead>
           </table>
@@ -629,18 +615,18 @@ function OwnerDashboardInner() {
                 <tr
                   key={s.id}
                   onClick={() => enterStore(s.id)}
-                  className="group cursor-pointer align-middle transition hover:bg-muted/40 [&>td]:border-t [&>td]:border-t-[hsl(var(--rox-table-divider))] [&>td+td]:border-l [&>td+td]:border-l-slate-200"
+                  className="group cursor-pointer align-middle transition odd:bg-white even:bg-slate-100/80 hover:!bg-[#EEF1FD] [&>td]:border-t [&>td]:border-t-[hsl(var(--rox-table-divider))]"
                 >
                   {/* STORE — strongest hierarchy: name (primary) + View Reports
                       (secondary actionable link). Compact but comfortable height. */}
-                  <td className="px-5 py-3">
+                  <td className="border-r border-r-[#B3BFF6] bg-[#EEF1FD] px-5 py-3">
                     <div className="flex items-center gap-3">
                       <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[10px] font-bold", storeAvatarColor(s.id))}>
                         {(s.code || s.name).slice(0, 2).toUpperCase()}
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate text-[15px] font-bold leading-tight text-slate-900 group-hover:text-[#3A4DBB]">{s.name}</p>
+                          <p className="truncate text-[15px] font-bold leading-tight text-[#2B3FA8] group-hover:text-[#4361EE]">{s.name}</p>
                           {s.environment === "demo" && (
                             <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-700">
                               Demo
@@ -661,17 +647,17 @@ function OwnerDashboardInner() {
                     </div>
                   </td>
                   {/* OPERATIONAL COUNTS — non-zero prominent, zero still readable */}
-                  <td className={cn("border-l-2 !border-l-slate-400 px-3 py-3 text-center text-[15px] font-bold tabular-nums text-slate-900", zeroTone(s.tickets))}>{s.tickets}</td>
+                  <td className={cn("px-3 py-3 text-center text-[15px] font-bold tabular-nums text-slate-900", zeroTone(s.tickets))}>{s.tickets}</td>
                   <td className={cn("px-3 py-3 text-center text-[15px] font-semibold tabular-nums text-slate-700", zeroTone(s.pickup))}>{s.pickup}</td>
                   <td className={cn("px-3 py-3 text-center text-[15px] font-semibold tabular-nums text-slate-700", zeroTone(s.onsite))}>{s.onsite}</td>
                   <td className={cn("px-3 py-3 text-center text-[15px] font-semibold tabular-nums text-slate-700", zeroTone(s.walkIns))}>{s.walkIns}</td>
                   {/* FINANCIALS — strongest numeric weight, right-aligned, semantic colour */}
                   <td className={cn("px-4 py-3 text-right text-[15px] font-bold tabular-nums text-slate-900", zeroTone(s.totalSales))}>{inr(s.totalSales)}</td>
-                  <td className={cn("px-4 py-3 text-right text-[15px] font-bold tabular-nums text-emerald-700", zeroTone(s.paymentReceived))}>{inr(s.paymentReceived)}</td>
+                  <td className={cn("py-3 pl-4 pr-[18px] text-right text-[15px] font-bold tabular-nums text-emerald-700", zeroTone(s.paymentReceived))}>{inr(s.paymentReceived)}</td>
                   <td className={cn("px-4 py-3 text-right text-[14px] font-semibold tabular-nums text-slate-700", zeroTone(s.avgPerDay))}>{inr(s.avgPerDay)}</td>
                   {/* PROJECTION — this store's own normalized monthly figure:
                       its avg/day for the selected period × 31. Real data only. */}
-                  <td className={cn("px-4 py-3 text-right text-[15px] font-bold tabular-nums text-[#4361EE]", zeroTone(projection(s.avgPerDay)))}>{inr(projection(s.avgPerDay))}</td>
+                  <td className={cn("px-4 py-3 text-right text-[15px] font-bold tabular-nums text-emerald-700", zeroTone(projection(s.avgPerDay)))}><span className="inline-flex items-center justify-end gap-1.5">{projection(s.avgPerDay) > 0 && <TrendingUp className="h-4 w-4" />}{inr(projection(s.avgPerDay))}</span></td>
                 </tr>
                 );
               })}
@@ -691,17 +677,17 @@ function OwnerDashboardInner() {
                     a firm top border to lift it off the body, bold readable
                     values, matching vertical column dividers, and semantic
                     colours preserved (emerald Payment Received, blue Projection). */}
-                <tr className="text-slate-900 [&>td]:border-t-2 [&>td]:border-t-slate-400 [&>td]:bg-slate-100 [&>td+td]:border-l [&>td+td]:border-l-slate-200">
-                  <td className="px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide">Total</td>
-                  <td className="border-l-2 !border-l-slate-400 px-3 py-3 text-center text-[15px] font-extrabold tabular-nums">{shownTotals.tickets}</td>
+                <tr className="text-slate-900 [&>td]:border-t-2 [&>td]:border-t-slate-400 [&>td]:bg-slate-100">
+                  <td className="border-r border-r-[#B3BFF6] !bg-[#DDE4FB] px-5 py-3 text-[13px] font-extrabold uppercase tracking-wide text-[#2B3FA8]">Total</td>
+                  <td className="px-3 py-3 text-center text-[15px] font-extrabold tabular-nums">{shownTotals.tickets}</td>
                   <td className="px-3 py-3 text-center text-[15px] font-extrabold tabular-nums">{shownTotals.pickup}</td>
                   <td className="px-3 py-3 text-center text-[15px] font-extrabold tabular-nums">{shownTotals.onsite}</td>
                   <td className="px-3 py-3 text-center text-[15px] font-extrabold tabular-nums">{shownTotals.walkIns}</td>
                   <td className="px-4 py-3 text-right text-[15px] font-extrabold tabular-nums">{inr(shownTotals.totalSales)}</td>
-                  <td className="px-4 py-3 text-right text-[15px] font-extrabold tabular-nums text-emerald-700">{inr(shownTotals.paymentReceived)}</td>
+                  <td className="py-3 pl-4 pr-[18px] text-right text-[15px] font-extrabold tabular-nums text-emerald-700">{inr(shownTotals.paymentReceived)}</td>
                   <td className="px-4 py-3 text-right text-[14px] font-bold tabular-nums">{inr(shownTotals.avgPerDay)}</td>
                   {/* TOTAL PROJECTION — aggregate of the selected set's avg/day × 31. */}
-                  <td className="px-4 py-3 text-right text-[15px] font-extrabold tabular-nums text-[#4361EE]">{inr(totalProjection)}</td>
+                  <td className="px-4 py-3 text-right text-[15px] font-extrabold tabular-nums text-emerald-700"><span className="inline-flex items-center justify-end gap-1.5">{totalProjection > 0 && <TrendingUp className="h-4 w-4" />}{inr(totalProjection)}</span></td>
                 </tr>
               </tfoot>
             </table>

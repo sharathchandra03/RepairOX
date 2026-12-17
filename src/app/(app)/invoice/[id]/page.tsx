@@ -1132,8 +1132,8 @@ export default function InvoiceDetailPage() {
         width="max-w-md"
         initialValues={{ customer: invoice.customer, phone: invoice.phone, email: invoice.email || "", company: invoice.company || "" }}
         fields={[
-          { key: "customer", label: "Customer Name", type: "text" },
-          { key: "phone", label: "Phone Number", type: "text" },
+          { key: "customer", label: "Customer Name", type: "text", required: true },
+          { key: "phone", label: "Phone Number", type: "text", required: true },
           { key: "email", label: "Email Address", type: "text" },
           { key: "company", label: "Company / Organization", type: "text" },
         ]}

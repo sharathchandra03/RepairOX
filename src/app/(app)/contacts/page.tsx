@@ -13,6 +13,8 @@ import { searchCustomers, createCustomer, CUSTOMER_SOURCES, CUSTOMER_SOURCE_LABE
 import { CustomerGroupPicker } from "@/components/common/customer-group-picker";
 import { CustomerBadges, resolveGroups } from "@/components/common/customer-classification";
 import { ModalPortal } from "@/components/ui/modal-portal";
+import { toast } from "@/components/ui/toaster";
+import { isValidPhone } from "@/lib/form-validation";
 import { cn, formatINR } from "@/lib/utils";
 
 const SOURCE_OPTIONS = [
@@ -352,8 +354,13 @@ function CustomerFormModal({ customer, onClose, onSave }: {
     const errs: Record<string, string> = {};
     if (!form.firstName.trim()) errs.firstName = "Required";
     if (!form.mobile.trim()) errs.mobile = "Required";
+    else if (!isValidPhone(form.mobile)) errs.mobile = "Enter at least 10 digits";
     setErrors(errs);
-    return Object.keys(errs).length === 0;
+    if (Object.keys(errs).length > 0) {
+      toast.error("Please fill the mandatory fields", { description: [errs.firstName && "First name", errs.mobile && (errs.mobile === "Required" ? "Mobile" : "Mobile (at least 10 digits)")].filter(Boolean).join(", ") });
+      return false;
+    }
+    return true;
   };
 
   const handleSave = () => {

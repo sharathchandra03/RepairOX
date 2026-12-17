@@ -34,6 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { AlertCircle, UserPlus } from 'lucide-react';
 import { toast } from '@/components/ui/toaster';
+import { requireFields, isValidPhone } from '@/lib/form-validation';
 import { useLeads } from '@/lib/leads-context';
 
 export interface AddContactModalProps {
@@ -84,8 +85,13 @@ export function AddContactModal({
     e.preventDefault();
     setError(undefined);
 
-    if (!form.firstName.trim() || !form.phone.trim()) {
+    if (!requireFields([['First name', !form.firstName.trim()], ['Phone', !form.phone.trim()]])) {
       setError('First name and phone are required');
+      return;
+    }
+    if (!isValidPhone(form.phone)) {
+      toast.error('Please fill the mandatory fields', { description: 'Phone: enter at least 10 digits' });
+      setError('Enter a valid phone number (at least 10 digits)');
       return;
     }
 

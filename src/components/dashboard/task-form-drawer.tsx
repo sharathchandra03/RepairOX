@@ -9,6 +9,7 @@ import { RSelect } from "@/components/ui/rselect";
 import { TimePicker } from "@/components/ui/time-picker";
 import { cn } from "@/lib/utils";
 import { TASK_PRIORITIES, type Task, type TaskInput, type TaskPriority } from "@/lib/tasks";
+import { toast } from "@/components/ui/toaster";
 
 /* Small on/off switch — reuses RepairOX blue tokens (no new visual language). */
 function Toggle({
@@ -73,7 +74,7 @@ function TaskFormInner({ onClose, onSave, initial, assignees }: TaskFormDrawerPr
   );
 
   const submit = () => {
-    if (!titleValid) { setTouched(true); return; }
+    if (!titleValid) { setTouched(true); toast.error("Please fill the mandatory fields", { description: "Task title" }); return; }
     onSave({
       title: title.trim(),
       description: description.trim() || null,
@@ -97,7 +98,7 @@ function TaskFormInner({ onClose, onSave, initial, assignees }: TaskFormDrawerPr
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" onClick={submit} disabled={!titleValid}>
+          <Button size="sm" onClick={submit}>
             <Check className="h-3.5 w-3.5" /> {isEdit ? "Save Changes" : "Save Task"}
           </Button>
         </div>

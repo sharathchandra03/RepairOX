@@ -4,6 +4,7 @@
    logic boards, refurbished devices) from receipt to the ticket they were
    installed in, and through vendor RMA. */
 
+import { requireFields } from "@/lib/form-validation";
 import { useMemo, useState } from "react";
 import { Package, Pencil, Plus, Smartphone, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { InventorySearchBox } from "@/components/inventory/inventory-search-box"
 import { BulkBar } from "@/components/inventory/bulk-bar";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
 import { InvPageHeader, StatusTabs, useInventoryScope } from "@/components/inventory/inv-ui";
+import { useDisplayId } from "@/lib/display-id";
 import { toast } from "@/components/ui/toaster";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { usePermissions } from "@/lib/permissions-context";
@@ -27,6 +29,7 @@ const field = "mt-1.5 h-[34px] w-full rounded-xl border border-input bg-card px-
 
 export default function SerialsPage() {
   const { serials, saveSerials, removeSerial, issueUnits } = useInventoryOps();
+  const { displayId } = useDisplayId();
   const { inventory } = useInventoryScope();
   const { can } = usePermissions();
   const canEdit = allow(can, CAP.inventory.adjust);
@@ -55,7 +58,9 @@ export default function SerialsPage() {
   function reset() { setItem(null); setText(""); setVendor(""); }
 
   async function add() {
-    if (!item || parsed.length === 0 || dupes.length > 0 || saving) return;
+    if (saving) return;
+    if (!requireFields([["Item", !item], ["Serial numbers / IMEIs", parsed.length === 0]])) return;
+    if (!item || dupes.length > 0) return;
     setSaving(true);
     // Every serial becomes a unit with its own auto Unit ID.
     const made = await issueUnits(item, parsed.length, { serials: parsed, vendor: vendor.trim() });
@@ -89,7 +94,7 @@ export default function SerialsPage() {
         ? <div className="mx-auto w-full max-w-[150px]" onClick={(e) => e.stopPropagation()}><Select className="h-[30px]" value={s.status} onChange={(e) => update(s, { status: e.target.value as SerialStatus })} options={STATUSES.map((k) => ({ label: SERIAL_STATUS_LABEL[k], value: k }))} /></div>
         : <span>{SERIAL_STATUS_LABEL[s.status]}</span>,
     },
-    { key: "ticket", pct: 13, align: "center", header: <span className="whitespace-nowrap">Installed in ticket</span>, render: (s) => s.ticketId ? <span className="block truncate font-semibold text-[#4361EE]" title={s.ticketId}>{s.ticketId}</span> : dash },
+    { key: "ticket", pct: 13, align: "center", header: <span className="whitespace-nowrap">Installed in ticket</span>, render: (s) => s.ticketId ? <span className="block truncate font-semibold text-[#4361EE]" title={displayId(s.ticketId)}>{displayId(s.ticketId)}</span> : dash },
     { key: "vendor", pct: 13, align: "center", header: "Vendor", render: (s) => <span className="block truncate text-muted-foreground" title={s.vendor}>{s.vendor || "—"}</span> },
     { key: "act", pct: 6, align: "center", header: "", render: (s) => canEdit ? (
       <div className="flex items-center justify-center gap-2">
@@ -150,7 +155,7 @@ export default function SerialsPage() {
         title="Add Serial / IMEI Units"
         subtitle="One serial per line (or comma separated)"
         icon={Smartphone}
-        footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={() => { setOpen(false); reset(); }}>Cancel</Button><Button onClick={add} disabled={!item || parsed.length === 0 || dupes.length > 0 || saving}>{saving ? "Saving…" : `Add ${parsed.length || ""} unit${parsed.length === 1 ? "" : "s"}`}</Button></div>}
+        footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={() => { setOpen(false); reset(); }}>Cancel</Button><Button onClick={add} disabled={dupes.length > 0 || saving}>{saving ? "Saving…" : `Add ${parsed.length || ""} unit${parsed.length === 1 ? "" : "s"}`}</Button></div>}
       >
         <div className="space-y-4">
           <div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { requireFields } from "@/lib/form-validation";
 import { useEffect, useMemo, useState } from "react";
 import {
   Plus, Search, Pencil, Trash2, ArrowUpDown, ChevronRight, Building2, Layers, CheckCircle2, XCircle,
@@ -473,7 +474,7 @@ function CategoryDrawer({
       footer={
         <div className="flex justify-start gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" disabled={!name.trim()} onClick={() => onSave({ name: name.trim(), icon, enabled, imageUrl: imageUrl || undefined })}>
+          <Button size="sm" onClick={() => { if (!requireFields([["Category name", !name.trim()]])) return; onSave({ name: name.trim(), icon, enabled, imageUrl: imageUrl || undefined }); }}>
             {category ? "Save Changes" : "Create Category"}
           </Button>
         </div>

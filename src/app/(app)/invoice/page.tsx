@@ -45,6 +45,7 @@ import { usePdfDownload } from "@/hooks/use-pdf-download";
 import { BulkDownloadDialog } from "@/components/download/bulk-download-dialog";
 import { rememberOrigin } from "@/lib/settings-origin";
 import { readDateFilterParams } from "@/lib/date-filter";
+import { ShareDocumentDialog, type ShareChannel } from "@/components/common/share-document-dialog";
 
 /* ─── Invoice Column Definitions ─────────────────────────────────────── */
 
@@ -183,6 +184,8 @@ export default function InvoicePage() {
   const canBulkChangeStatus = allow(can, CAP.invoice.changeStatus);
   const canBulkDelete = allow(can, CAP.invoice.delete);
   const canRefundInitiate = allow(can, CAP.invoice.refundInitiate);
+  const canShareInvoice = allow(can, CAP.invoice.share);
+  const [shareTarget, setShareTarget] = useState<{ id: string; channel: ShareChannel } | null>(null);
   const canEditInvoice = allow(can, CAP.invoice.edit);
   const multiStore = isAllShops && stores.length > 1;
   const { settings } = useStoreSettings();
@@ -1052,7 +1055,7 @@ export default function InvoicePage() {
                         const ref = ticketRefById(inv);
                         const invRefunds = refundsByInvoice.get(inv.id) ?? [];
                         const invRefundEligible = refundEligibility(inv, invRefunds).eligible;
-                        return renderInvCell(col.id, inv, ref.id ? ticketTypeById.get(ref.id) ?? null : null, () => router.push(`/invoice/${inv.id}`), () => router.push(`/invoice/${inv.id}`), () => handleDuplicate(inv), () => setDeleteTarget(inv), () => router.push(`/print/invoice/${inv.id}?format=a4`), () => downloadInvoice(inv), () => pinInvoice(inv.id, !inv.pinnedAt), ref.label, ref.id ? () => router.push(`/tickets/${ref.id}`) : undefined, invoiceStatusColors, getStore(inv.branchId), () => openConvert(inv), inv.convertedInvoiceId ? () => router.push(`/invoice/${inv.convertedInvoiceId}`) : undefined, invRefundEligible, canRefundInitiate, () => setRefundConfirmTarget(inv), canEditInvoice, (next: InvoiceStatus) => { if (next === inv.status) return; void updateInvoice(inv.id, { status: next }); }, deriveRefundStatus(inv, invRefunds));
+                        return renderInvCell(col.id, inv, ref.id ? ticketTypeById.get(ref.id) ?? null : null, () => router.push(`/invoice/${inv.id}`), () => router.push(`/invoice/${inv.id}`), () => handleDuplicate(inv), () => setDeleteTarget(inv), () => router.push(`/print/invoice/${inv.id}?format=a4`), () => downloadInvoice(inv), () => pinInvoice(inv.id, !inv.pinnedAt), ref.label, ref.id ? () => router.push(`/tickets/${ref.id}`) : undefined, invoiceStatusColors, getStore(inv.branchId), () => openConvert(inv), inv.convertedInvoiceId ? () => router.push(`/invoice/${inv.convertedInvoiceId}`) : undefined, invRefundEligible, canRefundInitiate, () => setRefundConfirmTarget(inv), canEditInvoice, (next: InvoiceStatus) => { if (next === inv.status) return; void updateInvoice(inv.id, { status: next }); }, deriveRefundStatus(inv, invRefunds), canShareInvoice ? (channel) => setShareTarget({ id: inv.id, channel }) : undefined);
                       })()}
                     </td>
                   ))}
@@ -1322,6 +1325,7 @@ function renderInvCell(
   canChangeStatus?: boolean,
   onChangeStatus?: (next: InvoiceStatus) => void,
   refundStatusValue?: RefundStatus,
+  onShare?: (channel: ShareChannel) => void,
 ) {
   const statusHex = statusColors?.[inv.status];
   const proforma = isProforma(inv);
@@ -1561,8 +1565,8 @@ function renderInvCell(
             {!proforma && <MenuItem icon={Copy} onClick={() => { onDuplicate(); close(); }}>Duplicate</MenuItem>}
             <MenuItem icon={Printer} onClick={() => { onPrint(); close(); }}>Print</MenuItem>
             <MenuItem icon={FileDown} onClick={() => { onDownloadPdf(); close(); }}>Download PDF</MenuItem>
-            <MenuItem icon={MessageCircle} onClick={() => { openWhatsApp(inv.phone, `Hi ${inv.customer}, here is your ${proforma ? "proforma" : "invoice"} ${inv.id} — ${formatINR(inv.total)}.`); close(); }}>WhatsApp {proforma ? "Proforma" : "Invoice"}</MenuItem>
-            <MenuItem icon={Mail} onClick={close}>Email {proforma ? "Proforma" : "Invoice"}</MenuItem>
+            {onShare && <MenuItem icon={MessageCircle} onClick={() => { onShare("whatsapp"); close(); }}>WhatsApp {proforma ? "Proforma" : "Invoice"}</MenuItem>}
+            {onShare && <MenuItem icon={Mail} onClick={() => { onShare("email"); close(); }}>Email {proforma ? "Proforma" : "Invoice"}</MenuItem>}
             {/* Process Refund — only for an eligible invoice and a user who may
                 initiate refunds (never on proforma/draft/unpaid/fully-refunded). */}
             {refundEligible && canRefundInitiate && (

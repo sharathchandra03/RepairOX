@@ -6,7 +6,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Printer, MessageCircle, Mail, Pencil, Plus, LayoutDashboard, ListChecks, Tag, Eye, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StoreLogo } from "@/components/ui/store-logo";
-import { cn, formatINR, openWhatsApp } from "@/lib/utils";
+import { cn, formatINR } from "@/lib/utils";
+import { usePermissions } from "@/lib/permissions-context";
+import { allow, CAP } from "@/lib/capabilities";
+import { ShareDocumentDialog, type ShareChannel } from "@/components/common/share-document-dialog";
 import {
   getTicketPrintUrl,
   getInvoicePrintUrl,
@@ -110,20 +113,12 @@ export function CompletionScreen({ type, id, isEdit = false, isEstimate = false,
   };
 
   const handlePrint = () => openPreview(false);
-  const handleEmail = () => openPreview(false);
-
-  /*
-   * Open WhatsApp (app on mobile, WhatsApp Web/desktop on computers) with the
-   * customer's number prefilled where available, plus a short receipt message.
-   * The user can then review the chat and send whatever they like manually.
-   */
-  const handleWhatsApp = () => {
-    const phone = viewData?.customer.phone;
-    const amount = viewData?.ticket?.amount ?? viewData?.invoice?.total;
-    const amountText = typeof amount === "number" ? ` — ${formatINR(amount)}` : "";
-    const message = `Hi${viewData?.customer.name ? ` ${viewData.customer.name}` : ""}, here is your ${label.toLowerCase()} ${id}${amountText}.`;
-    openWhatsApp(phone, message);
-  };
+  const { can } = usePermissions();
+  const canShare = type === "invoice" ? allow(can, CAP.invoice.share) : allow(can, CAP.ticket.sendComms);
+  const [shareChannel, setShareChannel] = useState<ShareChannel | null>(null);
+  const shareId = type === "ticket" ? (tickets.find((t) => t.id === id || t.ticketNo === id)?.id ?? id) : id;
+  const handleEmail = () => setShareChannel("email");
+  const handleWhatsApp = () => setShareChannel("whatsapp");
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-gradient-to-b from-white via-indigo-50/30 to-white">
@@ -173,10 +168,13 @@ export function CompletionScreen({ type, id, isEdit = false, isEstimate = false,
               })}
             </div>
             <div className="mt-6 flex w-full max-w-md flex-col gap-2 sm:flex-row">
-              <Button variant="outline" size="lg" className="flex-1 basis-0 px-2" onClick={handleWhatsApp}><MessageCircle className="h-4 w-4 shrink-0 text-emerald-600" /> WhatsApp</Button>
-              <Button variant="outline" size="lg" className="flex-1 basis-0 px-2" onClick={handleEmail}><Mail className="h-4 w-4 shrink-0 text-indigo-600" /> Email</Button>
+              {canShare && <Button variant="outline" size="lg" className="flex-1 basis-0 px-2" onClick={handleWhatsApp}><MessageCircle className="h-4 w-4 shrink-0 text-emerald-600" /> WhatsApp</Button>}
+              {canShare && <Button variant="outline" size="lg" className="flex-1 basis-0 px-2" onClick={handleEmail}><Mail className="h-4 w-4 shrink-0 text-indigo-600" /> Email</Button>}
               <Button variant="outline" size="lg" className="flex-1 basis-0 px-2" onClick={handlePrint}><Printer className="h-4 w-4 shrink-0 text-brand-700" /> Print</Button>
             </div>
+            {shareChannel && (
+              <ShareDocumentDialog open onClose={() => setShareChannel(null)} type={type} id={shareId} initialChannel={shareChannel} initialFormat={format === "thermal" ? "thermal" : "a4"} />
+            )}
             <Button size="xl" className="mt-3 w-full max-w-md" onClick={() => router.push(dashboardPath)}><LayoutDashboard className="h-4 w-4" /> Dashboard</Button>
           </>
         )}

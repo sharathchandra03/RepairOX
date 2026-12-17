@@ -17,7 +17,7 @@
    builds the InventoryItem.
 
    Costing redesign (inv-design §2):
-     • ONE Item Type control — Part / Product (part) vs Repair Service / Labour
+     • ONE Item Type control — Part / Product (part) vs Service
        (service) — replaces the old Product/Service + Buy/Sell/Both tabs.
      • Explicit Cost Price (CP) + Selling Price (SP) on parts (+ Advanced
        Pricing: MRP / wholesale / dealer / distributor, stored verbatim — NO
@@ -40,7 +40,7 @@
      • Profit and margin are derived from Cost and Selling price (never stored). No markup %.
      • A SKU can have many suppliers (item-suppliers-editor); `vendor` mirrors the
        main one. `trackUnits` gives every received piece its own Unit ID.
-     • Parts and Repair Services get different layouts and different pills.
+     • Parts and Services get different layouts and different pills.
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -298,7 +298,7 @@ export function validateInventoryForm(v: InventoryFormValues): string | null {
   if (v.variantsOn && !v.variantGroup.trim()) return "Choose a variant group, or turn variants off";
   for (const r of v.repairs) {
     if (!r.name.trim() && (r.charge || r.labourCost || r.minutes || r.warranty)) return "Give each repair a name, or remove the empty row";
-    if ((r.charge !== "" && Number(r.charge) < 0) || (r.labourCost !== "" && Number(r.labourCost) < 0)) return "Repair charges can't be negative";
+    if ((r.charge !== "" && Number(r.charge) < 0) || (r.labourCost !== "" && Number(r.labourCost) < 0)) return "Service charges can't be negative";
   }
   if (v.kind === "part") {
     if (v.sellingPrice !== "" && Number(v.sellingPrice) < 0) return "Selling Price can't be negative";
@@ -537,7 +537,7 @@ export function itemSectionNav(kind: "part" | "service", opts: { suppliers: bool
   return kind === "service"
     ? [
         { id: "sec-info", label: "Service information" },
-        { id: "sec-pricing", label: "Repair charges" },
+        { id: "sec-pricing", label: "Service charges" },
         { id: "sec-job", label: "Job details" },
         { id: "sec-photos", label: "Photos" },
       ]
@@ -881,6 +881,23 @@ export function InventoryItemFields({
     );
   };
 
+  // Category (Part / Service): one form captures both. Permanent after creation.
+  const kindSelect = (
+    <div className="flex items-center gap-2" data-field="kind">
+      <span className="text-[15px] font-bold text-[#3347B8]">Category</span>
+      <Select
+        value={values.kind}
+        onChange={(e) => {
+          const kind = e.target.value as "part" | "service";
+          if (kind === values.kind) return;
+          set(kind === "service" ? { kind, trackStock: false, repairs: [] } : { kind, trackStock: true, repairs: [] });
+        }}
+        options={[{ label: "Part", value: "part" }, { label: "Service", value: "service" }]}
+        disabled={!canEdit || lockItemType}
+        className="h-[34px] w-[140px] rounded-xl bg-white"
+      />
+    </div>
+  );
   const unitCode = values.sku.trim() || "SKU";
   const openingQty = Number(values.currentStock || 0) + (purchaseMode ? 0 : Number(values.buyingQty || 0));
   const pad = (n: number) => String(n).padStart(4, "0");
@@ -893,7 +910,7 @@ export function InventoryItemFields({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-input bg-muted/40 px-3 text-[13px] font-medium">
             {isService ? <Wrench className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
-            {isService ? "Repair Service / Labour" : "Part / Product"}
+            {isService ? "Service" : "Part / Product"}
           </span>
           <span className="text-[11px] text-muted-foreground">Item Type is permanent and can&apos;t be changed after creation.</span>
         </div>
@@ -901,7 +918,7 @@ export function InventoryItemFields({
       {/* ───────────────────────── REPAIR SERVICE ───────────────────────── */}
       {isService ? (
         <>
-          <Card id="sec-info" icon={Wrench} title="Service information" action={<CodeChip label="Service code" code={values.serviceCode} />}>
+          <Card id="sec-info" icon={Wrench} title="Service information" action={<div className="flex items-center gap-3">{kindSelect}<CodeChip label="Service code" code={values.serviceCode} /></div>}>
             <Grid>
               <Field label="Service name" required invalid={bad("name")} fieldKey="name" className={C6}>
                 <Input value={values.name} onChange={(e) => set({ name: e.target.value })} invalid={bad("name")} placeholder="e.g. Water damage treatment" />
@@ -915,7 +932,7 @@ export function InventoryItemFields({
               <Field label="Model" className={C3}>
                 <InlineCombo value={model} onChange={(v) => setBrandModel(brand ?? "", v)} options={modelOptions} onCreate={(n) => { setExtraModels((m) => [n, ...m]); setBrandModel(brand ?? "", n); }} placeholder={brand ? "Any model" : "Pick a brand first"} createLabel="Add model" />
               </Field>
-              <Field label="Parts used" hint="Parts normally fitted for this repair. This is a reference list for staff; it does not add the parts to a bill or take stock by itself." className="col-span-12 sm:col-span-9">
+              <Field label="Parts used" hint="Parts normally fitted for this service. This is a reference list for staff; it does not add the parts to a bill or take stock by itself." className="col-span-12 sm:col-span-9">
                 <div className="space-y-2">
                   {values.attachedParts.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
@@ -933,7 +950,7 @@ export function InventoryItemFields({
             </Grid>
           </Card>
 
-          <Card id="sec-pricing" icon={IndianRupee} title="Repair charges"
+          <Card id="sec-pricing" icon={IndianRupee} title="Service charges"
             action={<ChoiceChips ariaLabel="Billing basis" value={values.billing} onChange={(v) => set({ billing: v })} options={[{ label: "Fixed price", value: "fixed" }, { label: "Per hour", value: "hourly" }]} />}>
             <Grid>
               {canViewCost && (
@@ -959,7 +976,7 @@ export function InventoryItemFields({
 
           <Card id="sec-job" icon={Clock} title="Job details">
             <Grid>
-              <Field label="Average job time" hint="How long this repair usually takes. Pick a preset or type days, hours and minutes." className={C6}>
+              <Field label="Average job time" hint="How long this service usually takes. Pick a preset or type days, hours and minutes." className={C6}>
                 <div className="space-y-2">
                   <div className="flex items-center gap-1.5">
                     {([["jobDays", "d"], ["jobHours", "h"], ["jobMins", "m"]] as const).map(([k, u]) => (
@@ -974,11 +991,11 @@ export function InventoryItemFields({
                   </div>
                 </div>
               </Field>
-              <Field label="Warranty on this repair" className={C6}>
+              <Field label="Warranty on this service" className={C6}>
                 <ChoiceChips ariaLabel="Warranty" value={values.warrantyMonths} onChange={(v) => set({ warrantyMonths: v })} options={WARRANTY_CHOICES} />
               </Field>
               <Field label="Description" className={C12}>
-                <Textarea rows={2} value={values.description} onChange={(e) => set({ description: e.target.value })} placeholder="What the repair covers" />
+                <Textarea rows={2} value={values.description} onChange={(e) => set({ description: e.target.value })} placeholder="What the service covers" />
               </Field>
               <Field label="Flag note" hint="An internal note staff see when they pick this service, for example 'Check for liquid indicator first'. Never printed for the customer." className={C12}>
                 <div className="relative">
@@ -1018,6 +1035,7 @@ export function InventoryItemFields({
                     <p className="text-[11.5px] text-muted-foreground">Fill these in order. The item name and SKU are built from them.</p>
                   </div>
                 </div>
+                {kindSelect}
               </div>
               <div className="grid grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 lg:grid-cols-5">
                 <Field step={1} label="Brand">

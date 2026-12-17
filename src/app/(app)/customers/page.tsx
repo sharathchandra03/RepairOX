@@ -64,6 +64,7 @@ import { useStoreSettings } from "@/lib/store-settings";
 import { customersToCSV, downloadCustomersXLSX } from "@/lib/customer-csv";
 import { downloadCSV } from "@/lib/csv-utils";
 import { toast } from "@/components/ui/toaster";
+import { requireFields, isValidPhone } from "@/lib/form-validation";
 import { CustomerImportDialog } from "@/components/customers/customer-import-dialog";
 import type { Contact, Lead } from "@/lib/leads-data";
 import { crmVisibleContacts, type CrmContact } from "@/lib/customer-candidates";
@@ -291,8 +292,11 @@ export default function ManageCustomersPage() {
     setShowForm(true);
   };
 
+  const [formTried, setFormTried] = useState(false);
   const handleSave = () => {
-    if (!form.firstName.trim() || !form.mobile.trim()) return;
+    setFormTried(true);
+    if (!requireFields([["First name", !form.firstName.trim()], ["Mobile", !form.mobile.trim()]])) return;
+    if (!isValidPhone(form.mobile)) { toast.error("Please fill the mandatory fields", { description: "Mobile: enter at least 10 digits" }); return; }
 
     if (editingId) {
       updateCustomer(editingId, {
@@ -629,7 +633,7 @@ export default function ManageCustomersPage() {
 
                     <div className="space-y-1">
                       <Label>First Name *</Label>
-                      <Input value={form.firstName} onChange={(e: any) => setForm({ ...form, firstName: e.target.value })} placeholder="First name" />
+                      <Input value={form.firstName} onChange={(e: any) => setForm({ ...form, firstName: e.target.value })} placeholder="First name" invalid={formTried && !form.firstName.trim()} />
                     </div>
 
                     <div className="space-y-1">
@@ -639,7 +643,7 @@ export default function ManageCustomersPage() {
 
                     <div className="space-y-1">
                       <Label>Mobile *</Label>
-                      <Input value={form.mobile} onChange={(e: any) => setForm({ ...form, mobile: e.target.value })} placeholder="+91 98765 43210" />
+                      <Input value={form.mobile} onChange={(e: any) => setForm({ ...form, mobile: e.target.value })} placeholder="+91 98765 43210" invalid={formTried && !isValidPhone(form.mobile)} />
                     </div>
 
                     <div className="space-y-1">
@@ -692,7 +696,7 @@ export default function ManageCustomersPage() {
 
                   <div className="mt-4 flex items-center justify-end gap-2">
                     <Button variant="outline" size="md" onClick={resetForm}>Cancel</Button>
-                    <Button size="md" onClick={handleSave} disabled={!form.firstName.trim() || !form.mobile.trim()}>
+                    <Button size="md" onClick={handleSave}> 
                       {editingId ? "Update Customer" : "Save Customer"}
                     </Button>
                   </div>

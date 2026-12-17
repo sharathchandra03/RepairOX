@@ -258,7 +258,7 @@ export interface RecordItemReturnInput {
 
 /* ─── Row <-> App Model Mappers ──────────────────────────────────────── */
 
-function rowToTicket(r: any): Ticket {
+export function rowToTicket(r: any): Ticket {
   // devices column stores both device records and metadata (customerType, GST fields)
   const rawDevices = r.devices ?? {};
   const isLegacyArray = Array.isArray(rawDevices);
@@ -400,7 +400,7 @@ function ticketToRow(t: Ticket): Record<string, unknown> {
   };
 }
 
-function rowToInvoice(r: any): Invoice {
+export function rowToInvoice(r: any): Invoice {
   // devices column stores both device records and metadata
   const rawDevices = r.devices ?? {};
   const isLegacyArray = Array.isArray(rawDevices);
@@ -3971,6 +3971,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const updatedDevices = preTicket.devices?.map((d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, status: "used" as const })) }));
       const updatedParts = preTicket.parts?.map((p) => ({ ...p, status: "used" as const }));
       await db.from("tickets").update({ parts: updatedParts ?? [], devices: updatedDevices ?? [] }).eq("id", ticketId);
+      // Usage log: record what this ticket used (parts and services), by item, for reports. Server-side and idempotent;
+      // a failure here never blocks the ticket.
+      {
+        const { error: usageErr } = await db.rpc("inv_usage_log_ticket", { p_ticket_id: ticketId });
+        if (usageErr) console.error("[store] inv_usage_log_ticket failed:", usageErr.message);
+      }
       // Create stock movements.
       for (const [i, part] of partsToDeduct.entries()) {
         await db.from("stock_movements").insert(withStore(stockMovementToRow({

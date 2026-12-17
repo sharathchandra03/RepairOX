@@ -1,6 +1,7 @@
 "use client";
 /* Pay-from accounts (bank, cash, UPI, card): balances, add / edit / deactivate, and a statement per account.
    Balance = opening balance − supplier payments made from it + supplier refunds received into it. */
+import { requireFields } from "@/lib/form-validation";
 import { useMemo, useState } from "react";
 import { Landmark, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,7 @@ export function AccountsPanel({ canManage }: { canManage: boolean }) {
 
   async function save() {
     if (!edit) return;
+    if (!requireFields([["Account name", !edit.name.trim()]])) return;
     setSaving(true);
     try {
       const a = await saveAccount({ id: edit.id, name: edit.name, kind: edit.kind, detail: edit.detail.trim(), openingBalance: Number(edit.openingBalance) || 0, active: edit.active });
@@ -59,7 +61,7 @@ export function AccountsPanel({ canManage }: { canManage: boolean }) {
       <InvTable fill columns={cols} rows={accounts} rowKey={(a) => a.id} onRowClick={(a) => setView(a)} itemLabel="account" emptyTitle="No accounts yet" emptyHint="Add your bank account or cash box so payments say where the money came from." />
 
       <RoxCenteredForm open={!!edit} onClose={() => setEdit(null)} icon={Landmark} width="max-w-lg" title={edit?.id ? "Edit account" : "Add account"} subtitle="A bank account, cash box, UPI wallet or card used to pay suppliers."
-        footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setEdit(null)} disabled={saving}>Cancel</Button><Button onClick={save} loading={saving} disabled={saving || !edit?.name.trim()}>Save account</Button></div>}>
+        footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setEdit(null)} disabled={saving}>Cancel</Button><Button onClick={save} loading={saving} disabled={saving}>Save account</Button></div>}>
         {edit && (
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label>Account name *</Label><Input className="mt-1.5" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="e.g. HDFC current account" /></div>

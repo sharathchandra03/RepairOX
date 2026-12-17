@@ -170,6 +170,28 @@ type WizardDevice = {
   status?: TicketStatus;
 };
 
+/** Mandatory-field check run before a ticket / estimate is created or saved. */
+type TicketIssue = { step: number; message: string; deviceIndex?: number };
+function validateTicketForm(data: WizardData): TicketIssue[] {
+  const issues: TicketIssue[] = [];
+  const c = data.customer;
+  if (!c.first.trim()) issues.push({ step: 2, message: "Customer first name is required." });
+  const digits = c.phone.replace(/\D/g, "");
+  if (!digits) issues.push({ step: 2, message: "Contact number is required." });
+  else if (digits.length < 10) issues.push({ step: 2, message: "Enter a valid 10-digit contact number." });
+  if (data.contactType === "business" && !c.company.trim()) issues.push({ step: 2, message: "Company / Organization is required for a business customer." });
+  const many = data.devices.length > 1;
+  data.devices.forEach((d, i) => {
+    const tag = many ? ` for device ${i + 1}` : "";
+    if (!d.device.brand.trim()) issues.push({ step: 4, deviceIndex: i, message: `Brand is required${tag}.` });
+    if (!d.device.model.trim()) issues.push({ step: 4, deviceIndex: i, message: `Model is required${tag}.` });
+    if (!d.job.issue.trim()) issues.push({ step: 4, deviceIndex: i, message: `Issue is required${tag}.` });
+  });
+  return issues;
+}
+/** Turns on red highlighting of empty mandatory fields after a failed save. */
+const TicketErrorsContext = React.createContext(false);
+function ReqStar() { return <span className="rox-req text-rose-500"> *</span>; }
 function createWizardDevice(category?: string): WizardDevice {
   return {
     id: `wd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -775,7 +797,18 @@ function NewTicketWizard() {
     }
   };
   const formInvalidRef = useRef(false);
+  const [showSaveErrors, setShowSaveErrors] = useState(false);
   const handleSaveInner = async () => {
+    const issues = validateTicketForm(data);
+    if (issues.length > 0) {
+      const first = issues[0];
+      setShowSaveErrors(true);
+      setData((prev) => ({ ...prev, activeDeviceIndex: first.deviceIndex ?? prev.activeDeviceIndex }));
+      setStep(first.step);
+      toast.error("Please fill the mandatory fields", { description: issues.map((i) => i.message).join(" ") });
+      formInvalidRef.current = true;
+      return;
+    }
     if (!isEdit) {
       const missing = data.devices.findIndex((d) => qcPendingCount(qcCfg, d) > 0);
       if (missing >= 0) {
@@ -1317,7 +1350,7 @@ function NewTicketWizard() {
   }
 
   return (
-    <>
+    <TicketErrorsContext.Provider value={showSaveErrors}>
       <WizardShell
         step={step}
         onBack={back}
@@ -1501,7 +1534,7 @@ function NewTicketWizard() {
         title="Add Contact"
         description="Capture a prospect's details - no ticket or invoice needed yet"
       />
-    </>
+    </TicketErrorsContext.Provider>
   );
 }
 
@@ -1849,6 +1882,7 @@ function AddTicketOptionDialog({
 
 /* ---------------- Step 4: Device & Job Details ---------------- */
 function DeviceForm({ data, setData, onNext, isEdit, after }: any) {
+  const showErr = React.useContext(TicketErrorsContext);
   const { brands, deviceModels, addBrand, addDeviceModel, assignedByOptions, addAssignedByOption, assignedToOptions, addAssignedToOption } = useStore();
   // "+ Add Person" is gated on permission to manage the Assigned By/To master
   // (the Settings › Tickets list). Users without it can still select existing.
@@ -2218,8 +2252,9 @@ function DeviceForm({ data, setData, onNext, isEdit, after }: any) {
             </div>
             {/* Brand Combobox — scoped to the active device's category */}
             <div className="relative">
-              <Field label="Brand Name">
+              <Field label={<>Brand Name<ReqStar /></>}>
                 <Input
+                  invalid={showErr && !brandQuery.trim()}
                   value={brandQuery}
                   onChange={(e: any) => {
                     setBrandQuery(e.target.value);
@@ -2268,8 +2303,9 @@ function DeviceForm({ data, setData, onNext, isEdit, after }: any) {
 
             {/* Model Combobox — disabled until a valid brand is selected */}
             <div className="relative">
-              <Field label="Model">
+              <Field label={<>Model<ReqStar /></>}>
                 <Input
+                  invalid={showErr && !modelQuery.trim()}
                   value={modelQuery}
                   onChange={(e: any) => {
                     setModelQuery(e.target.value);
@@ -2724,7 +2760,7 @@ function JobDetailsForm({ data, setData, qcPending = 0, qcTotal = 0, onOpenQC }:
       {/* Row 1: Issue (wide) | Problem Description | Internal Notes
           Row 2: User Accessories (half) | Estimate (half) */}
       <div className="grid grid-cols-1 gap-x-3 gap-y-3 md:grid-cols-4">
-        <Field label="Issue" className="md:col-span-2">
+        <Field label={<>Issue<ReqStar /></>} className="md:col-span-2">
           <IssueSelector
             value={j.issue}
             onChange={(v) => set("issue", v)}
@@ -3377,6 +3413,7 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
    fields (data.customer / data.customerId / data.contactType / data.gstNumber),
    so merging keeps the data model unchanged and persists once on Continue. */
 function CustomerStep({ data, setData, onNext, isEdit }: any) {
+  const showErr = React.useContext(TicketErrorsContext);
   const { customers, customerGroups, addCustomer, updateCustomer } = useStore();
   const { contacts, leads } = useLeads();
   const [q, setQ] = useState("");
@@ -3701,10 +3738,11 @@ function CustomerStep({ data, setData, onNext, isEdit }: any) {
           subtitle="Who the ticket is for"
         >
           <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2">
-            <Field label="First Name"><Input value={c.first} onChange={(e: any) => set("first", e.target.value)} placeholder="Rahul" /></Field>
+            <Field label={<>First Name<ReqStar /></>}><Input invalid={showErr && !c.first.trim()} value={c.first} onChange={(e: any) => set("first", e.target.value)} placeholder="Rahul" /></Field>
             <Field label="Last Name"><Input value={c.last} onChange={(e: any) => set("last", e.target.value)} placeholder="Kapoor" /></Field>
-            <Field label={hasLinkedCustomer ? "Contact Number (locked)" : "Contact Number"}>
+            <Field label={<>{hasLinkedCustomer ? "Contact Number (locked)" : "Contact Number"}<ReqStar /></>}>
               <Input
+                invalid={showErr && c.phone.replace(/\D/g, "").length < 10}
                 value={c.phone}
                 onChange={(e: any) => set("phone", e.target.value)}
                 iconLeft={<Phone className="h-4 w-4" />}
@@ -3722,7 +3760,7 @@ function CustomerStep({ data, setData, onNext, isEdit }: any) {
               <Field label="E-mail ID"><Input value={c.email} onChange={(e: any) => set("email", e.target.value)} iconLeft={<Mail className="h-4 w-4" />} placeholder="rahul@email.com" /></Field>
             </div>
             {data.contactType === "business" && (
-              <Field label="Company / Organization"><Input value={c.company} onChange={(e: any) => set("company", e.target.value)} iconLeft={<Building2 className="h-4 w-4" />} placeholder="Company name" /></Field>
+              <Field label={<>Company / Organization<ReqStar /></>}><Input invalid={showErr && !c.company.trim()} value={c.company} onChange={(e: any) => set("company", e.target.value)} iconLeft={<Building2 className="h-4 w-4" />} placeholder="Company name" /></Field>
             )}
           </div>
         </CustomerPanel>

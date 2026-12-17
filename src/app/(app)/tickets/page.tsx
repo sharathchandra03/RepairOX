@@ -27,10 +27,11 @@ import { ScrollHint } from "@/components/common/scroll-hint";
 import { StoreMultiSelect, matchesStoreSelection } from "@/components/common/store-multi-select";
 import { EmptyStateCharacter } from "@/components/common/empty-state-character";
 import { TicketActionsMenu, type TicketAction } from "@/components/tickets/ticket-actions-menu";
+import { ShareDocumentDialog } from "@/components/common/share-document-dialog";
 import { DueDateCell } from "@/components/tickets/due-date-cell";
 import {
   TransferTicketDrawer, CommentDrawer,
-  CheckoutDrawer, EmailReceiptDrawer, WhatsAppReceiptDrawer, PrintDrawer,
+  CheckoutDrawer, PrintDrawer,
 } from "@/components/tickets/ticket-drawers";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ModalPortal } from "@/components/ui/modal-portal";
@@ -1432,8 +1433,9 @@ export default function TicketsPage() {
       <TransferTicketDrawer open={activeDrawer === "transfer"} onClose={closeDrawer} ticket={activeTicket} />
       <CommentDrawer open={activeDrawer === "comment"} onClose={closeDrawer} ticket={activeTicket} />
       <CheckoutDrawer open={activeDrawer === "checkout"} onClose={closeDrawer} ticket={activeTicket} />
-      <EmailReceiptDrawer open={activeDrawer === "email-receipt"} onClose={closeDrawer} ticket={activeTicket} />
-      <WhatsAppReceiptDrawer open={activeDrawer === "whatsapp-receipt"} onClose={closeDrawer} ticket={activeTicket} />
+      {activeTicket && (activeDrawer === "email-receipt" || activeDrawer === "whatsapp-receipt") && (
+        <ShareDocumentDialog open onClose={closeDrawer} type="ticket" id={activeTicket.id} initialChannel={activeDrawer === "email-receipt" ? "email" : "whatsapp"} />
+      )}
       <PrintDrawer open={activeDrawer === "print"} onClose={closeDrawer} ticket={activeTicket} />
 
       {/* Push to Invoice — device-selection popup. The user picks WHICH devices

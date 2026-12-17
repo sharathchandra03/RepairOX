@@ -59,6 +59,7 @@
     "jszip": "^3.10.1",
     "lucide-react": "0.424.0",
     "next": "14.2.5",
+    "nodemailer": "^6.10.1",
     "ogl": "^1.0.11",
     "pg": "^8.23.0",
     "react": "18.3.1",
@@ -71,6 +72,7 @@
   },
   "devDependencies": {
     "@types/node": "20.14.10",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",
     "autoprefixer": "10.4.19",

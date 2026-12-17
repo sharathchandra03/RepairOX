@@ -34,6 +34,7 @@ import { useQuotations } from "@/lib/quotations-context";
 import { CustomerPicker } from "@/components/common/customer-picker";
 import { AddCustomerModal } from "@/components/common/add-customer-modal";
 import { buildStoreInfo, getQuotationPrintUrl } from "@/lib/print-utils";
+import { useShareLink } from "@/components/common/share-document-dialog";
 import { sendQuotationOnWhatsApp } from "@/lib/quotation-send";
 import type { Customer } from "@/lib/customer-data";
 import type { DeviceSelection } from "@/components/leads/lead-form-fields";
@@ -54,6 +55,7 @@ export function QuickQuotationFlow({
   const { can } = usePermissions();
   const session = useSession();
   const { settings } = useStoreSettings();
+  const shareLink = useShareLink();
   const { activeStoreId } = useStoreContext();
   const { customers } = useStore();
   const { createQuotation, sendQuotation } = useQuotations();
@@ -101,7 +103,7 @@ export function QuickQuotationFlow({
 
   const persistDraft = async (): Promise<Quotation | null> => {
     const v = validateQuotationForGenerate(draft);
-    if (!v.ok) { toast.error("Can't generate quotation", { description: v.errors[0] }); return null; }
+    if (!v.ok) { toast.error("Please fill the mandatory fields", { description: v.errors.join(" ") }); return null; }
     if (created) return created;
     const q = await createQuotation({ ...draft, source: "standalone", leadId: "", leadNo: "" });
     if (q) setCreated(q);
@@ -124,13 +126,13 @@ export function QuickQuotationFlow({
     if (!q) { setSaving(false); return; }
     const sent = await sendQuotation(q.id);
     const sentQ = { ...q, sentAt: q.sentAt || new Date().toISOString() } as Quotation;
-    const res = await sendQuotationOnWhatsApp(sentQ, settings);
+    const res = await sendQuotationOnWhatsApp(sentQ, settings, { getLink: () => shareLink("quotation", q.id) });
     setSaving(false);
     if (sent) {
       if (res.noPhone) {
         toast.success("Quotation ready", { description: `${q.quotationNo} saved${res.pdfDownloaded ? " (PDF downloaded)" : ""}. Add a phone number to send on WhatsApp.` });
       } else {
-        toast.success("Opening WhatsApp", { description: `${q.quotationNo} — PDF downloaded, attach it in the chat.` });
+        toast.success("Opening WhatsApp", { description: res.linked ? `${q.quotationNo} — the message has a link the customer can open.` : `${q.quotationNo} — PDF downloaded, attach it in the chat.` });
       }
       onClose();
     }

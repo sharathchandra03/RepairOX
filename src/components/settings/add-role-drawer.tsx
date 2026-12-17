@@ -1,5 +1,6 @@
 "use client";
 
+import { requireFields } from "@/lib/form-validation";
 import { useState } from "react";
 import { Plus, ShieldPlus } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
@@ -24,11 +25,13 @@ export function AddRoleDrawer({
   onCreate: (input: { label: string; summary: string; workspaces: WorkspaceId[] }) => void;
 }) {
   const [label, setLabel] = useState("");
+  const [tried, setTried] = useState(false);
   const [summary, setSummary] = useState("");
   const [workspaces, setWorkspaces] = useState<WorkspaceId[]>(WORKSPACES.map((w) => w.id));
 
   function reset() {
     setLabel("");
+    setTried(false);
     setSummary("");
     setWorkspaces(WORKSPACES.map((w) => w.id));
   }
@@ -38,7 +41,8 @@ export function AddRoleDrawer({
   }
 
   function submit() {
-    if (!label.trim()) return;
+    setTried(true);
+    if (!requireFields([["Role name", !label.trim()]])) return;
     onCreate({ label: label.trim(), summary: summary.trim(), workspaces });
     reset();
   }
@@ -51,7 +55,7 @@ export function AddRoleDrawer({
       title="Add Role"
       subtitle="Define a new role — you'll grant its exact permissions next"
       footer={
-        <Button className="w-full gap-1.5" disabled={!label.trim()} onClick={submit}>
+        <Button className="w-full gap-1.5" onClick={submit}>
           <Plus className="h-4 w-4" /> Create role &amp; open permissions
         </Button>
       }
@@ -65,6 +69,7 @@ export function AddRoleDrawer({
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="e.g. Store Auditor"
+            invalid={tried && !label.trim()}
           />
         </div>
 

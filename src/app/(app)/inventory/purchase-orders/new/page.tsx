@@ -218,6 +218,10 @@ export default function PurchaseOrderEditorPage() {
       toast.error(!vendorName ? "Choose a supplier" : lines.length === 0 ? "Add at least one item" : "Each line needs a whole quantity above 0");
       return;
     }
+    if (send) {
+      const missing = [!title.trim() && "Title", !delivery.trim() && "Deliver to"].filter(Boolean) as string[];
+      if (missing.length) { toast.error("Please fill the mandatory fields", { description: missing.join(", ") }); return; }
+    }
     setSaving(true);
     try {
       const data: InvDoc["data"] = {

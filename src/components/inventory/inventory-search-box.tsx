@@ -1,4 +1,5 @@
 "use client";
+import { useAnimatedPlaceholder } from "@/hooks/use-animated-placeholder";
 
 /* ──────────────────────────────────────────────────────────────────────────
    RepairOX — shared Inventory live-search control.
@@ -70,6 +71,23 @@ export function InventorySearchBox({
   const { itemSuppliers, serials } = useInventoryOps();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [focused, setFocused] = useState(false);
+  // Hint words: the searchable fields, then a few REAL item names from this store's inventory.
+  const placeholderWords = useMemo(() => {
+    const names: string[] = [];
+    for (const it of inventory) {
+      const n = (it.name ?? "").trim();
+      if (n && n.length <= 32 && !names.includes(n)) names.push(n);
+      if (names.length >= 4) break;
+    }
+    return ["item name", "SKU", "category", ...names];
+  }, [inventory]);
+  // Shared animated placeholder: "Search by " + cycling real searchable fields.
+  const animatedPlaceholder = useAnimatedPlaceholder({
+    prefix: "Search by ",
+    words: placeholderWords,
+    paused: focused || q.length > 0,
+  });
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Pick a result: notify the caller, then (by default) clear the query so the
@@ -225,13 +243,13 @@ export function InventorySearchBox({
                       className="flex w-full items-center gap-3 border-b border-border px-3 py-2.5 text-left transition last:border-0 hover:bg-indigo-50/50"
                     >
                       {/* Kind-differentiating icon: Part = blue Package,
-                          Repair Service / Labour = amber Wrench. */}
+                          Service = amber Wrench. */}
                       <span
                         className={cn(
                           "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
                           isService ? "bg-amber-100 text-amber-600" : "bg-[#EEF1FD] text-[#4361EE]",
                         )}
-                        title={isService ? "Repair Service / Labour" : "Part / Product"}
+                        title={isService ? "Service" : "Part / Product"}
                       >
                         {isService ? <Wrench className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
                       </span>
@@ -320,7 +338,10 @@ export function InventorySearchBox({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={placeholder}
+          placeholder={animatedPlaceholder}
+          aria-label={placeholder}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           autoFocus={autoFocus}
           className={cn("min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] outline-none placeholder:text-muted-foreground focus:ring-0 focus-visible:shadow-none focus-visible:ring-0 focus-visible:outline-none", compact ? "h-6" : "h-8 text-sm")}
         />

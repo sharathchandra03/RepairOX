@@ -431,6 +431,7 @@ export function validateQuotationForGenerate(draft: QuotationDraft): QuotationVa
   const errors: string[] = [];
   if (!draft.customerName?.trim()) errors.push("Customer name is required.");
   if (!draft.phone?.trim()) errors.push("Customer phone is required.");
+  else if (draft.phone.replace(/\D/g, "").length < 10) errors.push("Enter a valid customer phone (at least 10 digits).");
   if (!draft.device?.trim() && !draft.issue?.trim() && (draft.items?.length ?? 0) === 0) {
     errors.push("Add a device, service or quoted item.");
   }

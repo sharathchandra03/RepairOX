@@ -1,5 +1,6 @@
 "use client";
 
+import { requireFields } from "@/lib/form-validation";
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Edit2, Archive, ArchiveRestore, Trash2, X, ArrowUp, ArrowDown, Tag, Users } from "lucide-react";
@@ -68,7 +69,7 @@ export default function CustomerGroupsPage() {
   };
 
   const handleSave = () => {
-    if (!form.name.trim()) return;
+    if (!requireFields([["Group name", !form.name.trim()]])) return;
     if (editingId) {
       updateCustomerGroup(editingId, { name: form.name.trim(), description: form.description.trim(), color: form.color });
     } else {
@@ -143,7 +144,7 @@ export default function CustomerGroupsPage() {
               </div>
               <div className="mt-4 flex items-center justify-end gap-2">
                 <Button variant="outline" size="md" onClick={resetForm}>Cancel</Button>
-                <Button size="md" onClick={handleSave} disabled={!form.name.trim()}>
+                <Button size="md" onClick={handleSave} >
                   {editingId ? "Update Group" : "Create Group"}
                 </Button>
               </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { requireFields } from "@/lib/form-validation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, Pencil, Trash2, Laptop, Trash, CheckSquare, Square, ChevronRight, Wrench } from "lucide-react";
 import { cn, formatINR } from "@/lib/utils";
@@ -375,7 +376,7 @@ function ModelDrawer({
       footer={
         <div className="flex justify-start gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" disabled={!form.name.trim()} onClick={() => onSave({
+          <Button size="sm" onClick={() => { if (!requireFields([["Model name", !form.name.trim()]])) return; onSave({
             name: form.name.trim(),
             year: parseInt(form.year, 10) || new Date().getFullYear(),
             modelYear: parseInt(form.year, 10) || undefined,
@@ -385,7 +386,7 @@ function ModelDrawer({
             displaySize: form.displaySize || undefined,
             status: form.status as PriceListModel["status"],
             imageUrl: form.imageUrl || undefined,
-          })}>
+          }); }}>
             {model ? "Save Changes" : "Create Model"}
           </Button>
         </div>

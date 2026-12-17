@@ -1550,8 +1550,8 @@ export default function TicketDetailPage() {
           email: ticket.email || "", address: ticket.address || "",
         }}
         fields={[
-          { key: "customer", label: "Customer Name", type: "text" },
-          { key: "phone", label: "Phone Number", type: "text" },
+          { key: "customer", label: "Customer Name", type: "text", required: true },
+          { key: "phone", label: "Phone Number", type: "text", required: true },
           { key: "email", label: "Email", type: "text" },
           { key: "company", label: "Company / Organization", type: "text" },
           { key: "address", label: "Address", type: "textarea", rows: 2 },

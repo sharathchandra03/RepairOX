@@ -318,8 +318,8 @@ export default function ViewLeadPage() {
     customer: {
       title: "Edit Customer & Contact", icon: User,
       fields: [
-        { key: "name", label: "Name", type: "text" },
-        { key: "number", label: "Phone", type: "text" },
+        { key: "name", label: "Name", type: "text", required: true },
+        { key: "number", label: "Phone", type: "text", required: true },
         { key: "email", label: "Email", type: "text" },
         { key: "alternateNumber", label: "Alternate Number", type: "text" },
         { key: "location", label: "Location", type: "text" },

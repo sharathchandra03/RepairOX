@@ -1092,10 +1092,12 @@ function FlowInner({ onClose, editLead, onSaved, prefill }: { onClose: () => voi
     // NOT-QUALIFIED gate: a reason is mandatory before saving. Jump to Device &
     // Issue (step 3) where the qualification pill + reason field now live.
     if (qualificationReasonMissing) {
+      toast.error("Please fill the mandatory fields", { description: "Why is this lead not qualified?" });
       goToStage(3);
       return;
     }
     if (!validation.ok) {
+      toast.error("Please fill the mandatory fields", { description: Object.values(validation.errors).filter(Boolean).join(" ") });
       // Jump to the step holding the first problem (the stepper stays free-form).
       const e = validation.errors;
       goToStage(

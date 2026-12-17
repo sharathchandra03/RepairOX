@@ -37,6 +37,7 @@ import { useQuotations } from "@/lib/quotations-context";
 import { useLeads } from "@/lib/leads-context";
 import { getQuotationPrintUrl } from "@/lib/print-utils";
 import { useStoreSettings } from "@/lib/store-settings";
+import { useShareLink } from "@/components/common/share-document-dialog";
 import { sendQuotationOnWhatsApp } from "@/lib/quotation-send";
 import {
   QUOTATION_STATUS_LABEL, quotationStatusTone, quotationSourceTone,
@@ -77,6 +78,7 @@ export default function QuotationsPage() {
   const session = useSession();
   const { isAllShops, stores, getStore } = useStoreContext();
   const { settings } = useStoreSettings();
+  const shareLink = useShareLink();
   const { quotations, hydrated, sendQuotation, deleteQuotation } = useQuotations();
   const { viewAsReadOnly, viewAsAgentId, currentUserIsSalesAgent } = useLeads();
 
@@ -95,13 +97,13 @@ export default function QuotationsPage() {
   const handleSend = async (q: Quotation) => {
     setSendingId(q.id);
     const ok = await sendQuotation(q.id);
-    const res = await sendQuotationOnWhatsApp({ ...q, sentAt: q.sentAt || new Date().toISOString() }, settings);
+    const res = await sendQuotationOnWhatsApp({ ...q, sentAt: q.sentAt || new Date().toISOString() }, settings, { getLink: () => shareLink("quotation", q.id) });
     setSendingId(null);
     if (ok) {
       if (res.noPhone) {
         toast.success("Quotation ready", { description: `${q.quotationNo} saved${res.pdfDownloaded ? " (PDF downloaded)" : ""}. Add a phone number to send on WhatsApp.` });
       } else {
-        toast.success("Opening WhatsApp", { description: `${q.quotationNo} — PDF downloaded, attach it in the chat.` });
+        toast.success("Opening WhatsApp", { description: res.linked ? `${q.quotationNo} — the message has a link the customer can open.` : `${q.quotationNo} — PDF downloaded, attach it in the chat.` });
       }
     }
   };

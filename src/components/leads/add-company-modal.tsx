@@ -453,6 +453,10 @@ export function AddCompanyModal({
   /* ── Save Handler ── */
   const handleSave = async (draft = false) => {
     setTouched({ companyName: true, gst: true, pan: true, website: true });
+    if (!companyName.trim()) {
+      setToast("Please fill the mandatory fields: Company name");
+      return;
+    }
     if (!canSubmit) return;
     setSaving(true);
     try {

@@ -1,4 +1,5 @@
 "use client";
+import { requireFields } from "@/lib/form-validation";
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check } from "lucide-react";
@@ -218,7 +219,7 @@ export function ProblemSheet({ t, open, onClose }: { t: NinjaTrip; open: boolean
   const [busy, setBusy] = useState(false);
   const p = useMemo(() => PROBLEMS.find((x) => x.id === pid), [pid]);
   async function go() {
-    if (!p) return;
+    if (!requireFields([["Problem type", !p], ["Note (required for Other)", !!p && p.id === "other" && !note.trim()]]) || !p) return;
     setBusy(true);
     const ok = await reportProblem(t, p.id, p.label, note, p.status);
     setBusy(false);
@@ -251,6 +252,7 @@ export function RejectSheet({ t, open, onClose }: { t: NinjaTrip; open: boolean;
   const [busy, setBusy] = useState(false);
   const reason = r[0] === "Other" ? note.trim() : [r[0], note.trim()].filter(Boolean).join(" — ");
   async function go() {
+    if (!requireFields([["Reason for rejecting", !reason]])) return;
     setBusy(true);
     const ok = await reject(t, reason);
     setBusy(false);

@@ -1,5 +1,6 @@
 "use client";
 
+import { requireFields } from "@/lib/form-validation";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -123,6 +124,19 @@ export default function CampaignsPage() {
 }
 
 function CreateCampaignForm({ onClose }: { onClose: () => void }) {
+  const [f, setF] = useState({ name: "", budget: "", start: "", utmCampaign: "", utmSource: "", utmMedium: "" });
+  const [tried, setTried] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const miss = (k: keyof typeof f) => tried && !f[k].trim();
+  /** Draft may stay lenient; a full save needs every field marked *. */
+  const saveFull = () => {
+    setTried(true);
+    if (!requireFields([
+      ["Campaign name", !f.name.trim()], ["Estimated budget", !f.budget.trim()], ["Start date", !f.start],
+      ["UTM campaign", !f.utmCampaign.trim()], ["UTM source", !f.utmSource.trim()], ["UTM medium", !f.utmMedium.trim()],
+    ])) return;
+    onClose();
+  };
   return (
     <ModalPortal>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[9998] bg-foreground/40" onClick={onClose} />
@@ -140,14 +154,14 @@ function CreateCampaignForm({ onClose }: { onClose: () => void }) {
           <section>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">General Information</p>
             <div className="space-y-3">
-              <div className="space-y-1.5"><Label>Campaign Name <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. Google Ads — Fleet Repair" /></div>
+              <div className="space-y-1.5"><Label>Campaign Name <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. Google Ads — Fleet Repair" value={f.name} onChange={set("name")} invalid={miss("name")} /></div>
               <div className="space-y-1.5"><Label>Description</Label><textarea className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-[#4361EE] focus:ring-2 focus:ring-[#4361EE]/10 transition resize-none h-20" placeholder="Campaign objectives and notes..." /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>Estimated Budget <span className="rox-req text-rose-500">*</span></Label><div className="flex"><span className="flex h-9 items-center rounded-l-xl border border-r-0 border-border bg-muted px-2.5 text-[12px] font-medium text-zinc-600">INR</span><Input type="number" placeholder="0" className="rounded-l-none" /></div></div>
+                <div className="space-y-1.5"><Label>Estimated Budget <span className="rox-req text-rose-500">*</span></Label><div className="flex"><span className="flex h-9 items-center rounded-l-xl border border-r-0 border-border bg-muted px-2.5 text-[12px] font-medium text-zinc-600">INR</span><Input type="number" placeholder="0" className="rounded-l-none" value={f.budget} onChange={set("budget")} invalid={miss("budget")} /></div></div>
                 <div className="space-y-1.5"><Label>Actual Expense</Label><div className="flex"><span className="flex h-9 items-center rounded-l-xl border border-r-0 border-border bg-muted px-2.5 text-[12px] font-medium text-zinc-600">INR</span><Input type="number" placeholder="0" className="rounded-l-none" /></div></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>Start Date <span className="rox-req text-rose-500">*</span></Label><Input type="date" /></div>
+                <div className="space-y-1.5"><Label>Start Date <span className="rox-req text-rose-500">*</span></Label><Input type="date" value={f.start} onChange={set("start")} invalid={miss("start")} /></div>
                 <div className="space-y-1.5"><Label>End Date</Label><Input type="date" /></div>
               </div>
             </div>
@@ -158,11 +172,11 @@ function CreateCampaignForm({ onClose }: { onClose: () => void }) {
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">UTM Information</p>
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>UTM Campaign <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. summer_sale" /></div>
-                <div className="space-y-1.5"><Label>UTM Source <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. google" /></div>
+                <div className="space-y-1.5"><Label>UTM Campaign <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. summer_sale" value={f.utmCampaign} onChange={set("utmCampaign")} invalid={miss("utmCampaign")} /></div>
+                <div className="space-y-1.5"><Label>UTM Source <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. google" value={f.utmSource} onChange={set("utmSource")} invalid={miss("utmSource")} /></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>UTM Medium <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. cpc" /></div>
+                <div className="space-y-1.5"><Label>UTM Medium <span className="rox-req text-rose-500">*</span></Label><Input placeholder="e.g. cpc" value={f.utmMedium} onChange={set("utmMedium")} invalid={miss("utmMedium")} /></div>
                 <div className="space-y-1.5"><Label>UTM Content</Label><Input placeholder="e.g. cta_top" /></div>
               </div>
               <div className="space-y-1.5"><Label>UTM Term</Label><Input placeholder="e.g. crm+software" /></div>
@@ -172,7 +186,7 @@ function CreateCampaignForm({ onClose }: { onClose: () => void }) {
         <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-4">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button variant="outline" onClick={onClose}>Save as Draft</Button>
-          <Button onClick={onClose}>Save & Add Activity</Button>
+          <Button onClick={saveFull}>Save & Add Activity</Button>
         </div>
       </motion.aside>
     </ModalPortal>

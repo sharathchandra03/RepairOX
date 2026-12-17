@@ -17,6 +17,7 @@
    notifications" without a server.
    ────────────────────────────────────────────────────────────────────────── */
 
+import { displayId, humanizeIds } from "@/lib/display-id-core";
 import { useSyncExternalStore } from "react";
 import { demoKey } from "@/lib/demo-mode";
 
@@ -184,12 +185,12 @@ export function notify(input: NotificationInput): AppNotification {
     id: `ntf-${Date.now()}-${(_counter++).toString(36)}`,
     ts: input.ts ?? Date.now(),
     kind: input.kind,
-    title: input.title,
-    body: input.body,
+    title: humanizeIds(input.title),
+    body: humanizeIds(input.body),
     recipientId: input.recipientId,
     recipientRole: input.recipientRole,
     href: input.href,
-    reference: input.reference,
+    reference: input.reference ? displayId(input.reference) : input.reference,
     followUpId: input.followUpId,
     dedupeKey: input.dedupeKey,
     read: false,

@@ -12,7 +12,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
    global admin — they operate within their assigned store via their granted
    permissions + store scope, exactly like every other role. This list mirrors
    the DB `is_admin()` function (migration 0035); the two MUST stay in sync. */
-const ADMIN_ROLES = [
+export const ADMIN_ROLES = [
   "master_shop_owner",
   "platform_owner",
   "developer_admin",

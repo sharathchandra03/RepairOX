@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplayId } from "@/lib/display-id";
 import {
   Plus, Pencil, Trash2, Wallet, Printer, Share2, LogIn, LogOut,
   PackagePlus, PackageMinus, ArrowRightLeft, Settings2, CheckCircle2,
@@ -37,6 +38,7 @@ function iconFor(entry: ActivityEntry): React.ComponentType<{ className?: string
 
 /* ─── Single activity row ────────────────────────────────────────── */
 function ActivityRow({ entry, onClick }: { entry: ActivityEntry; onClick?: () => void }) {
+  const { displayId, humanizeIds } = useDisplayId();
   const Icon = iconFor(entry);
   const s = SEVERITY_STYLE[entry.severity];
   return (
@@ -52,11 +54,11 @@ function ActivityRow({ entry, onClick }: { entry: ActivityEntry; onClick?: () =>
           <span className="truncate text-[13px] font-semibold text-foreground">{entry.action}</span>
           {entry.reference && (
             <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
-              {entry.reference}
+              {displayId(entry.reference)}
             </span>
           )}
         </span>
-        <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{entry.description}</span>
+        <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{humanizeIds(entry.description)}</span>
         <span className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
           <span className="font-medium text-muted-foreground">{entry.actor}</span>
           {entry.branch && (
@@ -95,6 +97,7 @@ export function ActivityTimeline({ entries, onSelect }: { entries: ActivityEntry
 
 /* ─── Detail drawer ──────────────────────────────────────────────── */
 export function ActivityDetailDrawer({ entry, onClose }: { entry: ActivityEntry | null; onClose: () => void }) {
+  const { displayId, humanizeIds } = useDisplayId();
   const Icon = entry ? iconFor(entry) : Eye;
   const s = entry ? SEVERITY_STYLE[entry.severity] : SEVERITY_STYLE.neutral;
   return (
@@ -106,7 +109,7 @@ export function ActivityDetailDrawer({ entry, onClose }: { entry: ActivityEntry 
               <Icon className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-semibold">{entry.description}</p>
+              <p className="text-sm font-semibold">{humanizeIds(entry.description)}</p>
               <span className={cn("mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset", s.badge)}>
                 <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} /> {s.label}
               </span>
@@ -136,7 +139,7 @@ export function ActivityDetailDrawer({ entry, onClose }: { entry: ActivityEntry 
           <div className="rounded-xl border border-border divide-y divide-border px-4">
             <DetailRow label="Module">{entry.module}</DetailRow>
             {entry.entity && <DetailRow label="Entity">{entry.entity}</DetailRow>}
-            {entry.reference && <DetailRow label="Reference"><span className="font-mono text-[12px]">{entry.reference}</span></DetailRow>}
+            {entry.reference && <DetailRow label="Reference"><span className="font-mono text-[12px]">{displayId(entry.reference)}</span></DetailRow>}
             <DetailRow label="Performed by">{entry.actor}</DetailRow>
             {entry.role && <DetailRow label="Role">{entry.role}</DetailRow>}
             {entry.branch && <DetailRow label="Branch">{entry.branch}</DetailRow>}

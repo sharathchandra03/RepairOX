@@ -250,7 +250,10 @@ export function AssignLeadsDialog({ open, onClose }: { open: boolean; onClose: (
   const submit = async () => {
     if (savingRef.current) return;               // double-submit guard
     setTouched(true);
-    if (!valid) return;
+    if (!valid) {
+      toast.error("Please fill the mandatory fields", { description: Object.values(errors).join(" ") });
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     let claimed = false;

@@ -466,7 +466,7 @@ CLAIM PROCEDURE:
 /* ─── DB ↔ Client field mapping ──────────────────────────────────────── */
 
 // Maps DB snake_case columns → client camelCase fields.
-function dbRowToSettings(row: Record<string, unknown>): StoreSettings {
+export function dbRowToSettings(row: Record<string, unknown>): StoreSettings {
   return {
     logo: (row.logo as string) ?? DEFAULT_STORE_SETTINGS.logo,
     storeName: (row.store_name as string) ?? DEFAULT_STORE_SETTINGS.storeName,

@@ -10,6 +10,7 @@ import { AlertCircle } from 'lucide-react';
 import { usePermissions } from '@/lib/permissions-context';
 import { CAP, allow } from '@/lib/capabilities';
 import { toast } from '@/components/ui/toaster';
+import { requireFields, isValidPhone } from '@/lib/form-validation';
 import { useStore } from '@/lib/store';
 
 export interface AddCustomerModalProps {
@@ -91,6 +92,7 @@ export function AddCustomerModal({
     originBranchId: defaultData?.originBranchId,
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string>();
   const [confirmState, setConfirmState] = useState<ConfirmExistingState | null>(null);
 
@@ -115,6 +117,7 @@ export function AddCustomerModal({
         originBranchId: defaultData?.originBranchId,
       });
       setError(undefined);
+      setAttempted(false);
       setConfirmState(null);
     }
   }, [isOpen, defaultData]);
@@ -124,8 +127,18 @@ export function AddCustomerModal({
     setError(undefined);
     if (!canCreate) { setError("You don't have permission to create customers."); return; }
 
-    if (!formData.firstName.trim() || !formData.lastName.trim() || !formData.mobile.trim()) {
+    setAttempted(true);
+    if (!requireFields([
+      ['First name', !formData.firstName.trim()],
+      ['Last name', !formData.lastName.trim()],
+      ['Phone', !formData.mobile.trim()],
+    ])) {
       setError('First name, last name, and phone are required');
+      return;
+    }
+    if (!isValidPhone(formData.mobile)) {
+      toast.error('Please fill the mandatory fields', { description: 'Phone: enter at least 10 digits' });
+      setError('Enter a valid phone number (at least 10 digits)');
       return;
     }
 
@@ -239,6 +252,7 @@ export function AddCustomerModal({
               value={formData.firstName}
               onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
               placeholder="Rahul"
+              invalid={attempted && !formData.firstName.trim()}
               required
             />
           </div>
@@ -252,6 +266,7 @@ export function AddCustomerModal({
               value={formData.lastName}
               onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
               placeholder="Sharma"
+              invalid={attempted && !formData.lastName.trim()}
               required
             />
           </div>
@@ -266,6 +281,7 @@ export function AddCustomerModal({
                 value={formData.mobile}
                 onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
                 placeholder="+91 9876543210"
+                invalid={attempted && !isValidPhone(formData.mobile)}
                 required
               />
             </div>

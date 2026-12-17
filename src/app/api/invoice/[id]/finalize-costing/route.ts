@@ -209,5 +209,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (upErr) return NextResponse.json({ ok: false, error: upErr.message }, { status: 400 });
   }
 
-  return NextResponse.json({ ok: true, snapshotLines: costRows.length, consumed, marked });
+  // Usage log: what this invoice used (parts that really left stock, services in hours), per item. Idempotent;
+  // never blocks the sale. Ticket-linked invoices only add what the ticket did not already log.
+  let usageLogged = 0;
+  {
+    const { data: me } = await admin.from("staff").select("id").eq("auth_user_id", user.id).maybeSingle();
+    const { data: n, error: uErr } = await admin.rpc("inv_usage_log_invoice", { p_invoice_id: id, p_actor: (me as any)?.id ?? null });
+    if (uErr) console.error("[finalize-costing] inv_usage_log_invoice failed:", uErr.message);
+    else usageLogged = Number(n ?? 0);
+  }
+  return NextResponse.json({ ok: true, snapshotLines: costRows.length, consumed, marked, usageLogged });
 }

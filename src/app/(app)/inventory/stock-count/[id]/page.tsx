@@ -1,6 +1,7 @@
 "use client";
 /* View Stock Audit — full page (View-record standard). Counters enter quantities (optionally blind),
    a reviewer approves, and ONLY approval corrects stock. Rules: lib/stock-audit.ts, migration 0128. */
+import { requireFields } from "@/lib/form-validation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -301,10 +302,10 @@ export default function StockAuditPage() {
         width="max-w-md"
         footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setClosing(null)}>Back</Button>
           <Button variant={closing === "recount" ? "primary" : "destructive"} disabled={busy || (closing !== "recount" && !note.trim())}
-            onClick={() => run(async () => {
+            onClick={() => { if (closing !== "recount" && !requireFields([["Reason", !note.trim()]])) return; run(async () => {
               if (closing === "recount") return audit.requestRecount(doc, Object.fromEntries([...flags].map((f) => [f, note.trim()])));
               return audit.close(doc, closing === "reject" ? "rejected" : "cancelled", note);
-            }, () => { setClosing(null); setFlags(new Set()); })}>
+            }, () => { setClosing(null); setFlags(new Set()); }); }}>
             {closing === "recount" ? "Send for recount" : closing === "reject" ? "Reject audit" : "Cancel audit"}
           </Button></div>}
       >
@@ -332,7 +333,10 @@ function CountDialog({ line, hideSystem, blind, onClose, onSave }: {
   const diff = valid ? n - system : 0;
   const needReason = !blind && valid && diff !== 0;
   const can = valid && (!needReason || reason.trim() !== "") && !saving;
-  async function save() { if (!can) return; setSaving(true); try { await onSave(n, reason, note); } finally { setSaving(false); } }
+  async function save() {
+    if (saving) return;
+    if (!requireFields([["Counted quantity (whole number, 0 or more)", !valid], ["Reason for the difference", valid && needReason && !reason.trim()]])) return;
+    setSaving(true); try { await onSave(n, reason, note); } finally { setSaving(false); } }
   return (
     <RoxCenteredForm
       open={!!line}
@@ -341,7 +345,7 @@ function CountDialog({ line, hideSystem, blind, onClose, onSave }: {
       subtitle={line ? `Selected item · ${line.itemId}` : ""}
       icon={ScanLine}
       width="max-w-lg"
-      footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={!can}>{saving ? "Saving…" : "Save count"}</Button></div>}
+      footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save}>{saving ? "Saving…" : "Save count"}</Button></div>}
     >
       {line && (
         <div className="space-y-4">

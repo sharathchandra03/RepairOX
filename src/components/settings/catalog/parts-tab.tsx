@@ -1,5 +1,6 @@
 "use client";
 
+import { requireFields } from "@/lib/form-validation";
 import { useMemo, useState } from "react";
 import { Plus, Search, Pencil, Trash2, Wrench } from "lucide-react";
 import { cn, formatINR } from "@/lib/utils";
@@ -215,7 +216,7 @@ function PartDrawer({
       footer={
         <div className="flex justify-start gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" disabled={!partName.trim()} onClick={() => onSave({ partName: partName.trim(), partNumber, price, warranty, availability, imageUrl: imageUrl || undefined })}>
+          <Button size="sm" onClick={() => { if (!requireFields([["Part name", !partName.trim()]])) return; onSave({ partName: partName.trim(), partNumber, price, warranty, availability, imageUrl: imageUrl || undefined }); }}>
             {part ? "Save Changes" : "Create Part"}
           </Button>
         </div>

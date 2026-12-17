@@ -52,6 +52,8 @@ import {
   getWalkInDevices,
 } from "@/lib/mock-data";
 import { Plus, Trash2 } from "lucide-react";
+import { toast } from "@/components/ui/toaster";
+import { requireFields, isValidPhone } from "@/lib/form-validation";
 
 export function WalkInFormDrawer({
   open,
@@ -264,13 +266,23 @@ export function WalkInFormDrawer({
     setModelOpenIndex(null);
   }
 
+  const [saveAttempted, setSaveAttempted] = useState(false);
   function handleSave() {
     setError(null);
     const name = (form.customer || "").trim() || custQuery.trim();
-    if (!name) { setError("Customer name is required."); return; }
-    if (!(form.phone || "").trim()) { setError("Contact number is required."); return; }
-    if (form.type === "sales" && requireSalesPerson && !form.salesPersonId) {
-      setError("A marketing person must be assigned for a Marketing walk-in.");
+    setSaveAttempted(true);
+    const needSales = form.type === "sales" && requireSalesPerson && !form.salesPersonId;
+    if (!requireFields([
+      ["Customer name", !name],
+      ["Contact number", !(form.phone || "").trim()],
+      ["Marketing person", needSales],
+    ])) {
+      setError(!name ? "Customer name is required." : !(form.phone || "").trim() ? "Contact number is required." : "A marketing person must be assigned for a Marketing walk-in.");
+      return;
+    }
+    if (!isValidPhone(form.phone)) {
+      toast.error("Please fill the mandatory fields", { description: "Contact number: enter at least 10 digits" });
+      setError("Enter a valid contact number (at least 10 digits).");
       return;
     }
 
@@ -446,6 +458,7 @@ export function WalkInFormDrawer({
                   setCustOpen(true);
                 }}
                 onFocus={() => setCustOpen(true)}
+                invalid={saveAttempted && !((form.customer || "").trim() || custQuery.trim())}
               />
               {custOpen && custResults.length > 0 && (
                 <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-border bg-card shadow-lg">
@@ -512,6 +525,7 @@ export function WalkInFormDrawer({
                 iconLeft={<Phone className="h-4 w-4" />}
                 placeholder="Phone number"
                 onChange={(e: any) => set({ phone: e.target.value })}
+                invalid={saveAttempted && !isValidPhone(form.phone)}
               />
             </div>
             <div className="space-y-1">

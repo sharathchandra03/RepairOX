@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Plus, Upload, Receipt, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { requireFields } from "@/lib/form-validation";
 import { Input, Label, Textarea, NumericInput } from "@/components/ui/input";
 import { TimePicker } from "@/components/ui/time-picker";
 import { RSelect } from "@/components/ui/rselect";
@@ -141,10 +142,20 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const canSubmit = canSave && category && amount > 0 && description.trim() && date && time;
+  const canSubmit = canSave;
 
+  const [tried, setTried] = React.useState(false);
   const handleSubmit = async () => {
-    if (!canSubmit || !canSave) return;
+    if (!canSave) return;
+    setTried(true);
+    if (!requireFields([
+      ["Category", !category],
+      ["Amount", !(amount > 0)],
+      ["Payment mode", !paymentMode],
+      ["Date", !date],
+      ["Time", !time],
+      ["Description", !description.trim()],
+    ])) return;
 
     const actor = CURRENT_USER.name;
 
@@ -342,6 +353,7 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
                     value={description}
                     onChange={(e: any) => setDescription(e.target.value)}
                     placeholder="Brief description of the expense…"
+                    invalid={tried && !description.trim()}
                   />
                 </div>
 

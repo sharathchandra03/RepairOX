@@ -64,9 +64,22 @@ const TONES: Record<
   overdue: { chip: "text-[#C4506B] bg-[#FBEDF0] ring-[#E7B8C4]/60", barFrom: "#D96A82", barTo: "#E58AA0", rail: "#D96A82", wash: "from-[#D96A82]/[0.08]" },
 };
 
+/* Colour-filled variant (Owner Dashboard): a rich three-stop gradient per tone, white text, a glass icon tile,
+   a faint watermark icon + soft glow, and a quiet wave along the bottom. Presentation only. */
+const FILL: Record<string, { grad: string; glow: string }> = {
+  blue:    { grad: "linear-gradient(135deg,#2B3FA8 0%,#4361EE 55%,#7C8CFF 100%)", glow: "#9FB0FF" },
+  emerald: { grad: "linear-gradient(135deg,#047857 0%,#10B981 55%,#4ADE9F 100%)", glow: "#86EFC0" },
+  overdue: { grad: "linear-gradient(135deg,#B12D50 0%,#E0587A 55%,#F79DB3 100%)", glow: "#FFC2D0" },
+  rose:    { grad: "linear-gradient(135deg,#B12D50 0%,#E0587A 55%,#F79DB3 100%)", glow: "#FFC2D0" },
+  sky:     { grad: "linear-gradient(135deg,#0369A1 0%,#0EA5E9 55%,#5CC8FF 100%)", glow: "#A5E1FF" },
+  violet:  { grad: "linear-gradient(135deg,#5B21B6 0%,#8B5CF6 55%,#B79CFF 100%)", glow: "#D3C2FF" },
+  amber:   { grad: "linear-gradient(135deg,#C2410C 0%,#F59E0B 55%,#FCD34D 100%)", glow: "#FFE49A" },
+};
 export function KpiCard({
-  title, value, format, hint, delta, tone = "rose", progress, onCardClick, icon: Icon, barThickness = "default", sharp = false,
+  title, value, format, hint, delta, tone = "rose", progress, onCardClick, icon: Icon, barThickness = "default", sharp = false, variant = "default",
 }: {
+  /** "fill" = full colour-gradient card (Owner Dashboard). Default keeps the light card every other page uses. */
+  variant?: "default" | "fill";
   title: string;
   value: number;
   format?: (n: number) => string;
@@ -98,6 +111,57 @@ export function KpiCard({
   // readable and never clip inside the fixed-width KPI card.
   const displayLength = (format ? format(Math.round(value)) : Math.round(value).toLocaleString("en-IN")).length;
 
+  if (variant === "fill") {
+    const f = FILL[tone] ?? FILL.blue;
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        onClick={onCardClick}
+        className={cn(
+          "group relative flex h-full flex-col overflow-hidden p-4 text-white shadow-[0_8px_20px_-10px_rgba(20,30,80,0.55)] ring-1 ring-inset ring-white/20 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_30px_-12px_rgba(20,30,80,0.6)] motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+          sharp ? "rounded-xl" : "rounded-2xl",
+          onCardClick && "cursor-pointer",
+        )}
+        style={{ background: f.grad, containerType: "inline-size" }}
+      >
+        {/* soft glow + faint watermark icon in the corner */}
+        <span aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full opacity-35 blur-2xl" style={{ background: f.glow }} />
+        {Icon && <Icon aria-hidden className="pointer-events-none absolute -bottom-3 -right-2 h-20 w-20 rotate-[-12deg] text-white opacity-[0.12] transition-transform duration-500 group-hover:rotate-[-6deg] group-hover:scale-110 motion-reduce:transition-none" />}
+        {/* quiet wave along the bottom */}
+        <svg aria-hidden viewBox="0 0 200 40" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-8 w-full opacity-[0.14]">
+          <path d="M0 26 C 30 6, 60 38, 100 20 S 170 8, 200 22 L200 40 L0 40 Z" fill="white" />
+        </svg>
+        {/* light sweep on hover */}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-0 transition-all duration-700 group-hover:left-[130%] group-hover:opacity-100 motion-reduce:hidden" />
+        <div className="relative flex items-center gap-2">
+          {Icon && (
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/20 ring-1 ring-inset ring-white/35 backdrop-blur-sm">
+              <Icon className="h-3.5 w-3.5" />
+            </span>
+          )}
+          <p className="min-w-0 truncate text-[11px] font-bold uppercase tracking-wider text-white/90">{title}</p>
+        </div>
+        <p className="relative mt-3 whitespace-nowrap font-display font-extrabold leading-none tracking-tight tnum drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]" style={{ fontSize: valueFontSize(displayLength) }}>
+          <AnimatedNumber value={value} format={format} />
+        </p>
+        <div className="relative mt-auto pt-3">
+          {progress ? (
+            <>
+              <div className="mb-1 flex items-center justify-between text-[10.5px] font-semibold text-white/85">
+                <span>{progress.label}</span><span className="tabular-nums">{pct}%</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/25">
+                <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, ease: "easeOut" }} className="h-full rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.7)]" />
+              </div>
+            </>
+          ) : hint ? (
+            <span className="inline-flex max-w-full items-center truncate rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold text-white ring-1 ring-inset ring-white/30">{hint}</span>
+          ) : <span className="block h-[22px]" />}
+        </div>
+      </motion.div>
+    );
+  }
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
