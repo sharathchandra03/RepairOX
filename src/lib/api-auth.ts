@@ -21,7 +21,7 @@ export const ADMIN_ROLES = [
 
 
 export type PermissionGuard =
-  | { ok: true; admin: SupabaseClient; user: User; roleId: string; permissions: Set<string> }
+  | { ok: true; admin: SupabaseClient; user: User; roleId: string; permissions: Set<string>; staffId: string }
   | { ok: false; status: number; error: string };
 
 /* Central permission-based server guard.
@@ -51,26 +51,30 @@ export async function requirePermission(
 
   const { data: staff } = await admin
     .from("staff")
-    .select("role_id")
+    .select("id, role_id")
     .eq("auth_user_id", data.user.id)
     .maybeSingle();
   if (!staff?.role_id) return { ok: false, status: 403, error: "You don't have permission to do that." };
 
-  const { data: rows } = await admin
-    .from("role_permissions")
-    .select("permission_key")
-    .eq("role_id", staff.role_id);
-  const permissions = new Set<string>((rows ?? []).map((r) => r.permission_key as string));
+  const [{ data: rows }, { data: ovr }] = await Promise.all([
+    admin.from("role_permissions").select("permission_key").eq("role_id", staff.role_id),
+    // Per-person exceptions (0151). Missing table → no exceptions.
+    admin.from("staff_access_overrides").select("key, effect").eq("staff_id", staff.id).eq("kind", "permission"),
+  ]);
+  const denied = new Set<string>((ovr ?? []).filter((o: any) => o.effect === "deny").map((o: any) => o.key as string));
+  const permissions = new Set<string>((rows ?? []).map((r) => r.permission_key as string).filter((k) => !denied.has(k)));
+  for (const o of (ovr ?? []) as any[]) if (o.effect === "grant") permissions.add(o.key as string);
 
   const required = Array.isArray(anyOf) ? anyOf : [anyOf];
+  // Mirrors DB auth_has_any(): owners pass; full_access passes unless every required key is removed for this person.
   const allowed =
     ADMIN_ROLES.includes(staff.role_id) ||
     permissions.has("*") ||
-    permissions.has("full_access") ||
+    (permissions.has("full_access") && required.some((k) => !denied.has(k))) ||
     required.some((k) => permissions.has(k));
 
   if (!allowed) return { ok: false, status: 403, error: "You don't have permission to do that." };
-  return { ok: true, admin, user: data.user, roleId: staff.role_id, permissions };
+  return { ok: true, admin, user: data.user, roleId: staff.role_id, permissions, staffId: staff.id as string };
 }
 
 /* ── Delegation / privilege-escalation guard ────────────────────────────────

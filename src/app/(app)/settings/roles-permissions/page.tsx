@@ -31,7 +31,8 @@ import type { TeamMember } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { FEATURE_REGISTRY, featuresByWorkspace, type VisibilityMode, type FeatureEntry } from "@/lib/feature-visibility";
 import { getDemoVisitCount } from "@/lib/demo-tracking";
-import { RolesListTab, PermissionsTab } from "@/components/settings/roles/simple-roles";
+import { RolesListTab } from "@/components/settings/roles/simple-roles";
+import { AccessEditor } from "@/components/settings/roles/access-editor";
 
 
 /* ─── User category — groups roles into the four People buckets ──────────
@@ -98,9 +99,9 @@ const STATUS_LABEL: Record<TeamMember["status"], string> = {
 type TabId = "roles" | "permissions" | "users" | "visibility";
 const TABS: { id: TabId; label: string }[] = [
   { id: "roles", label: "Roles" },
-  { id: "permissions", label: "Permissions" },
+  { id: "permissions", label: "Access & Permissions" },
   { id: "users", label: "Users" },
-  { id: "visibility", label: "Feature Visibility" },
+  { id: "visibility", label: "Coming Soon & Demo" },
 ];
 
 export default function RolesPermissionsPage() {
@@ -174,7 +175,7 @@ function RolesPermissionsInner() {
           />
         )}
         {tab === "permissions" && (
-          <PermissionsTab roleId={activeRoleId} onRoleChange={setActiveRoleId} />
+          <AccessEditor key={activeRoleId} initialRoleId={activeRoleId} />
         )}
         {tab === "users" && (
           <UsersTab

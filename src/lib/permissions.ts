@@ -1309,26 +1309,13 @@ export const ROLES: RoleDef[] = [
       "print_documents", "upload_files",
       "view_field_jobs", "manage_field_jobs", "route_leads", "receive_store_handoff",
       "assign_field_manager", "assign_ninja", "update_pickup", "update_drop", "view_field_reports",
+      // Push a lead / field job straight to a Ticket.
+      "leads_push_to_ticket", "field_push_to_ticket",
       // Add User (create staff for their OWN store) — a Branch Manager may add
       // users but NOT manage roles/permissions and NOT see other stores.
       // Deliberately excludes: full_access, multi_store_access, stores_view_all,
       // manage_roles, manage_branches (those are owner-only).
       "view_users", "create_users", "edit_users", "assign_roles", "add_user",
-    ],
-  },
-  {
-    id: "store_manager",
-    label: "Store Manager (View + Push to Ticket)",
-    summary: "Sees the leads and field trips assigned to their store (read-only) and can push them straight to a Ticket. No lead editing.",
-    workspaces: ["leads", "shop"],
-    permissions: [
-      "view_dashboard", "view_ticket", "create_ticket", "edit_ticket", "change_ticket_status",
-      "view_customer_details", "view_device_details", "push_to_invoice",
-      "manage_repair_jobs", "view_customers", "create_customer", "view_inventory",
-      "use_pos", "print_documents", "upload_files",
-      // Read-only lead + field visibility for the assigned store, plus Push to Ticket.
-      "leads_view", "leads_view_team", "leads_push_to_ticket",
-      "view_field_jobs", "field_push_to_ticket", "receive_store_handoff",
     ],
   },
   {

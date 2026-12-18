@@ -2,10 +2,9 @@
 /* ──────────────────────────────────────────────────────────────────────────
    RepairOX — Store Manager default store scope (view + Push to Ticket).
 
-   A "Store Manager" here is a user who can PUSH a lead / field job to a Ticket
-   but cannot edit leads or manage field jobs (view-only on those tables). In a
-   multi-store organisation they see the Lead Table and the Field table limited
-   to THEIR store by default (leads assigned to their store, or created in it;
+   A "Store Manager" here is a store-level user who holds Push to Ticket and is not
+   an owner / all-stores user. In a multi-store organisation they see the Lead
+   Table and the Field table limited to THEIR store by default (leads assigned to their store, or created in it;
    trips operated by it) — no modification rights, just the store filter.
 
    Pure UI scoping on top of RLS (0148 leads_sel_push_ticket + auth_branch_visible);
@@ -14,7 +13,7 @@
 import { useMemo } from "react";
 import { usePermissions } from "@/lib/permissions-context";
 import { useStoreContext } from "@/lib/store-context";
-import { CAP, allow } from "@/lib/capabilities";
+import { allow } from "@/lib/capabilities";
 
 export interface StoreManagerScope {
   isStoreManager: boolean;
@@ -28,8 +27,9 @@ export function useStoreManagerScope(): StoreManagerScope {
   const { stores, activeStoreId } = useStoreContext();
   return useMemo(() => {
     const hasPush = allow(can, ["leads_push_to_ticket", "field_push_to_ticket"]);
-    const canEditWork = allow(can, CAP.lead.edit) || allow(can, CAP.field.edit);
-    const isStoreManager = hasPush && !canEditWork;
+    // Store-level role: has Push to Ticket but is NOT an owner / all-stores user.
+    const isOwnerLike = can("full_access") || can("stores_view_all");
+    const isStoreManager = hasPush && !isOwnerLike;
     if (!isStoreManager) return { isStoreManager: false, scopeStoreId: "", scopeStoreName: "" };
     const home =
       (currentUser?.branchId && stores.find((s) => s.id === currentUser.branchId))

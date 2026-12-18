@@ -63,6 +63,8 @@ import {
   resetDemoData,
 } from "@/lib/demo-mode";
 import { DEMO_TEAM } from "@/lib/demo-seed-data";
+import { indexOverrides, personCan, personWorkspaces, personPageMode, OWNER_ROLE_IDS, type AccessOverride, type PersonAccess } from "@/lib/access-overrides";
+import { FEATURE_BY_HREF } from "@/lib/feature-visibility";
 import { trackDemoVisit } from "@/lib/demo-tracking";
 
 export type GrantMap = Record<string, PermissionKey[] | "all">;
@@ -283,7 +285,13 @@ interface PermissionsContextValue {
   setFeatureVisibilityBulk: (roleId: string, updates: Record<string, VisibilityMode>) => void;
   getVisibility: (featureId: string) => VisibilityMode;
   getVisibilityByHref: (href: string) => VisibilityMode;
-
+  /* ── Per-person exceptions (0151) ── */
+  /** The signed-in person's own exceptions on top of their role (null = none / previewing a role). */
+  myAccess: PersonAccess | null;
+  /** Read another person's exceptions (Roles & Permissions editor). */
+  loadPersonAccess: (staffId: string) => Promise<{ ok: boolean; overrides: AccessOverride[]; error?: string }>;
+  /** Replace another person's exceptions. */
+  savePersonAccess: (staffId: string, overrides: AccessOverride[]) => Promise<{ ok: boolean; error?: string }>;
   /* ── Demo Mode ── */
   isDemoMode: boolean;
   demoRoleIds: string[];
@@ -610,6 +618,27 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
 
   const adminRoleId = currentUser?.roleId ?? CURRENT_USER.roleId;
   const activeRoleId = previewRoleId ?? adminRoleId;
+  /* ── The signed-in person's own exceptions (RLS: own rows readable). ── */
+  const [myOverrides, setMyOverrides] = useState<AccessOverride[]>([]);
+  const myStaffId = currentUser?.id ?? null;
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !myStaffId) { setMyOverrides([]); return; }
+    let alive = true;
+    const load = async () => {
+      const { data, error } = await supabase!.from("staff_access_overrides").select("kind, key, effect").eq("staff_id", myStaffId);
+      if (alive) setMyOverrides(error ? [] : ((data ?? []) as AccessOverride[]));
+    };
+    void load();
+    const ch = supabase!.channel(`sao-${myStaffId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "staff_access_overrides", filter: `staff_id=eq.${myStaffId}` }, () => void load())
+      .subscribe();
+    return () => { alive = false; void supabase!.removeChannel(ch); };
+  }, [myStaffId]);
+  // Exceptions apply to the REAL user only — never while previewing a role, never to owners.
+  const myAccess = useMemo<PersonAccess | null>(() => {
+    if (previewRoleId || OWNER_ROLE_IDS.has(adminRoleId) || myOverrides.length === 0) return null;
+    return indexOverrides(myOverrides);
+  }, [previewRoleId, adminRoleId, myOverrides]);
 
   /** True when the current user is in a demo-flagged role. */
   const isDemoMode = useMemo(() => isDemoRole(adminRoleId), [adminRoleId, demoRoleIds]);
@@ -1075,14 +1104,14 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
 
   /** Resolve visibility for the ACTIVE role (respects preview mode). */
   const getVisibility = useCallback(
-    (featureId: string): VisibilityMode => resolveVisibility(featureVisibility, activeRoleId, featureId),
-    [featureVisibility, activeRoleId]
+    (featureId: string): VisibilityMode => personPageMode(myAccess, featureId, resolveVisibility(featureVisibility, activeRoleId, featureId)),
+    [featureVisibility, activeRoleId, myAccess]
   );
 
   /** Resolve visibility by href for the ACTIVE role (respects preview mode). */
   const getVisibilityByHref = useCallback(
-    (href: string): VisibilityMode => resolveVisibilityByHref(featureVisibility, activeRoleId, href),
-    [featureVisibility, activeRoleId]
+    (href: string): VisibilityMode => personPageMode(myAccess, FEATURE_BY_HREF[href]?.id, resolveVisibilityByHref(featureVisibility, activeRoleId, href)),
+    [featureVisibility, activeRoleId, myAccess]
   );
 
   /* ── Demo Mode controls ── */
@@ -1106,22 +1135,34 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   );
 
   const can = useCallback(
-    (key: PermissionKey) => checkGrantedPermission(grants, activeRoleId, key),
-    [grants, activeRoleId]
+    (key: PermissionKey) => personCan(myAccess, key, (k) => checkGrantedPermission(grants, activeRoleId, k)),
+    [grants, activeRoleId, myAccess]
   );
 
   /** Store-SCOPE capability (does not honour full_access — see
    *  checkStoreCapability). Use this for multi-store / cross-store gates so
    *  "all actions" never implies "all stores". */
   const canStore = useCallback(
-    (key: PermissionKey) => checkStoreCapability(grants, activeRoleId, key),
-    [grants, activeRoleId]
+    (key: PermissionKey) => personCan(myAccess, key, (k) => checkStoreCapability(grants, activeRoleId, k)),
+    [grants, activeRoleId, myAccess]
   );
-
-  const allowedWorkspaces = useMemo(
-    () => allowedWorkspacesForRole(activeRoleId),
-    [allowedWorkspacesForRole, activeRoleId]
-  );
+  const allowedWorkspaces = useMemo(() => {
+    const base = allowedWorkspacesForRole(activeRoleId);
+    if (!myAccess) return base;
+    const ids = personWorkspaces(myAccess, base.map((w) => w.id));
+    return WORKSPACES.filter((w) => ids.includes(w.id));
+  }, [allowedWorkspacesForRole, activeRoleId, myAccess]);
+  const loadPersonAccess = useCallback(async (staffId: string) => {
+    if (!isSupabaseConfigured) return { ok: true, overrides: [] as AccessOverride[] };
+    const r = await apiFetch(`/api/staff-access/${staffId}`);
+    return r.ok ? { ok: true, overrides: (r.json?.overrides ?? []) as AccessOverride[] } : { ok: false, overrides: [], error: r.json?.error ?? "Could not load." };
+  }, [apiFetch]);
+  const savePersonAccess = useCallback(async (staffId: string, overrides: AccessOverride[]) => {
+    if (!isSupabaseConfigured) return { ok: false, error: "Per-person access needs the database." };
+    const r = await apiFetch(`/api/staff-access/${staffId}`, { method: "PUT", body: JSON.stringify({ overrides }) });
+    if (r.ok && staffId === myStaffId) setMyOverrides(overrides);
+    return r.ok ? { ok: true } : { ok: false, error: r.json?.error ?? "Could not save." };
+  }, [apiFetch, myStaffId]);
 
   const value = useMemo<PermissionsContextValue>(
     () => {
@@ -1135,6 +1176,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
         adminRoleId, activeRoleId, role, can, canStore, allowedWorkspaces,
         isPreviewing: previewRoleId !== null, previewRoleId, enterPreview, exitPreview,
         featureVisibility, setFeatureVisibility, setFeatureVisibilityBulk, getVisibility, getVisibilityByHref,
+        myAccess, loadPersonAccess, savePersonAccess,
         isDemoMode, demoRoleIds, toggleDemoRole, resetDemo, demoResetCounter,
       };
     },
@@ -1145,6 +1187,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       hydrated, currentUser, login, logout, landingForRole,
       adminRoleId, activeRoleId, role, can, canStore, allowedWorkspaces, previewRoleId, enterPreview, exitPreview,
       featureVisibility, setFeatureVisibility, setFeatureVisibilityBulk, getVisibility, getVisibilityByHref,
+      myAccess, loadPersonAccess, savePersonAccess,
       isDemoMode, demoRoleIds, toggleDemoRole, resetDemo, demoResetCounter,
     ]
   );
