@@ -415,6 +415,10 @@ export type PermissionKey =
   | "leads_customer_history"
   /* Lead conversation: message the people on the lead (Field Manager / Ninja). */
   | "leads_message"
+  /* Push to Ticket: send a lead / field job straight to a repair Ticket (store
+     manager "view + push" capability). Does NOT grant edit, assign or delete. */
+  | "leads_push_to_ticket"
+  | "field_push_to_ticket"
   /* Deals & quotations */
   | "deals_view"
   | "deals_create"
@@ -881,6 +885,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "view_field_jobs", label: "View Field Jobs" },
       { key: "manage_field_jobs", label: "Manage Field Jobs" },
       { key: "route_leads", label: "Route Leads (Store / Field)" },
+      { key: "field_push_to_ticket", label: "Push Field Job to Ticket (also needs Create Ticket)" },
       { key: "receive_store_handoff", label: "Receive Store-to-Store" },
       { key: "assign_field_manager", label: "Assign Field Manager" },
       { key: "assign_ninja", label: "Assign Ninja" },
@@ -999,6 +1004,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "leads_shared_reference", label: "View Shared Lead Reference (read-only access to other agents' leads)" },
       { key: "leads_customer_history", label: "View Customer Lead History (read-only, across agents)" },
       { key: "leads_message", label: "Lead Conversation (message the Field Manager / Ninja on a lead)" },
+      { key: "leads_push_to_ticket", label: "Push Lead to Ticket (view-only store manager: open a Ticket from a lead; also needs Create Ticket)" },
       { key: "deals_view", label: "View Deals (own / submitted)" },
       { key: "deals_create", label: "Create / Submit Deal (discount approval request)" },
       { key: "deals_edit", label: "Edit / Resubmit Own Deal" },
@@ -1308,6 +1314,21 @@ export const ROLES: RoleDef[] = [
       // Deliberately excludes: full_access, multi_store_access, stores_view_all,
       // manage_roles, manage_branches (those are owner-only).
       "view_users", "create_users", "edit_users", "assign_roles", "add_user",
+    ],
+  },
+  {
+    id: "store_manager",
+    label: "Store Manager (View + Push to Ticket)",
+    summary: "Sees the leads and field trips assigned to their store (read-only) and can push them straight to a Ticket. No lead editing.",
+    workspaces: ["leads", "shop"],
+    permissions: [
+      "view_dashboard", "view_ticket", "create_ticket", "edit_ticket", "change_ticket_status",
+      "view_customer_details", "view_device_details", "push_to_invoice",
+      "manage_repair_jobs", "view_customers", "create_customer", "view_inventory",
+      "use_pos", "print_documents", "upload_files",
+      // Read-only lead + field visibility for the assigned store, plus Push to Ticket.
+      "leads_view", "leads_view_team", "leads_push_to_ticket",
+      "view_field_jobs", "field_push_to_ticket", "receive_store_handoff",
     ],
   },
   {

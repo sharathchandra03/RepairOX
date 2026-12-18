@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { useStoreManagerScope } from "@/lib/store-manager-scope";
 import { usePermissions } from "@/lib/permissions-context";
 import { useSession } from "@/lib/use-session";
 import { toast } from "@/components/ui/toaster";
@@ -164,6 +165,7 @@ export function rowToLead(r: any): Lead {
     pinnedAt: r.pinned_at ?? "",
     fulfilmentRoute: r.fulfilment_route ?? "",
     assignedStore: r.assigned_store ?? "",
+    assignedStoreId: r.assigned_store_id ?? "",
     routedAt: r.routed_at ?? "",
     linkedWalkInId: r.linked_walk_in_id ?? "",
     linkedFieldJobId: r.linked_field_job_id ?? "",
@@ -1875,6 +1877,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
     const updates: Partial<Lead> = {
       fulfilmentRoute: route,
       assignedStore: route === "STORE_VISIT" ? (opts?.assignedStore ?? "") : "",
+      assignedStoreId: route === "STORE_VISIT" ? (opts?.assignedStoreId ?? "") : "",
       routedAt: new Date().toISOString(),
       // The agent WORKED this lead and routed it forward → agent-driven credit.
       attributionMode: "agent_routed",
@@ -2239,10 +2242,17 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
    *  workspace is read-only (defence-in-depth; server + RLS stay the boundary). */
   const viewAsReadOnly = !!effectiveViewAsId;
 
+  // Store Manager (view + Push to Ticket): default store scope — the leads of
+  // THEIR store (created there or assigned to it). View-only; RLS is the boundary.
+  const storeMgr = useStoreManagerScope();
   const scopedLeads = useMemo(() => {
     // OWNER view-as: scope the owner's (already see-all) visible leads down to
     // the selected agent's leads. Never widens beyond what the owner may see.
     if (effectiveViewAsId) return leadsOwnedBy(canSeeAllLeads ? leads : [], effectiveViewAsId);
+    if (canSeeAllLeads && storeMgr.isStoreManager && storeMgr.scopeStoreId) {
+      const id = storeMgr.scopeStoreId, name = storeMgr.scopeStoreName;
+      return leads.filter((l) => l.branchId === id || l.assignedStoreId === id || (!l.assignedStoreId && !!name && l.assignedStore === name));
+    }
     if (canSeeAllLeads) return leads;
     const me = currentUserId || "";
     if (!me) return [];

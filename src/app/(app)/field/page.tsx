@@ -45,6 +45,7 @@ import { CAP, allow } from "@/lib/capabilities";
 import { useField, FIELD_OPEN_EVENT } from "@/lib/field-context";
 import { useStore } from "@/lib/store";
 import { useStoreContext, type StoreBranch } from "@/lib/store-context";
+import { useStoreManagerScope } from "@/lib/store-manager-scope";
 import { useWorkspaceCollapsed } from "@/hooks/use-workspace-collapsed";
 import { useGridLayout, mergeFrozen } from "@/hooks/use-grid-layout";
 import { useFieldLive } from "@/hooks/use-field-live";
@@ -114,6 +115,14 @@ export default function FieldPage() {
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [storeFilter, setStoreFilter] = useState<string[]>([]);
+  // Store Manager (view + Push to Ticket): the table opens filtered to THEIR store (a default only).
+  const storeMgr = useStoreManagerScope();
+  const storeDefaultApplied = useRef(false);
+  useEffect(() => {
+    if (storeDefaultApplied.current || !storeMgr.isStoreManager || !storeMgr.scopeStoreId) return;
+    storeDefaultApplied.current = true;
+    setStoreFilter((cur) => (cur.length ? cur : [storeMgr.scopeStoreId]));
+  }, [storeMgr.isStoreManager, storeMgr.scopeStoreId]);
   const [actionFilter, setActionFilter] = useState("");
   // Dashboard drill-down filters (same predicates as lib/field-dashboard.ts).
   const [groupFilter, setGroupFilter] = useState<TripGroup | "">("");
@@ -131,6 +140,7 @@ export default function FieldPage() {
   const isNinja = role?.id === "ninja";
   const canEditStatus = allow(can, CAP.field.updateStatus);
   const canAssignNinja = allow(can, CAP.field.assignNinja);
+  const canPushTicket = allow(can, CAP.field.pushToTicket) && allow(can, CAP.ticket.create);
   const canViewLocation = allow(can, CAP.field.viewLocation);
 
   /* ── Grid: shared layout hook (order / freeze / display / offsets / height) ── */
@@ -519,6 +529,8 @@ export default function FieldPage() {
                 onStatus: (next: FieldJobStatus) => void transition(j.id, next), onNavigate: (h: string) => router.push(h),
                 live: live.get(j.id) ?? null, onOpenLive: () => setLiveJobId(j.id),
                 onAssign: canAssignNinja ? () => setAssignJobId(j.id) : undefined,
+                // Push to Ticket: straight to a prefilled repair Ticket (hidden once one exists).
+                onPushTicket: canPushTicket && !j.linkedTicketId && j.status !== "cancelled" ? () => router.push(`/tickets/new?fromFieldJob=${j.id}&from=field`) : undefined,
                 rejectedByName: team.find((m) => m.id === live.get(j.id)?.rejected?.ninjaId)?.name,
               };
               const rejected = !!ctx.live?.rejected;

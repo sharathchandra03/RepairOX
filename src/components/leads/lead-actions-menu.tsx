@@ -7,14 +7,14 @@
    <Dropdown>) so it floats above the table instead of being clipped.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { Eye, Pin, PinOff, MoreHorizontal, Pencil, Flag, Trash2, Route as RouteIcon, FileText, MessageSquare, MessagesSquare } from "lucide-react";
+import { Eye, Pin, PinOff, MoreHorizontal, Pencil, Flag, Trash2, Route as RouteIcon, Ticket as TicketIcon, FileText, MessageSquare, MessagesSquare } from "lucide-react";
 import { Dropdown, MenuItem } from "@/components/ui/dropdown";
 import { Can } from "@/components/common/can";
 import { CAP } from "@/lib/capabilities";
 import { cn } from "@/lib/utils";
 import type { Lead } from "@/lib/leads-data";
 
-export type LeadAction = "view" | "edit" | "pin" | "priority" | "delete" | "route" | "quotation" | "comment" | "message";
+export type LeadAction = "view" | "edit" | "pin" | "priority" | "delete" | "route" | "quotation" | "comment" | "message" | "ticket";
 
 /** Action handler. The `anchor` (3rd arg) is only passed for the "comment"
  *  action — it is the chat trigger element, so the list page can anchor the
@@ -136,7 +136,7 @@ export function LeadActionsMenu({
       {/* More */}
       <Dropdown
         align="right"
-        width="w-44"
+        width="w-48"
         trigger={({ toggle }) => (
           <button
             onClick={toggle}
@@ -158,6 +158,14 @@ export function LeadActionsMenu({
             </Can>
             <Can permission="route_leads">
               <MenuItem icon={RouteIcon} onClick={() => { onAction("route", lead); close(); }}>Route / Assign</MenuItem>
+            </Can>
+            {/* Push to Ticket — straight to a repair Ticket, prefilled from this lead (id-linked). */}
+            <Can permission={CAP.lead.pushToTicket}>
+              <Can permission={CAP.ticket.create}>
+                <MenuItem icon={TicketIcon} onClick={() => { onAction("ticket", lead); close(); }}>
+                  {lead.linkedTicketId ? "Push to Ticket (again)" : "Push to Ticket"}
+                </MenuItem>
+              </Can>
             </Can>
             <Can permission={CAP.lead.edit}>
               <MenuItem icon={Pencil} onClick={() => { onAction("edit", lead); close(); }}>Edit</MenuItem>

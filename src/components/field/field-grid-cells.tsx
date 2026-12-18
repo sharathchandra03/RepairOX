@@ -2,7 +2,7 @@
 /* RepairOX — Field (Pickup & Drop) data-grid: column contract + cell renderers.
    Column order, widths and anchors are defined ONCE here (canonical GridColumn[]);
    per-user order/freeze live in the shared hooks under table_key "field_table". */
-import { Eye, ChevronRight, Lock, MapPin, Phone, Mail, AlertTriangle, Pencil, UserPlus } from "lucide-react";
+import { Eye, Ticket as TicketIcon, ChevronRight, Lock, MapPin, Phone, Mail, AlertTriangle, Pencil, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DeviceCard } from "@/components/common/device-card";
 import type { GridColumn } from "@/hooks/use-frozen-columns";
@@ -44,7 +44,7 @@ export function fieldGridColumns(multiStore: boolean): GridColumn[] {
     { key: "ticket", label: "Ticket", width: 120 },
     { key: "status", label: "Status", width: 190 },
     { key: "value", label: "Invoice Value", width: 140 },
-    { key: "view", label: "View", width: 72, lockedRight: true },
+    { key: "view", label: "View", width: 104, lockedRight: true },
   );
   return cols;
 }
@@ -73,6 +73,8 @@ export interface FieldCellCtx {
   onOpenLive?: () => void;
   /** Opens the Assign Ninja dialog for this row (only when the user may assign). */
   onAssign?: () => void;
+  /** Push this trip straight to a repair Ticket (only when permitted and not yet ticketed). */
+  onPushTicket?: () => void;
 }
 
 /* Inherits the cell's alignment: left in left-aligned columns, centred in centred ones. */
@@ -263,10 +265,18 @@ export function renderFieldCell(key: string, c: FieldCellCtx): React.ReactNode {
     }
     case "view":
       return (
-        <button onClick={c.onOpen} title="Open trip" aria-label={`Open trip ${j.jobNo}`}
-          className="grid h-7 w-7 place-items-center rounded-lg text-zinc-500 transition hover:bg-[#EEF1FD] hover:text-[#4361EE]">
-          <Eye className="h-3.5 w-3.5" />
-        </button>
+        <div className="flex items-center justify-center gap-0.5">
+          {c.onPushTicket && (
+            <button onClick={(e) => { e.stopPropagation(); c.onPushTicket?.(); }} title="Push to Ticket" aria-label={`Push ${j.jobNo} to Ticket`}
+              className="grid h-7 w-7 place-items-center rounded-lg text-zinc-500 transition hover:bg-[#EEF1FD] hover:text-[#4361EE]">
+              <TicketIcon className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button onClick={c.onOpen} title="Open trip" aria-label={`Open trip ${j.jobNo}`}
+            className="grid h-7 w-7 place-items-center rounded-lg text-zinc-500 transition hover:bg-[#EEF1FD] hover:text-[#4361EE]">
+            <Eye className="h-3.5 w-3.5" />
+          </button>
+        </div>
       );
     default:
       return null;

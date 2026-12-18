@@ -304,6 +304,10 @@ export const CAP = {
     // Message the people on a lead (Field Manager / Ninja). The DB boundary is
     // chain membership (lead_message_send); this only gates the Sales-side UI.
     message: ["leads_message", "leads_followup", "leads_edit", "manage_sales"],
+    // Push a lead straight to a Ticket. Sales (edit/manage_sales) keep it; a
+    // view-only Store Manager gets it from the granular key. LOCKSTEP with
+    // lead_push_link_ticket() (0148).
+    pushToTicket: ["leads_push_to_ticket", "leads_edit", "manage_sales"],
     convert: ["leads_convert", "manage_sales"],
     import: ["leads_import", "import_data", "manage_sales"],
     export: ["leads_export", "export_reports", "manage_sales"],
@@ -423,6 +427,8 @@ export const CAP = {
     /** Salary + incentives of every Field Engineer. LOCKSTEP with field_pay_reader() / field_pay_manager() (0115). No coarse fallback on purpose. */
     payView: ["field_pay_view", "field_pay_manage"],
     payManage: ["field_pay_manage"],
+    /** Push a trip straight to a repair Ticket. LOCKSTEP with the ticket page gate. */
+    pushToTicket: ["field_push_to_ticket", "manage_field_jobs"],
     /** Confirm store receipt / release a repaired device (store reception). */
     storeHandoff: ["receive_store_handoff", "manage_field_jobs"],
   },

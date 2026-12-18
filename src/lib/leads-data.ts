@@ -117,6 +117,8 @@ export interface Lead {
      "STORE_VISIT" | "PICKUP_DROP" (see FulfilmentRoute in field-data). */
   fulfilmentRoute: string;  // "STORE_VISIT" | "PICKUP_DROP" | "ON_SITE" | "" (not yet routed)
   assignedStore: string;    // Branch/Store handling a Store-to-Store lead ("" otherwise)
+  /** branches.id of `assignedStore` (the reliable key; the name can be renamed). */
+  assignedStoreId?: string;
   routedAt: string;         // ISO timestamp the routing decision was made ("" = never)
 
   /* ── Downstream links (nullable — historical leads keep working) ── */

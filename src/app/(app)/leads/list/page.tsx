@@ -1902,6 +1902,10 @@ export default function LeadsListPage() {
       case "delete": setConfirmDelete(lead); break;
       case "route": setRouteLeadTarget(lead); break;
       case "quotation": setQuotationLead(lead); break;
+      case "ticket":
+        // Same rule the DB enforces (0060): a Not-Contacted / Not-Qualified lead cannot hold a ticket link.
+        if (isDownstreamGated(lead)) { toast.error("Contact and qualify this lead first", { description: `${lead.leadNo} is not contacted / not qualified yet, so it can't be pushed to a ticket.` }); break; }
+        router.push(`/tickets/new?fromLead=${encodeURIComponent(lead.id)}&from=leads`); break;
       case "message": router.push(`/leads/${lead.id}#conversation`); break;
       case "comment": {
         // Open an IN-PLACE chat popover anchored to the icon (NO navigation to

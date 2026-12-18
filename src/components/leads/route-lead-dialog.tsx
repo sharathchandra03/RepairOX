@@ -38,6 +38,7 @@ import { usePermissions } from "@/lib/permissions-context";
 import { useSession } from "@/lib/use-session";
 import { toast } from "@/components/ui/toaster";
 import { BRANCHES } from "@/lib/auth";
+import { useOrgStores } from "@/lib/org-stores";
 import { CAP, allow } from "@/lib/capabilities";
 import { resolveCustomer, staffByRole, activeJobCountFor } from "@/lib/field-linking";
 import { normaliseRoute, FIELD_LEAD_TYPES, type FulfilmentRoute, type FieldLeadType, type FieldJob } from "@/lib/field-data";
@@ -71,6 +72,9 @@ function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   const canCreateTrip = allow(can, CAP.field.create);
 
   const existingRoute = normaliseRoute(lead.fulfilmentRoute);
+  // Real, authorised stores (never the hard-coded demo list) — falls back to it only when none are loaded.
+  const orgStores = useOrgStores();
+  const storeNames = useMemo(() => (orgStores.length ? orgStores.map((s) => s.name) : [...BRANCHES]), [orgStores]);
   const requestId = useRef(newRequestId());
   const submitting = useRef(false);
 
@@ -145,7 +149,8 @@ function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
       if (created) await addCustomer(created);
 
       if (route === "STORE_VISIT") {
-        await routeLead(lead.id, "STORE_VISIT", { assignedStore: store });
+        // Persist the store ID (not just the name): the store's Assigned bucket + RLS key off it.
+        await routeLead(lead.id, "STORE_VISIT", { assignedStore: store, assignedStoreId: orgStores.find((s) => s.name === store)?.id });
         await updateLead(lead.id, { customerId });
         notify({
           kind: "lead_routed", recipientRole: "reception", title: "Store / Walk-In lead assigned",
@@ -269,7 +274,7 @@ function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
             <div>
               <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500"><Building2 className="h-3.5 w-3.5" /> Assigned Store <span className="rox-req text-rose-500">*</span></label>
               <RSelect className="h-[38px]" value={store} onChange={setStore} searchable placeholder="Select store…"
-                options={[{ label: "Select store…", value: "" }, ...BRANCHES.map((b) => ({ label: b, value: b }))]} />
+                options={[{ label: "Select store…", value: "" }, ...storeNames.map((b) => ({ label: b, value: b }))]} />
               <p className="mt-1.5 text-[11px] text-zinc-500">The store is notified and can receive the customer as a Walk-In without re-entering details.</p>
             </div>
           )}

@@ -155,7 +155,7 @@ export default function ViewFieldAssignmentPage() {
 
   /* ── the single primary action for the current status (same rules as before) ── */
   const ticketBtn = (
-    <Can permission={["manage_field_jobs", "manage_repair_jobs"]}>
+    <Can permission={["manage_field_jobs", "manage_repair_jobs", "field_push_to_ticket"]}>
       <Button className="w-full gap-1.5" onClick={() => router.push(`/tickets/new?fromFieldJob=${j.id}&from=field`)}>
         <TicketIcon className="h-4 w-4" /> {j.linkedTicketId ? "Open Ticket" : "Create repair Ticket"}
       </Button>

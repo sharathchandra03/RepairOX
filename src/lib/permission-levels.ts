@@ -135,7 +135,7 @@ export const PERMISSION_MODULES: ModuleDef[] = [
       view: ["leads_view", "deals_view", "quotations_view", "companies_view", "contacts_view", "comms_activities_view", "leads_inbox_view", "leads_map_view", "view_sales_reports", "leads_performance_view_own"],
       work: [
         "manage_sales", "leads_create", "leads_edit", "leads_stage_change", "leads_priority_change",
-        "leads_pin", "leads_followup", "leads_message", "leads_convert", "deals_create", "deals_edit", "quotations_create",
+        "leads_pin", "leads_followup", "leads_message", "leads_push_to_ticket", "leads_convert", "deals_create", "deals_edit", "quotations_create",
         "quotations_send", "quotations_convert_to_invoice", "companies_create", "companies_edit",
         "contacts_create", "contacts_manage", "comms_call_log", "comms_email_send",
         "comms_whatsapp_send", "comms_tasks_manage", "comms_meetings_manage", "send_communications",
@@ -217,7 +217,7 @@ export const PERMISSION_MODULES: ModuleDef[] = [
       view: ["view_field_jobs", "view_field_reports"],
       work: [
         "field_pickup_status_change", "field_drop_status_change", "update_pickup",
-        "update_drop", "receive_store_handoff",
+        "update_drop", "receive_store_handoff", "field_push_to_ticket",
       ],
       manage: [
         "manage_field_jobs", "route_leads", "assign_ninja", "assign_field_manager",

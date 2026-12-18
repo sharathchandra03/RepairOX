@@ -59,6 +59,9 @@ import { loadDeviceCategories, getCachedCategories, categoryLabel } from "@/lib/
 import { loadQCConfig, getCachedQCConfig, resolveTemplate as qcResolveTemplate, activeTemplates as qcActiveTemplates, activeCategoriesForTemplate as qcActiveCategoriesForTemplate, type QCConfig } from "@/lib/qc-config";
 import { detectIdentifier, sanitizeIdentifierInput, resolveIdentifierType, normalizeIdentifierType, IDENTIFIER_PLACEHOLDER } from "@/lib/identifier-detection";
 import { nextWalkInNumber, genWalkInId, ticketSourceToWalkInType, canonicalizeSource } from "@/lib/walk-in-data";
+import { fetchLeadForPush, linkTicketToLeadRpc } from "@/lib/store-assigned";
+import { getLeadDevices, type Lead } from "@/lib/leads-data";
+import { isDownstreamGated } from "@/lib/lead-workflow";
 
 /* Wrap the page in Suspense to support useSearchParams during static generation */
 export default function NewTicketPage() {
@@ -401,6 +404,10 @@ function NewTicketWizard() {
   // Field Job conversion (Pickup & Drop route): prefill from the field job and
   // land on Device Details, exactly like a Walk-In conversion.
   const fromFieldJobId = searchParams.get("fromFieldJob");
+  // Push to Ticket (Lead Table / store Assigned bucket): prefill from the LEAD
+  // itself, keyed by its id (L-003) — never by phone number — and link the
+  // ticket back to it so the owning Sales Agent keeps credit and status.
+  const fromLeadId = searchParams.get("fromLead");
   // Direct-to-Category entry (e.g. Tickets → "Create Ticket"): the process is
   // already known to be "New Ticket", so skip the Process step and land on
   // Category (step 2) with process preselected.
@@ -421,7 +428,7 @@ function NewTicketWizard() {
   // reference (createdFromTicketId + reason) but produce a normal Ticket ID.
   const fromTicketId = searchParams.get("fromTicket");
   const fromTicketReason = searchParams.get("reason") || undefined;
-  const closeTarget = fromPage === "dashboard" ? "/dashboard" : fromPage === "walk-in" ? "/walk-in" : fromPage === "field" ? "/field" : "/tickets";
+  const closeTarget = fromPage === "dashboard" ? "/dashboard" : fromPage === "walk-in" ? "/walk-in" : fromPage === "field" ? "/field" : fromPage === "assigned" ? "/assigned" : fromPage === "leads" ? "/leads/list" : "/tickets";
   const { tickets, invoices, addTicket, updateTicket, updateInvoice, updateInventoryItem, inventory, customers, addCustomer, updateCustomer, brands, deviceModels, walkIns, addWalkIn, updateWalkIn } = useStore();
   const { getJob: getFieldJob, linkTicket: linkFieldTicket } = useField();
   const { updateLead, recordConversionEvent, autoLinkByIdentity, contacts, leads, updateContact } = useLeads();
@@ -432,7 +439,7 @@ function NewTicketWizard() {
   // on Customer (step 2) when entering directly from "Create Ticket" — the user
   // captures the customer first, then Category, then the device.
   const [step, setStep] = useState(
-    editId || fromWalkInId || fromFieldJobId || fromEstimateId || fromProformaId || fromTicketId ? 4 : skipToCategory ? 2 : 1
+    editId || fromWalkInId || fromFieldJobId || fromLeadId || fromEstimateId || fromProformaId || fromTicketId ? 4 : skipToCategory ? 2 : 1
   );
   // Quality Check is no longer its own step: it is a mandatory window opened
   // from the Device & Job step (button next to Estimate).
@@ -635,6 +642,68 @@ function NewTicketWizard() {
     });
   }, [fromWalkInId, walkIns, deviceModels, brands, customers]);
 
+  // Pre-fill from a LEAD (Push to Ticket). The lead is read from the Lead
+  // context when the user can see it there, else through the store-bucket RPC
+  // (reception / store manager). Every device on the lead becomes a ticket
+  // device; the customer + exact address carry over; the user can edit anything.
+  const [pushLead, setPushLead] = useState<Lead | null>(null);
+  const leadPrefilledRef = useRef(false);
+  useEffect(() => {
+    if (!fromLeadId || pushLead) return;
+    const local = leads.find((l) => l.id === fromLeadId);
+    if (local) { setPushLead(local); return; }
+    let alive = true;
+    void fetchLeadForPush(fromLeadId).then((l) => { if (alive && l) setPushLead(l); });
+    return () => { alive = false; };
+  }, [fromLeadId, leads, pushLead]);
+  useEffect(() => {
+    if (!fromLeadId || !pushLead || leadPrefilledRef.current) return;
+    leadPrefilledRef.current = true;
+    const l = pushLead;
+    if (isDownstreamGated(l)) {
+      toast.error("Contact and qualify this lead first", { description: `${l.leadNo} cannot be pushed to a ticket until it is contacted and qualified.` });
+      router.replace(closeTarget);
+      return;
+    }
+    const lDevices = getLeadDevices(l);
+    const wizardDevices = lDevices.map((ld) => {
+      const modelRec = ld.modelId ? deviceModels.find((m) => m.id === ld.modelId) : undefined;
+      const catId = modelRec?.categoryId || ld.categoryId || (ld.label ? inferCategoryFromName(ld.label) : undefined);
+      const brandRec = modelRec ? brands.find((b) => b.id === modelRec.brandId) : (ld.brandId ? brands.find((b) => b.id === ld.brandId) : undefined);
+      const dev = createWizardDevice(catId);
+      dev.device.model = modelRec?.name || ld.label || "";
+      dev.device.modelId = modelRec?.id;
+      dev.device.brand = brandRec?.name || "";
+      dev.device.brandId = brandRec?.id;
+      dev.device.source = l.source || "";
+      dev.job.issue = ld.issue || "";
+      return dev;
+    });
+    const primaryCategoryId = wizardDevices[0]?.category;
+    const nameParts = (l.name || "").trim().split(/\s+/);
+    const cust = l.customerId ? customers.find((c) => c.id === l.customerId) : undefined;
+    setData({
+      ...DEFAULT,
+      category: primaryCategoryId,
+      devices: wizardDevices.length > 0 ? wizardDevices : [createWizardDevice(primaryCategoryId)],
+      activeDeviceIndex: 0,
+      contactType: "personal",
+      customer: {
+        first: nameParts[0] || "",
+        last: nameParts.slice(1).join(" ") || "",
+        phone: l.number || "",
+        altPhone: l.alternateNumber || "",
+        email: l.email || "",
+        address: cust?.address || [l.locationUnit, l.location].filter(Boolean).join(", "),
+        postal: cust?.postalCode || "",
+        city: cust?.city || "",
+        company: cust?.company || "",
+      },
+      customerId: l.customerId || null,
+      linkedLeadId: l.id,
+    });
+    if (l.linkedTicketId) toast.info("This lead already has a ticket", { description: `${l.leadNo} is linked to ${l.linkedTicketId}. Creating another is fine for an additional device.` });
+  }, [fromLeadId, pushLead, deviceModels, brands, customers]);
   // Pre-fill from a Field Job (Pickup & Drop). Mirrors the walk-in prefill:
   // resolve category/brand from the Device Catalog, prefill customer/device/issue
   // from the field job, and keep customerId so the SAME customer is reused.
@@ -998,7 +1067,8 @@ function NewTicketWizard() {
       // Origin links for full Lead ↔ Walk-In/Field ↔ Ticket traceability.
       linkedWalkInId: fromWalkInId || (isEdit ? tickets.find((t) => t.id === editId)?.linkedWalkInId : undefined) || undefined,
       linkedFieldJobId: fromFieldJobId || (isEdit ? tickets.find((t) => t.id === editId)?.linkedFieldJobId : undefined) || undefined,
-      linkedLeadId: (fromFieldJobId ? getFieldJob(fromFieldJobId)?.leadId : undefined)
+      linkedLeadId: (fromLeadId ? pushLead?.id : undefined)
+        || (fromFieldJobId ? getFieldJob(fromFieldJobId)?.leadId : undefined)
         || (fromWalkInId ? walkIns.find((w) => w.id === fromWalkInId)?.linkedLeadId : undefined)
         // A DIRECT ticket explicitly linked to an open lead in the Contact step.
         || (data.linkedLeadId || undefined)
@@ -1049,10 +1119,25 @@ function NewTicketWizard() {
       // link back to that Lead and record the conversion event so the Lead
       // Table flips to "Ticket Created" at once. The lead's Sales Agent is
       // preserved — this only sets the operational link.
-      if (data.linkedLeadId && !fromWalkInId && !fromFieldJobId) {
+      if (data.linkedLeadId && !fromWalkInId && !fromFieldJobId && !fromLeadId) {
         const linkId = newId || ticketData.id;
         await updateLead(data.linkedLeadId, { linkedTicketId: linkId, conversionSource: "ticket" });
         await recordConversionEvent(data.linkedLeadId, "ticket_created", { targetType: "ticket", targetId: linkId, targetLabel: (newId as string) || linkId });
+        leadLinked = true;
+      }
+      // ── PUSH TO TICKET from a Lead (Lead Table / store Assigned bucket) ──
+      // The server link (RPC) works for users who cannot UPDATE leads (store
+      // manager, reception). The owning Sales Agent / assignment is never
+      // touched; only the ticket link + conversion event are written.
+      if (fromLeadId && pushLead && !fromWalkInId && !fromFieldJobId) {
+        const linkId = (newId as string) || ticketData.id;
+        const ok = await linkTicketToLeadRpc(pushLead.id, linkId, linkId);
+        const inCtx = leads.some((l) => l.id === pushLead.id);
+        if (!ok || (inCtx && allow(can, CAP.lead.edit))) {
+          // Local mode, or keep the in-memory Lead Table in step for editors.
+          await updateLead(pushLead.id, { linkedTicketId: pushLead.linkedTicketId || linkId, conversionSource: "ticket" });
+          await recordConversionEvent(pushLead.id, "ticket_created", { targetType: "ticket", targetId: linkId, targetLabel: linkId });
+        }
         leadLinked = true;
       }
       // ── Estimate → Ticket conversion (atomic, spec §21/§22/§45/§46) ──

@@ -29,13 +29,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Phone, MessageSquare, Mail, Pencil, UserCog, Route as RouteIcon,
+  Phone, MessageSquare, Mail, Pencil, UserCog, Route as RouteIcon, Ticket as TicketIcon,
   BadgePercent, CalendarClock, FileText, User, Zap, MessagesSquare, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { AssignMenu } from "@/components/leads/lead-assign";
+import { isDownstreamGated } from "@/lib/lead-workflow";
 import { RouteLeadDialog } from "@/components/leads/route-lead-dialog";
 import { DealRequestModal } from "@/components/deals/deal-request-modal";
 import { SendQuotationFlow } from "@/components/quotations/send-quotation-flow";
@@ -101,6 +102,7 @@ export function LeadQuickActions({ lead, readOnly = false }: { lead: Lead; readO
 
   const canEdit = allow(can, CAP.lead.edit) && !readOnly;
   const canRoute = allow(can, CAP.lead.convert) && !readOnly;
+  const canPushTicket = allow(can, CAP.lead.pushToTicket) && allow(can, CAP.ticket.create) && !readOnly && !isDownstreamGated(lead);
   const canDeal = allow(can, CAP.deal.create) && !readOnly;
   const canQuote = allow(can, CAP.quotation.view) && !readOnly;
   const canViewCustomer = allow(can, CAP.customer.master);
@@ -142,6 +144,7 @@ export function LeadQuickActions({ lead, readOnly = false }: { lead: Lead; readO
         {allow(can, CAP.lead.message) && <Tile icon={MessagesSquare} label="Message Team" tone="sky" onClick={() => document.getElementById("conversation")?.scrollIntoView({ behavior: "smooth", block: "center" })} nudge="y" />}
         {canEdit && <Tile icon={Pencil} label="Edit Lead" tone="blue" href={`/leads/list?lead=${lead.id}&action=edit`} />}
         {canRoute && <Tile icon={RouteIcon} label="Route Lead" tone="violet" onClick={() => setRouteOpen(true)} />}
+        {canPushTicket && <Tile icon={TicketIcon} label={lead.linkedTicketId ? "Push to Ticket (again)" : "Push to Ticket"} tone="blue" href={`/tickets/new?fromLead=${encodeURIComponent(lead.id)}&from=leads`} />}
         {canDeal && <Tile icon={BadgePercent} label={existingDeal ? "View / Revise Deal" : "Push to Deal"} tone="amber" onClick={() => setDealOpen(true)} />}
         <Tile icon={CalendarClock} label="Schedule Follow-up" tone="amber" onClick={goToFollowUps} nudge="y" />
         {canQuote && <Tile icon={FileText} label="Send Quotation" tone="indigo" onClick={() => setQuoteOpen(true)} />}
