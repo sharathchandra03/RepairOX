@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { Pagination } from "@/components/ui/pagination";
 import { DateRangePicker } from "@/components/filters/date-range-picker";
-import { TableSearch } from "@/components/common/table-utility-bar";
+import { useAssignedQuery } from "@/lib/assigned-search";
 import { EmptyStateCharacter } from "@/components/common/empty-state-character";
 import { Can } from "@/components/common/can";
 import { CAP } from "@/lib/capabilities";
@@ -40,7 +40,9 @@ export default function AssignedPage() {
   const [preset, setPreset] = useState<ListDatePreset>("today"); // default = today
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
-  const [q, setQ] = useState("");
+  // The search box lives in the header (dedicated Assigned search).
+  const [q, setQ] = useAssignedQuery();
+  useEffect(() => () => setQ(""), [setQ]);
   const [kind, setKind] = useState<KindTab>("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -76,16 +78,6 @@ export default function AssignedPage() {
               onChange={(v) => setPreset(v as ListDatePreset)}
               options={STANDARD_DATE_STRIP.map((d) => ({ label: d.label, value: d.value }))}
               size="sm"
-            />
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <TableSearch
-              value={q}
-              onChange={setQ}
-              placeholder="Search by ID (L-003, FJ-003)…"
-              animatedPrefix="Search by "
-              animatedWords={["lead ID  L-003", "field ID  FJ-003"]}
-              className="w-64"
             />
           </div>
         </div>

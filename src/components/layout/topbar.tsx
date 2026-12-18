@@ -13,10 +13,11 @@ import { cn } from "@/lib/utils";
 import { useStoreSettings } from "@/lib/store-settings";
 import { UniversalSearch } from "@/components/layout/universal-search";
 import { LeadSearch } from "@/components/layout/lead-search";
+import { AssignedSearch } from "@/components/layout/assigned-search";
 import { FieldSearch } from "@/components/layout/field-search";
 import { StoreSelector } from "@/components/layout/store-selector";
 import { AgentScopeSelector } from "@/components/layout/agent-scope-selector";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { navGroups } from "@/lib/mock-data";
 import {
   WORKSPACE_MAP, type WorkspaceId,
@@ -48,6 +49,8 @@ export function Topbar({
   onToggleChat: () => void;
 }) {
   const router = useRouter();
+  // On Shop → Assigned the header search is dedicated to Lead / Field IDs.
+  const onAssigned = (usePathname() || "").startsWith("/assigned");
   const meta = WORKSPACE_MAP[activeWorkspace];
   const { settings: storeSettings } = useStoreSettings();
   // Profile chip flip: flips on hover, then alternates every 3s while hovered.
@@ -174,7 +177,7 @@ export function Topbar({
             centres itself there, so it adapts when the sidebar opens/closes
             and never collides with the left chips or the POS button. */}
         <div className="flex min-w-[180px] flex-1 justify-center pl-4 pr-1 [&>div]:w-full [&>div]:max-w-[480px] [&>div]:min-w-0">
-          {activeWorkspace === "leads" ? <LeadSearch /> : activeWorkspace === "operations" ? <FieldSearch /> : <UniversalSearch />}
+          {onAssigned ? <AssignedSearch /> : activeWorkspace === "leads" ? <LeadSearch /> : activeWorkspace === "operations" ? <FieldSearch /> : <UniversalSearch />}
   
         </div>
         {/* RIGHT — actions + profile */}
