@@ -47,6 +47,7 @@ import { Check, ChevronDown, Store as StoreIcon } from "lucide-react";
 import { Dropdown } from "@/components/ui/dropdown";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useStoreContext } from "@/lib/store-context";
+import { useOrgStores } from "@/lib/org-stores";
 import { usePermissions } from "@/lib/permissions-context";
 import { cn } from "@/lib/utils";
 
@@ -92,12 +93,14 @@ export function StoreMultiSelect({
 }) {
   const { stores, canViewAllShops } = useStoreContext();
   const { currentUser } = usePermissions();
+  // Every shop of the organisation (names only) so the list can show the ones this user has no access to.
+  const orgStores = useOrgStores();
 
   // Restore the user's saved default selection ONCE on mount (multi-store only).
   const restoredRef = React.useRef(false);
   React.useEffect(() => {
     if (restoredRef.current) return;
-    if (!canViewAllShops || stores.length <= 1) return;
+    if (stores.length <= 1) return;
     restoredRef.current = true;
     const saved = readSavedDefault(currentUser?.id);
     if (saved && saved.length > 0) {
@@ -106,11 +109,12 @@ export function StoreMultiSelect({
       if (valid.length > 0 && value.length === 0) onChange(valid);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canViewAllShops, stores, currentUser?.id]);
+  }, [stores, currentUser?.id]);
 
   // ── Single-store / no multi-store access → static store chip. ──
   // No dropdown, no other store names. The user's store context is implied.
-  if (!canViewAllShops || stores.length <= 1) {
+  // One accessible store → static chip. Several (all-stores users OR a manager granted extra stores) → dropdown.
+  if (stores.length <= 1) {
     const only = stores[0];
     if (!only) return null;
     return (
@@ -204,25 +208,41 @@ export function StoreMultiSelect({
           <div className="my-1 h-px bg-border" />
 
           <div className="max-h-[240px] overflow-y-auto overscroll-contain">
-            {stores.map((s) => {
-              const checked = !allSelected && value.includes(s.id);
+            {(() => {
+              const accessibleIds = new Set(stores.map((x) => x.id));
+              const extra = orgStores.filter((o) => !accessibleIds.has(o.id));
               return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => toggleStore(s.id)}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors",
-                    checked ? "bg-[#EEF1FD]/70 font-medium text-foreground" : "hover:bg-[#EEF1FD]/60"
-                  )}
-                >
-                  <Checkbox checked={checked} onChange={() => toggleStore(s.id)} aria-label={s.name} />
-                  <span className="truncate">{s.code ? `${s.name} (${s.code})` : s.name}</span>
-                </button>
+                <>
+                  {stores.map((s) => {
+                    const checked = !allSelected && value.includes(s.id);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => toggleStore(s.id)}
+                        className={cn(
+                          "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors",
+                          checked ? "bg-[#EEF1FD]/70 font-medium text-foreground" : "hover:bg-[#EEF1FD]/60"
+                        )}
+                      >
+                        <Checkbox checked={checked} onChange={() => toggleStore(s.id)} aria-label={s.name} />
+                        <span className="truncate">{s.code ? `${s.name} (${s.code})` : s.name}</span>
+                      </button>
+                    );
+                  })}
+                  {/* Shops this person has no access to: listed, greyed out, not selectable. */}
+                  {extra.map((o) => (
+                    <div key={o.id} aria-disabled title="You don't have access to this store"
+                      className="flex w-full cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-zinc-400 opacity-60">
+                      <Checkbox checked={false} disabled onChange={() => {}} aria-label={`${o.name} (no access)`} />
+                      <span className="truncate">{o.name}</span>
+                      <span className="ml-auto shrink-0 text-[10px] font-medium uppercase tracking-wide">No access</span>
+                    </div>
+                  ))}
+                </>
               );
-            })}
+            })()}
           </div>
-
           {/* Footer — save the current selection as the personal default, or
               clear it. Lets a multi-store user pin their working set. */}
           <div className="mt-1 flex items-center justify-between gap-2 border-t border-border px-2.5 pt-2">

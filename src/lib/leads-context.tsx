@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { useStoreManagerScope } from "@/lib/store-manager-scope";
+import { useStoreManagerScope, useLeadStoreSelection, leadInStores } from "@/lib/store-manager-scope";
 import { usePermissions } from "@/lib/permissions-context";
 import { useSession } from "@/lib/use-session";
 import { toast } from "@/components/ui/toaster";
@@ -2245,13 +2245,18 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
   // Store Manager (view + Push to Ticket): default store scope — the leads of
   // THEIR store (created there or assigned to it). View-only; RLS is the boundary.
   const storeMgr = useStoreManagerScope();
+  const [mgrStoreSel] = useLeadStoreSelection();
   const scopedLeads = useMemo(() => {
     // OWNER view-as: scope the owner's (already see-all) visible leads down to
     // the selected agent's leads. Never widens beyond what the owner may see.
     if (effectiveViewAsId) return leadsOwnedBy(canSeeAllLeads ? leads : [], effectiveViewAsId);
-    if (canSeeAllLeads && storeMgr.isStoreManager && storeMgr.scopeStoreId) {
-      const id = storeMgr.scopeStoreId, name = storeMgr.scopeStoreName;
-      return leads.filter((l) => l.branchId === id || l.assignedStoreId === id || (!l.assignedStoreId && !!name && l.assignedStore === name));
+    if (storeMgr.isStoreManager) {
+      // Store Manager: ONLY leads of the store(s) they are linked to (own + granted), narrowed by
+      // their store filter. Nothing resolved → nothing shown, never another store's leads.
+      const allowed = storeMgr.scopeStoreIds;
+      const pick = mgrStoreSel.length ? mgrStoreSel.filter((id) => allowed.includes(id)) : allowed;
+      const names = storeMgr.scopeStoreNames.filter((_, i) => pick.includes(storeMgr.scopeStoreIds[i]));
+      return leads.filter((l) => leadInStores(l, pick, names));
     }
     if (canSeeAllLeads) return leads;
     const me = currentUserId || "";

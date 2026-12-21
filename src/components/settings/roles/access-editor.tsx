@@ -26,6 +26,7 @@ import { PERMISSION_GROUPS, WORKSPACES, type PermissionKey, type WorkspaceId } f
 import { PERMISSION_MODULES, allModuleKeys, type ModuleDef } from "@/lib/permission-levels";
 import { ACCESS_AREAS, type AccessArea } from "@/lib/access-areas";
 import { diffToOverrides, indexOverrides, OWNER_ROLE_IDS, type AccessOverride } from "@/lib/access-overrides";
+import { SHORTCUT_KEYS, SCOPE_KEYS, isOffered, missingFor, cascade, setWithAliases, aliasGroup, shortcutsCovering, keysCoveredBy, modulesOfKey } from "@/lib/access-deps";
 
 const KEY_LABEL: Record<string, string> = Object.fromEntries(PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => [p.key, p.label])));
 const ALL_MODULE_KEYS: PermissionKey[] = Array.from(new Set(PERMISSION_MODULES.flatMap((m) => allModuleKeys(m))));
@@ -39,13 +40,14 @@ const LEVELS: { id: Level; label: string; help: string }[] = [
   { id: "edit", label: "Edit", help: "Can create and change records." },
   { id: "full", label: "Full control", help: "Can also delete, approve, assign and configure." },
 ];
-const tierFor = (m: ModuleDef, l: Exclude<Level, "none">) => (l === "view" ? m.levels.view : l === "edit" ? m.levels.work : m.levels.manage) ?? [];
+const tierFor = (m: ModuleDef, l: Exclude<Level, "none">) => ((l === "view" ? m.levels.view : l === "edit" ? m.levels.work : m.levels.manage) ?? []).filter(isOffered);
 function keysUpTo(m: ModuleDef, l: Level): PermissionKey[] {
   if (l === "none") return [];
   const order: Exclude<Level, "none">[] = ["view", "edit", "full"];
   return order.slice(0, order.indexOf(l) + 1).flatMap((x) => tierFor(m, x));
 }
-const sensitiveKeys = (m: ModuleDef) => m.levels.full ?? [];
+const sensitiveKeys = (m: ModuleDef) => (m.levels.full ?? []).filter(isOffered);
+const offeredKeys = (m: ModuleDef) => allModuleKeys(m).filter(isOffered);
 const supported = (m: ModuleDef): Level[] => ["none", ...(["view", "edit", "full"] as const).filter((l) => tierFor(m, l).length > 0)];
 /** One switch modules (e.g. Sales Agent, My Account) render as On / Off. */
 const isSwitch = (m: ModuleDef) => supported(m).length === 2;
@@ -55,7 +57,7 @@ function levelOf(m: ModuleDef, g: Set<PermissionKey>): { level: Level; custom: b
   let level: Level = "none";
   for (const l of levels) if (keysUpTo(m, l).every((k) => g.has(k))) level = l;
   const expected = new Set(keysUpTo(m, level));
-  const custom = [...allModuleKeys(m)].some((k) => !sensitiveKeys(m).includes(k) && expected.has(k) !== g.has(k));
+  const custom = offeredKeys(m).some((k) => !sensitiveKeys(m).includes(k) && expected.has(k) !== g.has(k));
   return { level, custom };
 }
 
@@ -80,14 +82,14 @@ const AREA_STYLE: Record<string, { tone: FormTone; icon: React.ComponentType<{ c
   other: { tone: "sky", icon: Layers },
 };
 
-export function AccessEditor({ initialRoleId }: { initialRoleId?: string }) {
+export function AccessEditor({ initialRoleId, initialPersonId }: { initialRoleId?: string; initialPersonId?: string }) {
   const {
     allRoles, grants, saveGrants, updateRoleWorkspaces, team, getRoleById,
     featureVisibility, setFeatureVisibilityBulk, loadPersonAccess, savePersonAccess, enterPreview,
   } = usePermissions();
-  const [mode, setMode] = useState<Mode>("role");
+  const [mode, setMode] = useState<Mode>(initialPersonId ? "person" : "role");
   const [roleId, setRoleId] = useState(initialRoleId ?? allRoles[0]?.id ?? "");
-  const [personId, setPersonId] = useState("");
+  const [personId, setPersonId] = useState(initialPersonId ?? "");
   const [pending, setPending] = useState<null | (() => void)>(null);
   const [query, setQuery] = useState("");
   const [openArea, setOpenArea] = useState<Set<string>>(new Set(["shop"]));
@@ -146,17 +148,28 @@ export function AccessEditor({ initialRoleId }: { initialRoleId?: string }) {
 
   const guard = (fn: () => void) => { if (dirty) setPending(() => fn); else fn(); };
 
+  const [notice, setNotice] = useState<string | null>(null);
   function mutate(fn: (d: Draft) => void) {
     if (locked) return;
-    setDraft((prev) => { const n = cloneDraft(prev); fn(n); return n; });
+    const n = cloneDraft(draft);
+    fn(n);
+    // Anything whose prerequisite is now off is switched off too — no half-working options.
+    const removed = cascade(n.keys).filter((k) => draft.keys.has(k) && !n.keys.has(k) && isOffered(k));
+    setNotice(removed.length ? `Also turned off (they need something you switched off): ${[...new Set(removed.map((k) => KEY_LABEL[k] ?? k))].slice(0, 6).join(", ")}${removed.length > 6 ? `, +${removed.length - 6} more` : ""}.` : null);
+    setDraft(n);
     setSaved(false);
   }
   const setLevel = (m: ModuleDef, l: Level) => mutate((d) => {
-    allModuleKeys(m).filter((k) => !sensitiveKeys(m).includes(k)).forEach((k) => d.keys.delete(k));
-    keysUpTo(m, l).forEach((k) => d.keys.add(k));
-    if (l === "none") sensitiveKeys(m).forEach((k) => d.keys.delete(k));
+    offeredKeys(m).filter((k) => !sensitiveKeys(m).includes(k)).forEach((k) => setWithAliases(d.keys, k, false));
+    keysUpTo(m, l).forEach((k) => setWithAliases(d.keys, k, true));
+    if (l === "none") sensitiveKeys(m).forEach((k) => setWithAliases(d.keys, k, false));
   });
-  const toggleKey = (k: PermissionKey) => mutate((d) => { if (d.keys.has(k)) d.keys.delete(k); else d.keys.add(k); });
+  const toggleKey = (k: PermissionKey) => mutate((d) => { setWithAliases(d.keys, k, !aliasGroup(k).some((a) => d.keys.has(a))); });
+  /** Turn a shortcut off WITHOUT losing the other things it allowed: they become explicit switches, only `except` is lost. */
+  const turnOffShortcut = (shortcut: PermissionKey, except: PermissionKey) => mutate((d) => {
+    keysCoveredBy(shortcut).filter((x) => x !== except && !aliasGroup(except).includes(x)).forEach((x) => setWithAliases(d.keys, x, true));
+    d.keys.delete(shortcut);
+  });
   const toggleWs = (w: WorkspaceId) => mutate((d) => { d.ws = d.ws.includes(w) ? d.ws.filter((x) => x !== w) : [...d.ws, w]; });
   const togglePage = (fid: string) => mutate((d) => d.hidden.set(fid, !d.hidden.get(fid)));
   const setAreaPages = (a: AccessArea, show: boolean) => mutate((d) => a.pages.forEach((p) => d.hidden.set(p.id, !show)));
@@ -200,6 +213,7 @@ export function AccessEditor({ initialRoleId }: { initialRoleId?: string }) {
   /* Person-mode helpers: what differs from the role. */
   const diffKey = (k: PermissionKey) => mode === "person" && draft.keys.has(k) !== roleBase.keys.has(k);
   const moduleChanged = (m: ModuleDef) => mode === "person" && allModuleKeys(m).some(diffKey);
+  void modulesOfKey;
   const pageChanged = (fid: string) => mode === "person" && !!draft.hidden.get(fid) !== !!roleBase.hidden.get(fid);
   const wsChanged = (w: WorkspaceId) => mode === "person" && draft.ws.includes(w) !== roleBase.ws.includes(w);
   const personExceptions = mode === "person" ? (personOvr?.length ?? 0) : 0;
@@ -207,7 +221,7 @@ export function AccessEditor({ initialRoleId }: { initialRoleId?: string }) {
   const q = query.trim().toLowerCase();
   const areas = useMemo(() => ACCESS_AREAS.map((a) => {
     if (!q) return { a, modules: a.modules, pages: a.pages };
-    const modules = a.modules.filter((m) => `${m.label} ${m.blurb} ${allModuleKeys(m).map((k) => KEY_LABEL[k] ?? k).join(" ")}`.toLowerCase().includes(q));
+    const modules = a.modules.filter((m) => `${m.label} ${m.blurb} ${offeredKeys(m).map((k) => KEY_LABEL[k] ?? k).join(" ")}`.toLowerCase().includes(q));
     const pages = a.pages.filter((p) => p.label.toLowerCase().includes(q));
     if (a.label.toLowerCase().includes(q)) return { a, modules: a.modules, pages: a.pages };
     return { a, modules, pages };
@@ -394,7 +408,7 @@ export function AccessEditor({ initialRoleId }: { initialRoleId?: string }) {
                         <div className="divide-y divide-border rounded-xl border border-border">
                           {modules.map((m) => (
                             <ModuleRow key={m.id} m={m} keys={draft.keys} locked={locked}
-                              changed={moduleChanged(m)} diffKey={diffKey}
+                              changed={moduleChanged(m)} diffKey={diffKey} onTurnOffShortcut={turnOffShortcut}
                               fineOpen={fine.has(m.id) || (!!q && !m.label.toLowerCase().includes(q))}
                               onFine={() => setFine((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })}
                               onLevel={(l) => setLevel(m, l)} onToggle={toggleKey} query={q} />
@@ -413,6 +427,12 @@ export function AccessEditor({ initialRoleId }: { initialRoleId?: string }) {
         </>
       )}
 
+      {notice && ready && (
+        <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-[12.5px] font-medium text-sky-800">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0" /> <span className="flex-1">{notice}</span>
+          <button type="button" className="text-sky-700 hover:underline" onClick={() => setNotice(null)}>Dismiss</button>
+        </div>
+      )}
       {/* ── Sticky save bar ─────────────────────────────────────────────── */}
       {ready && !locked && (dirty || saved || error) && (
         <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-white/95 px-4 py-3 shadow-[0_12px_40px_-12px_rgba(20,30,80,0.3)] backdrop-blur">
@@ -462,21 +482,30 @@ function Toggle({ on }: { on: boolean }) {
   );
 }
 
-function ModuleRow({ m, keys, locked, changed, diffKey, fineOpen, onFine, onLevel, onToggle, query }: {
+function ModuleRow({ m, keys, locked, changed, diffKey, fineOpen, onFine, onLevel, onToggle, onTurnOffShortcut, query }: {
   m: ModuleDef; keys: Set<PermissionKey>; locked: boolean; changed: boolean; diffKey: (k: PermissionKey) => boolean;
-  fineOpen: boolean; onFine: () => void; onLevel: (l: Level) => void; onToggle: (k: PermissionKey) => void; query: string;
+  fineOpen: boolean; onFine: () => void; onLevel: (l: Level) => void; onToggle: (k: PermissionKey) => void;
+  onTurnOffShortcut: (shortcut: PermissionKey, except: PermissionKey) => void; query: string;
 }) {
   const { level, custom } = levelOf(m, keys);
   const opts = supported(m);
   const sw = isSwitch(m);
-  const groups: { title: string; keys: PermissionKey[]; tone?: string }[] = [
-    { title: "View", keys: tierFor(m, "view") },
-    { title: "Edit", keys: tierFor(m, "edit") },
-    { title: "Full control", keys: tierFor(m, "full") },
-    { title: "Sensitive extras (not included in any level — tick one by one)", keys: sensitiveKeys(m), tone: "text-amber-700" },
+  const sens = new Set(sensitiveKeys(m));
+  const all = offeredKeys(m);
+  const bucket = (pred: (k: PermissionKey) => boolean) => all.filter((k) => !sens.has(k) && pred(k));
+  const tierOf = (k: PermissionKey): "view" | "edit" | "full" => (tierFor(m, "view").includes(k) ? "view" : tierFor(m, "edit").includes(k) ? "edit" : "full");
+  const plain = (k: PermissionKey) => !SHORTCUT_KEYS.has(k) && !SCOPE_KEYS.has(k);
+  const groups: { title: string; note?: string; keys: PermissionKey[]; tone?: string }[] = [
+    { title: "View", keys: bucket((k) => plain(k) && tierOf(k) === "view") },
+    { title: "Edit", keys: bucket((k) => plain(k) && tierOf(k) === "edit") },
+    { title: "Delete, approve & configure", keys: bucket((k) => plain(k) && tierOf(k) === "full") },
+    { title: "Whose records they can see", note: "Without these a person only sees their own / assigned records.", keys: bucket((k) => SCOPE_KEYS.has(k)) },
+    { title: "Shortcuts", note: "One switch that allows many actions at once. While a shortcut is ON it overrides the single switches above — turn it off to control them one by one.", keys: bucket((k) => SHORTCUT_KEYS.has(k)), tone: "text-violet-700" },
+    { title: "Sensitive extras (not part of any level, tick one by one)", keys: all.filter((k) => sens.has(k)), tone: "text-amber-700" },
   ].map((g) => ({ ...g, keys: query ? g.keys.filter((k) => (KEY_LABEL[k] ?? k).toLowerCase().includes(query) || m.label.toLowerCase().includes(query)) : g.keys }))
     .filter((g) => g.keys.length > 0);
-  const extras = sensitiveKeys(m).filter((k) => keys.has(k)).length;
+  const extras = [...sens].filter((k) => keys.has(k)).length;
+  const gateOff = all.some((k) => keys.has(k) && missingFor(k, keys).length > 0);
   return (
     <div className="px-3.5 py-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -485,6 +514,7 @@ function ModuleRow({ m, keys, locked, changed, diffKey, fineOpen, onFine, onLeve
             <p className="text-[13.5px] font-semibold">{m.label}</p>
             {custom && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200" title="Some single permissions differ from the level. Open Fine-tune to see them.">Fine-tuned</span>}
             {extras > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">+{extras} sensitive</span>}
+            {gateOff && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200" title="Some options are on but something they need is off, so they won't work. Open Fine-tune.">Needs attention</span>}
             {changed && <ChangedTag />}
           </div>
           <p className="text-[12px] text-muted-foreground">{m.blurb}</p>
@@ -513,21 +543,44 @@ function ModuleRow({ m, keys, locked, changed, diffKey, fineOpen, onFine, onLeve
         </button>
       </div>
       {fineOpen && (
-        <div className="mt-3 space-y-2.5 rounded-xl bg-muted/30 p-3">
+        <div className="mt-3 space-y-3 rounded-xl bg-muted/30 p-3">
+          <p className="text-[11.5px] text-muted-foreground">Greyed options need something else switched on first (shown under the option). Switching a needed option off also switches off what depends on it.</p>
           {groups.map((g) => (
             <div key={g.title}>
-              <p className={cn("mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-[#3A4DBB]", g.tone)}>{g.title}</p>
-              <ul className="grid gap-x-4 sm:grid-cols-2">
+              <p className={cn("text-[11.5px] font-semibold uppercase tracking-wide text-[#3A4DBB]", g.tone)}>{g.title}</p>
+              {g.note && <p className="mb-1 text-[11px] text-muted-foreground">{g.note}</p>}
+              <ul className="mt-1 grid gap-x-4 sm:grid-cols-2">
                 {g.keys.map((k) => {
                   const label = KEY_LABEL[k] ?? k;
+                  const checked = aliasGroup(k).some((a) => keys.has(a));
+                  const miss = missingFor(k, keys);
+                  const blocked = miss.length > 0;
+                  const covering = !checked ? shortcutsCovering(k).filter((u) => keys.has(u)) : [];
+                  const others = modulesOfKey(k).filter((x) => x.id !== m.id);
+                  const covers = SHORTCUT_KEYS.has(k) ? keysCoveredBy(k).length : 0;
                   return (
-                    <li key={k} className={cn("flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white", diffKey(k) && "bg-orange-50")}>
-                      <label className={cn("flex min-w-0 flex-1 items-center gap-2.5 text-[12.5px]", !locked && "cursor-pointer")}>
-                        <Checkbox checked={keys.has(k)} disabled={locked} aria-label={label} onChange={() => onToggle(k)} />
-                        <span className="truncate" title={label}>{label}</span>
-                      </label>
-                      {SENSITIVE_RE.test(label) && <span className="shrink-0 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">Sensitive</span>}
-                      {diffKey(k) && <span className="shrink-0 text-[10px] font-semibold text-orange-700">{keys.has(k) ? "Added" : "Removed"}</span>}
+                    <li key={k} className={cn("flex flex-col justify-center rounded-lg px-2 py-1.5", blocked && !checked ? "opacity-55" : "hover:bg-white", diffKey(k) && "bg-orange-50")}>
+                      <div className="flex items-center gap-2">
+                        <label className={cn("flex min-w-0 flex-1 items-center gap-2.5 text-[12.5px]", !locked && !(blocked && !checked) && "cursor-pointer", blocked && !checked && "cursor-not-allowed")}>
+                          <Checkbox checked={checked} disabled={locked || (blocked && !checked)} aria-label={label} onChange={() => onToggle(k)} />
+                          <span className="truncate" title={label}>{label}</span>
+                        </label>
+                        {SENSITIVE_RE.test(label) && <span className="shrink-0 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">Sensitive</span>}
+                        {covers > 0 && <span className="shrink-0 text-[10px] font-medium text-violet-700">covers {covers}</span>}
+                        {others.length > 0 && <span className="shrink-0 text-[10px] text-muted-foreground" title={`The same switch also appears under ${others.map((o) => o.label).join(", ")}.`}>also in {others[0].label}</span>}
+                        {diffKey(k) && <span className="shrink-0 text-[10px] font-semibold text-orange-700">{checked ? "Added" : "Removed"}</span>}
+                      </div>
+                      {blocked && (
+                        <p className={cn("ml-[26px] text-[10.5px]", checked ? "font-semibold text-rose-600" : "text-muted-foreground")}>
+                          {checked ? "On, but won't work: needs " : "Needs "}{miss.map((x) => KEY_LABEL[x] ?? x).join(" + ")}
+                        </p>
+                      )}
+                      {!blocked && covering.length > 0 && (
+                        <p className="ml-[26px] text-[10.5px] text-violet-700">
+                          Still allowed through the “{KEY_LABEL[covering[0]] ?? covering[0]}” shortcut.{" "}
+                          {!locked && <button type="button" className="font-semibold underline" onClick={() => onTurnOffShortcut(covering[0], k)}>Turn the shortcut off (keep everything else)</button>}
+                        </p>
+                      )}
                     </li>
                   );
                 })}

@@ -115,14 +115,8 @@ export default function FieldPage() {
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [storeFilter, setStoreFilter] = useState<string[]>([]);
-  // Store Manager (view + Push to Ticket): the table opens filtered to THEIR store (a default only).
+  // Store Manager: only trips of their OWN store (see lib/store-manager-scope.ts).
   const storeMgr = useStoreManagerScope();
-  const storeDefaultApplied = useRef(false);
-  useEffect(() => {
-    if (storeDefaultApplied.current || !storeMgr.isStoreManager || !storeMgr.scopeStoreId) return;
-    storeDefaultApplied.current = true;
-    setStoreFilter((cur) => (cur.length ? cur : [storeMgr.scopeStoreId]));
-  }, [storeMgr.isStoreManager, storeMgr.scopeStoreId]);
   const [actionFilter, setActionFilter] = useState("");
   // Dashboard drill-down filters (same predicates as lib/field-dashboard.ts).
   const [groupFilter, setGroupFilter] = useState<TripGroup | "">("");
@@ -160,8 +154,11 @@ export default function FieldPage() {
 
   /* Role scoping: a Ninja only sees trips assigned to them. */
   const scopedJobs = useMemo(
-    () => (isNinja && currentUserId ? jobs.filter((j) => j.ninjaId === currentUserId || j.dropNinjaId === currentUserId) : jobs),
-    [jobs, isNinja, currentUserId],
+    () => {
+      if (storeMgr.isStoreManager) return jobs.filter((j) => storeMgr.scopeStoreIds.includes(branchIdOf(j)));
+      return isNinja && currentUserId ? jobs.filter((j) => j.ninjaId === currentUserId || j.dropNinjaId === currentUserId) : jobs;
+    },
+    [jobs, isNinja, currentUserId, storeMgr.isStoreManager, storeMgr.scopeStoreIds, branchIdOf],
   );
 
   const matchesFilters = useMemo(() => (j: FieldJob): boolean => {

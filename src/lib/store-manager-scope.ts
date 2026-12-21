@@ -1,42 +1,53 @@
 "use client";
 /* ──────────────────────────────────────────────────────────────────────────
-   RepairOX — Store Manager default store scope (view + Push to Ticket).
+   RepairOX — Store Manager store scope (view + Push to Ticket).
 
-   A "Store Manager" here is a store-level user who holds Push to Ticket and is not
-   an owner / all-stores user. In a multi-store organisation they see the Lead
-   Table and the Field table limited to THEIR store by default (leads assigned to their store, or created in it;
-   trips operated by it) — no modification rights, just the store filter.
-
-   Pure UI scoping on top of RLS (0148 leads_sel_push_ticket + auth_branch_visible);
-   the database stays the real boundary.
+   A "Store Manager" is a store-level user who holds Push to Ticket and is NOT an
+   owner / all-stores user. Their Lead Table and Pickup & Drop table show ONLY
+   the stores they are linked to:
+     • their own assigned location (staff.branch_id), plus
+     • any extra stores an administrator granted them (user_stores).
+   `useStoreContext().stores` already resolves exactly that set, so it is the
+   scope. With more than one store they get a store filter limited to those
+   stores (the dropdown still LISTS every shop, greyed out where they have no
+   access). UI scoping on top of RLS; the database stays the real boundary.
    ────────────────────────────────────────────────────────────────────────── */
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { usePermissions } from "@/lib/permissions-context";
 import { useStoreContext } from "@/lib/store-context";
 import { allow } from "@/lib/capabilities";
 
 export interface StoreManagerScope {
   isStoreManager: boolean;
-  /** The store the manager operates by default (their own, or the one selected in the header). */
-  scopeStoreId: string;
-  scopeStoreName: string;
+  /** Every store the manager may see (own + granted). Empty = none resolved. */
+  scopeStoreIds: string[];
+  scopeStoreNames: string[];
 }
 
 export function useStoreManagerScope(): StoreManagerScope {
-  const { can, currentUser } = usePermissions();
-  const { stores, activeStoreId } = useStoreContext();
+  const { can } = usePermissions();
+  const { stores } = useStoreContext();
   return useMemo(() => {
     const hasPush = allow(can, ["leads_push_to_ticket", "field_push_to_ticket"]);
-    // Store-level role: has Push to Ticket but is NOT an owner / all-stores user.
-    const isOwnerLike = can("full_access") || can("stores_view_all");
-    const isStoreManager = hasPush && !isOwnerLike;
-    if (!isStoreManager) return { isStoreManager: false, scopeStoreId: "", scopeStoreName: "" };
-    const home =
-      (currentUser?.branchId && stores.find((s) => s.id === currentUser.branchId))
-      || (currentUser?.branch ? stores.find((s) => s.name === currentUser.branch) : undefined)
-      || stores[0];
-    const active = activeStoreId ? stores.find((s) => s.id === activeStoreId) : undefined;
-    const pick = active || home;
-    return { isStoreManager: true, scopeStoreId: pick?.id ?? "", scopeStoreName: pick?.name ?? "" };
-  }, [can, currentUser?.branchId, currentUser?.branch, stores, activeStoreId]);
+    const isOwnerLike = can("full_access") || can("stores_view_all") || can("multi_store_access");
+    if (!hasPush || isOwnerLike) return { isStoreManager: false, scopeStoreIds: [], scopeStoreNames: [] };
+    return { isStoreManager: true, scopeStoreIds: stores.map((s) => s.id), scopeStoreNames: stores.map((s) => s.name) };
+  }, [can, stores]);
+}
+
+/** Does a lead belong to one of these stores (created in it, or assigned to it)? */
+export function leadInStores(l: { branchId?: string; assignedStoreId?: string; assignedStore?: string }, ids: string[], names: string[]): boolean {
+  if (ids.length === 0) return false;
+  if (l.branchId && ids.includes(l.branchId)) return true;
+  if (l.assignedStoreId) return ids.includes(l.assignedStoreId);
+  return !!l.assignedStore && names.includes(l.assignedStore);
+}
+
+/* The manager's own store FILTER choice on the Lead Table (empty = all of their stores). */
+let leadStoreSel: string[] = [];
+const subs = new Set<() => void>();
+export function setLeadStoreSelection(ids: string[]) { leadStoreSel = ids; subs.forEach((f) => f()); }
+export function useLeadStoreSelection(): [string[], (ids: string[]) => void] {
+  const v = useSyncExternalStore((cb) => { subs.add(cb); return () => { subs.delete(cb); }; }, () => leadStoreSel, () => leadStoreSel);
+  return [v, setLeadStoreSelection];
 }

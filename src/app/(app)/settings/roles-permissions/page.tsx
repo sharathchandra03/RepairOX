@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { ChevronRight, Search, RotateCcw, Info, Eye, CheckCircle2, Trash2, Mail, UserCog, Plus, KeyRound, MoreHorizontal, Power, Ban, Phone, Sparkles, CircleUser } from "lucide-react";
+import { ChevronRight, Search, RotateCcw, Info, Eye, CheckCircle2, Trash2, Mail, UserCog, Plus, KeyRound, ShieldCheck, MoreHorizontal, Power, Ban, Phone, Sparkles, CircleUser } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -124,6 +124,8 @@ function RolesPermissionsInner() {
 
   const [tab, setTab] = useState<TabId>("roles");
   const [activeRoleId, setActiveRoleId] = useState(allRoles[0].id);
+  // Set when "Edit this person's access" is chosen on the Users tab → opens the Access editor on that person.
+  const [accessPersonId, setAccessPersonId] = useState("");
   const [createdToast, setCreatedToast] = useState(false);
 
   // Coming back from the Add Staff form — jump to the Users tab and confirm.
@@ -175,7 +177,7 @@ function RolesPermissionsInner() {
           />
         )}
         {tab === "permissions" && (
-          <AccessEditor key={activeRoleId} initialRoleId={activeRoleId} />
+          <AccessEditor key={`${activeRoleId}:${accessPersonId}`} initialRoleId={activeRoleId} initialPersonId={accessPersonId} />
         )}
         {tab === "users" && (
           <UsersTab
@@ -188,6 +190,7 @@ function RolesPermissionsInner() {
             resetPassword={resetPassword}
             setStaffStatus={setStaffStatus}
             toggleLogin={toggleLogin}
+            onEditAccess={(id) => { setAccessPersonId(id); setTab("permissions"); }}
           />
         )}
         {tab === "visibility" && (
@@ -222,8 +225,9 @@ function RolesPermissionsInner() {
    ───────────────────────────────────────────────────────────────────────── */
 function UsersTab({
   team, allRoles, getRoleById, setMemberRole, setMemberStore, deleteMember,
-  resetPassword, setStaffStatus, toggleLogin,
+  resetPassword, setStaffStatus, toggleLogin, onEditAccess,
 }: {
+  onEditAccess: (staffId: string) => void;
   team: TeamMember[];
   allRoles: RoleDef[];
   getRoleById: ReturnType<typeof usePermissions>["getRoleById"];
@@ -419,6 +423,9 @@ function UsersTab({
                                 <MenuLabel>Manage access</MenuLabel>
                                 <MenuItem icon={CircleUser} onClick={() => { setViewing(t); close(); }}>
                                   View details
+                                </MenuItem>
+                                <MenuItem icon={ShieldCheck} onClick={() => { onEditAccess(t.id); close(); }}>
+                                  Edit this person&apos;s access
                                 </MenuItem>
                                 <MenuItem icon={UserCog} onClick={() => { setEditing(t); close(); }}>
                                   Change role

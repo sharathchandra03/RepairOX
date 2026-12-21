@@ -34,6 +34,8 @@ import { usePermissions } from "@/lib/permissions-context";
 import { useStoreContext } from "@/lib/store-context";
 import { useLeadStoreMode } from "@/lib/lead-store-mode";
 import { useStore } from "@/lib/store";
+import { useStoreManagerScope, useLeadStoreSelection } from "@/lib/store-manager-scope";
+import { StoreMultiSelect } from "@/components/common/store-multi-select";
 import { useField } from "@/lib/field-context";
 import {
   deriveLeadWorkflow, deriveLeadStoreBranchId, isDownstreamGated, isNotQualified,
@@ -1380,6 +1382,8 @@ export default function LeadsListPage() {
   // and is hidden (the fixed store context lives in the header chip instead).
   const { isAllShops, stores, getStore } = useStoreContext();
   const leadMode = useLeadStoreMode();
+  const storeMgrScope = useStoreManagerScope();
+  const [mgrStoreSel, setMgrStoreSel] = useLeadStoreSelection();
   const multiStore = isAllShops && stores.length > 1 && leadMode.isMulti;
 
   /* ── Frozen columns (professional data-grid) ──────────────────────────────
@@ -2451,6 +2455,10 @@ export default function LeadsListPage() {
         subtitle="Every enquiry in one place — capture fast, qualify when ready, follow up on time."
         actions={
           <div className="flex items-center gap-2">
+            {/* Store Manager with several linked stores: filter among THEIR stores only. */}
+            {storeMgrScope.isStoreManager && storeMgrScope.scopeStoreIds.length > 1 && (
+              <StoreMultiSelect value={mgrStoreSel} onChange={setMgrStoreSel} />
+            )}
             {/* Live roster of Sales Agents who are active right now (shared). */}
             <SalesAgentsOnline />
             {/* Lead follow-up bell — the current user's Due/Overdue follow-ups.
