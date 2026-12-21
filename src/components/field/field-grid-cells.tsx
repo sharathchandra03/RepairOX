@@ -2,7 +2,7 @@
 /* RepairOX — Field (Pickup & Drop) data-grid: column contract + cell renderers.
    Column order, widths and anchors are defined ONCE here (canonical GridColumn[]);
    per-user order/freeze live in the shared hooks under table_key "field_table". */
-import { Eye, Ticket as TicketIcon, ChevronRight, Lock, MapPin, Phone, Mail, AlertTriangle, Pencil, UserPlus } from "lucide-react";
+import { Eye, Ticket as TicketIcon, ChevronRight, Lock, MapPin, Phone, Mail, AlertTriangle, Pencil, UserPlus, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DeviceCard } from "@/components/common/device-card";
 import type { GridColumn } from "@/hooks/use-frozen-columns";
@@ -75,6 +75,8 @@ export interface FieldCellCtx {
   onAssign?: () => void;
   /** Push this trip straight to a repair Ticket (only when permitted and not yet ticketed). */
   onPushTicket?: () => void;
+  /** Share the Lead ID token (image) with the customer. */
+  onShareToken?: () => void;
 }
 
 /* Inherits the cell's alignment: left in left-aligned columns, centred in centred ones. */
@@ -266,6 +268,12 @@ export function renderFieldCell(key: string, c: FieldCellCtx): React.ReactNode {
     case "view":
       return (
         <div className="flex items-center justify-center gap-0.5">
+          {c.onShareToken && (
+            <button onClick={(e) => { e.stopPropagation(); c.onShareToken?.(); }} title="Share Lead ID token" aria-label={`Share token for ${j.leadNo || j.jobNo}`}
+              className="grid h-7 w-7 place-items-center rounded-lg text-zinc-500 transition hover:bg-[#EEF1FD] hover:text-[#4361EE]">
+              <Share2 className="h-3.5 w-3.5" />
+            </button>
+          )}
           {c.onPushTicket && (
             <button onClick={(e) => { e.stopPropagation(); c.onPushTicket?.(); }} title="Push to Ticket" aria-label={`Push ${j.jobNo} to Ticket`}
               className="grid h-7 w-7 place-items-center rounded-lg text-zinc-500 transition hover:bg-[#EEF1FD] hover:text-[#4361EE]">

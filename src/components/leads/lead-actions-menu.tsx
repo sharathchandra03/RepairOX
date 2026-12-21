@@ -7,14 +7,14 @@
    <Dropdown>) so it floats above the table instead of being clipped.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { Eye, Pin, PinOff, MoreHorizontal, Pencil, Flag, Trash2, Route as RouteIcon, Ticket as TicketIcon, FileText, MessageSquare, MessagesSquare } from "lucide-react";
+import { Eye, Pin, PinOff, MoreHorizontal, Pencil, Flag, Trash2, Route as RouteIcon, Ticket as TicketIcon, FileText, MessageSquare, MessagesSquare, Share2 } from "lucide-react";
 import { Dropdown, MenuItem } from "@/components/ui/dropdown";
 import { Can } from "@/components/common/can";
 import { CAP } from "@/lib/capabilities";
 import { cn } from "@/lib/utils";
 import type { Lead } from "@/lib/leads-data";
 
-export type LeadAction = "view" | "edit" | "pin" | "priority" | "delete" | "route" | "quotation" | "comment" | "message" | "ticket";
+export type LeadAction = "view" | "edit" | "pin" | "priority" | "delete" | "route" | "quotation" | "comment" | "message" | "ticket" | "token";
 
 /** Action handler. The `anchor` (3rd arg) is only passed for the "comment"
  *  action — it is the chat trigger element, so the list page can anchor the
@@ -153,6 +153,7 @@ export function LeadActionsMenu({
             <Can permission={CAP.lead.message}>
               <MenuItem icon={MessagesSquare} onClick={() => { onAction("message", lead); close(); }}>Message team</MenuItem>
             </Can>
+            <MenuItem icon={Share2} onClick={() => { onAction("token", lead); close(); }}>Share Lead ID token</MenuItem>
             <Can permission={CAP.quotation.create}>
               <MenuItem icon={FileText} onClick={() => { onAction("quotation", lead); close(); }}>Send Quotation</MenuItem>
             </Can>

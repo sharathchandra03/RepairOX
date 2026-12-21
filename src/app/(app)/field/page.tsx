@@ -15,6 +15,7 @@
    New Field Assignment form.
    ────────────────────────────────────────────────────────────────────────── */
 
+import { LeadTokenDialog, tokenFromFieldJob } from "@/components/common/lead-token";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -134,6 +135,7 @@ export default function FieldPage() {
   const isNinja = role?.id === "ninja";
   const canEditStatus = allow(can, CAP.field.updateStatus);
   const canAssignNinja = allow(can, CAP.field.assignNinja);
+  const [tokenJob, setTokenJob] = useState<FieldJob | null>(null);
   const canPushTicket = allow(can, CAP.field.pushToTicket) && allow(can, CAP.ticket.create);
   const canViewLocation = allow(can, CAP.field.viewLocation);
 
@@ -527,6 +529,7 @@ export default function FieldPage() {
                 live: live.get(j.id) ?? null, onOpenLive: () => setLiveJobId(j.id),
                 onAssign: canAssignNinja ? () => setAssignJobId(j.id) : undefined,
                 // Push to Ticket: straight to a prefilled repair Ticket (hidden once one exists).
+                onShareToken: () => setTokenJob(j),
                 onPushTicket: canPushTicket && !j.linkedTicketId && j.status !== "cancelled" ? () => router.push(`/tickets/new?fromFieldJob=${j.id}&from=field`) : undefined,
                 rejectedByName: team.find((m) => m.id === live.get(j.id)?.rejected?.ninjaId)?.name,
               };
@@ -595,6 +598,7 @@ export default function FieldPage() {
             onReassign={lj && canAssignNinja ? () => { setLiveJobId(null); setAssignJobId(lj.id); } : undefined} />
         );
       })()}
+      <LeadTokenDialog data={tokenJob ? tokenFromFieldJob(tokenJob) : null} onClose={() => setTokenJob(null)} />
       <AssignNinjaDialog job={assignJobId ? getJob(assignJobId) ?? null : null} onClose={() => setAssignJobId(null)} />
       <Pagination page={currentPage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={pageSize}
         pageSizeOptions={PAGE_SIZES} onPageSizeChange={(s) => { setPageSize(s); setPage(1); }} itemLabel="trip" className={cn("rox-lock-footer -mt-3 !py-0", mapView && "!hidden")} />

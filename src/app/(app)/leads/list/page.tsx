@@ -46,6 +46,7 @@ import { Lock } from "lucide-react";
 import { Can } from "@/components/common/can";
 import { CAP, allow } from "@/lib/capabilities";
 import { toast } from "@/components/ui/toaster";
+import { LeadTokenDialog, tokenFromLead } from "@/components/common/lead-token";
 import { cn, formatINR } from "@/lib/utils";
 import { useLeads, LEAD_OPEN_EVENT } from "@/lib/leads-context";
 import { useDeals } from "@/lib/lead-deals-context";
@@ -1897,6 +1898,7 @@ export default function LeadsListPage() {
   }, [setFilters]);
   useEffect(() => () => { if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current); }, []);
 
+  const [tokenLead, setTokenLead] = useState<Lead | null>(null);
   const handleAction = (action: LeadAction, lead: Lead, anchor?: HTMLElement) => {
     switch (action) {
       case "view": openLead(lead); break;
@@ -1910,6 +1912,7 @@ export default function LeadsListPage() {
         // Same rule the DB enforces (0060): a Not-Contacted / Not-Qualified lead cannot hold a ticket link.
         if (isDownstreamGated(lead)) { toast.error("Contact and qualify this lead first", { description: `${lead.leadNo} is not contacted / not qualified yet, so it can't be pushed to a ticket.` }); break; }
         router.push(`/tickets/new?fromLead=${encodeURIComponent(lead.id)}&from=leads`); break;
+      case "token": setTokenLead(lead); break;
       case "message": router.push(`/leads/${lead.id}#conversation`); break;
       case "comment": {
         // Open an IN-PLACE chat popover anchored to the icon (NO navigation to
@@ -3299,6 +3302,7 @@ export default function LeadsListPage() {
       />
 
       {/* Route / Assign fulfilment dialog */}
+      <LeadTokenDialog data={tokenLead ? tokenFromLead(tokenLead) : null} onClose={() => setTokenLead(null)} />
       <RouteLeadDialog
         lead={routeLeadTarget}
         open={!!routeLeadTarget}

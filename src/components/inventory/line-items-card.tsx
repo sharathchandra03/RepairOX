@@ -4,7 +4,9 @@
    the form, so it gets a brand-blue header band, a tinted toolbar with a prominent
    search, and a framed table. Pages pass their own search box, action buttons, table
    and totals — this only owns the look, so every document form stays identical. */
-import { PackagePlus, Plus, Tag, Trash2 } from "lucide-react";
+import { Fragment, useState } from "react";
+import { PackagePlus, Plus, Tag, Trash2, X } from "lucide-react";
+import { InventorySearchBox } from "@/components/inventory/inventory-search-box";
 import { GstRateSelect } from "@/components/inventory/gst-rate-select";
 import { availableStock } from "@/lib/inventory-analytics";
 import type { InventoryItem } from "@/lib/inventory-data";
@@ -81,7 +83,7 @@ type TotalLine = { taxable: number; tax: number; total: number } | undefined;
  *  Columns: # · Item (SKU + stock under the name) · Qty · Unit cost · GST % · Total, and, when the
  *  "Add selling price" switch is on, Selling price · Selling GST % · Selling total. */
 export function PurchaseLinesTable({
-  lines, inventory, lineTotals, patch, remove, showSelling, empty,
+  lines, inventory, lineTotals, patch, remove, showSelling, empty, onAddItem, onAddInventory,
 }: {
   lines: (DocLine & { unitCost: number; taxPct: number })[];
   inventory: InventoryItem[];
@@ -90,26 +92,25 @@ export function PurchaseLinesTable({
   remove: (i: number) => void;
   showSelling: boolean;
   empty: React.ReactNode;
+  /** Called when an inventory item is picked in a new search row (the "+" beside a row's delete icon). */
+  onAddItem: (item: InventoryItem) => void;
+  /** Shown in the search row's empty state; pass only when the user can create inventory. */
+  onAddInventory?: (term: string) => void;
 }) {
   const cols = 7 + (showSelling ? 3 : 0);
-  /** Bring the search box into view, focus it and flash it so the user sees where to type. */
-  const focusSearch = (e: React.MouseEvent<HTMLElement>) => {
-    const box = e.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-line-search]");
-    if (!box) return;
-    box.scrollIntoView({ behavior: "smooth", block: "center" });
-    box.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
-    box.classList.add("!ring-4", "!ring-amber-300");
-    window.setTimeout(() => box.classList.remove("!ring-4", "!ring-amber-300"), 1400);
-  };
+  /** Blank search rows opened with the "+" button; each sits under the row it was opened from. */
+  const [drafts, setDrafts] = useState<{ id: number; after: number }[]>([]);
+  const addDraft = (after: number) => setDrafts((d) => [...d, { id: Date.now() + d.length, after }]);
+  const dropDraft = (id: number) => setDrafts((d) => d.filter((x) => x.id !== id));
   const sellTotal = (l: DocLine) => Math.max(0, (l.qty || 0) * (l.sellPrice || 0) * (1 + (l.sellTaxPct || 0) / 100));
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
-      <table className={cn("w-full table-fixed text-[13px]", showSelling ? "min-w-[1260px]" : "min-w-[820px]")}>
+      <table className={cn("w-full table-fixed text-[13px]", showSelling ? "min-w-[1320px]" : "min-w-[880px]")}>
         <colgroup>
           <col style={{ width: 40 }} /><col />
           <col style={{ width: 90 }} /><col style={{ width: 130 }} /><col style={{ width: 110 }} /><col style={{ width: 130 }} />
           {showSelling && <><col style={{ width: 130 }} /><col style={{ width: 110 }} /><col style={{ width: 130 }} /></>}
-          <col style={{ width: 44 }} />
+          <col style={{ width: 120 }} />
         </colgroup>
         <thead>
           <tr className="bg-[#EEF1FD] text-left">
@@ -120,7 +121,7 @@ export function PurchaseLinesTable({
               <th className={cn(TH, TH_SELL, "text-center")}>Selling GST %</th>
               <th className={cn(TH, TH_SELL, "text-center")}>Selling total</th>
             </>}
-            <th />
+            <th className={cn(TH, "text-center")}>Add row</th>
           </tr>
         </thead>
         <tbody>
@@ -129,7 +130,8 @@ export function PurchaseLinesTable({
             const t = lineTotals[i];
             const bad = !(Number.isInteger(l.qty) && l.qty > 0);
             return (
-              <tr key={l.itemId} className="border-t border-border align-middle transition-colors even:bg-muted/20 hover:bg-[#EEF1FD]/50">
+              <Fragment key={l.itemId}>
+              <tr className="border-t border-border align-middle transition-colors even:bg-muted/20 hover:bg-[#EEF1FD]/50">
                 <td className="px-2 py-2.5 text-[12px] font-semibold text-muted-foreground">{i + 1}</td>
                 <td className="px-2 py-2.5">
                   <p className="truncate font-semibold leading-tight" title={l.name}>{l.name}</p>
@@ -149,21 +151,28 @@ export function PurchaseLinesTable({
                   <td className="bg-emerald-50/40 px-2 py-2.5"><GstRateSelect value={l.sellTaxPct ?? 0} onChange={(r) => patch(i, { sellTaxPct: r })} /></td>
                   <td className="bg-emerald-50/40 px-2 py-2.5 text-center font-bold tabular-nums text-emerald-700">{formatINR(sellTotal(l))}</td>
                 </>}
-                <td className="px-1 py-2.5 text-center"><button onClick={() => remove(i)} aria-label={`Remove ${l.name}`} className="text-muted-foreground hover:text-rose-600"><Trash2 className="h-4 w-4" /></button></td>
+                <td className="px-1 py-2.5 text-center">
+                  <div className="flex items-center justify-center gap-4">
+                    <button type="button" onClick={() => addDraft(i)} aria-label="Add a row below" title="Add a row" className="grid h-7 w-7 place-items-center rounded-full bg-[#EEF1FD] text-[#4361EE] ring-1 ring-inset ring-[#B3BFF6]/70 transition hover:bg-[#4361EE] hover:text-white"><Plus className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => { setDrafts([]); remove(i); }} aria-label={`Remove ${l.name}`} className="text-muted-foreground hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                </td>
               </tr>
+              {drafts.filter((d) => d.after === i).map((d) => (
+                <tr key={d.id} className="border-t border-border bg-[#F7F9FF]">
+                  <td className="px-2 py-2 text-[12px] font-semibold text-muted-foreground">+</td>
+                  <td colSpan={cols - 2} className="px-2 py-2">
+                    <InventorySearchBox compact blueFocus kind="part" placeholder="Search a part by name or SKU…"
+                      onSelect={(it) => { onAddItem(it); dropDraft(d.id); }} onAddInventory={onAddInventory} />
+                  </td>
+                  <td className="px-1 py-2 text-center"><button type="button" onClick={() => dropDraft(d.id)} aria-label="Cancel this row" className="text-muted-foreground hover:text-rose-600"><X className="h-4 w-4" /></button></td>
+                </tr>
+              ))}
+              </Fragment>
             );
           })}
           {lines.length === 0 && <tr><td colSpan={cols}>{empty}</td></tr>}
         </tbody>
-        {lines.length > 0 && (
-          <tfoot>
-            <tr className="border-t border-[#B3BFF6]/70 bg-[#EEF1FD]/60"><td colSpan={cols} className="px-3 py-2.5">
-              <button type="button" onClick={focusSearch} className="mx-auto flex items-center justify-center gap-1.5 rounded-full bg-[#4361EE] px-5 py-1.5 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-8px_rgba(67,97,238,0.8)] transition hover:bg-[#3450D8] hover:shadow-[0_10px_22px_-8px_rgba(67,97,238,0.9)]">
-                <Plus className="h-4 w-4" />Add item
-              </button>
-            </td></tr>
-          </tfoot>
-        )}
       </table>
     </div>
   );

@@ -30,13 +30,14 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   Phone, MessageSquare, Mail, Pencil, UserCog, Route as RouteIcon, Ticket as TicketIcon,
-  BadgePercent, CalendarClock, FileText, User, Zap, MessagesSquare, type LucideIcon,
+  BadgePercent, CalendarClock, FileText, User, Zap, MessagesSquare, Share2, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { AssignMenu } from "@/components/leads/lead-assign";
 import { isDownstreamGated } from "@/lib/lead-workflow";
+import { LeadTokenDialog, tokenFromLead } from "@/components/common/lead-token";
 import { RouteLeadDialog } from "@/components/leads/route-lead-dialog";
 import { DealRequestModal } from "@/components/deals/deal-request-modal";
 import { SendQuotationFlow } from "@/components/quotations/send-quotation-flow";
@@ -99,6 +100,7 @@ export function LeadQuickActions({ lead, readOnly = false }: { lead: Lead; readO
   const [routeOpen, setRouteOpen] = useState(false);
   const [dealOpen, setDealOpen] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const [tokenOpen, setTokenOpen] = useState(false);
 
   const canEdit = allow(can, CAP.lead.edit) && !readOnly;
   const canRoute = allow(can, CAP.lead.convert) && !readOnly;
@@ -144,6 +146,7 @@ export function LeadQuickActions({ lead, readOnly = false }: { lead: Lead; readO
         {allow(can, CAP.lead.message) && <Tile icon={MessagesSquare} label="Message Team" tone="sky" onClick={() => document.getElementById("conversation")?.scrollIntoView({ behavior: "smooth", block: "center" })} nudge="y" />}
         {canEdit && <Tile icon={Pencil} label="Edit Lead" tone="blue" href={`/leads/list?lead=${lead.id}&action=edit`} />}
         {canRoute && <Tile icon={RouteIcon} label="Route Lead" tone="violet" onClick={() => setRouteOpen(true)} />}
+        {!readOnly && lead.leadNo && <Tile icon={Share2} label="Share Lead ID token" tone="indigo" onClick={() => setTokenOpen(true)} />}
         {canPushTicket && <Tile icon={TicketIcon} label={lead.linkedTicketId ? "Push to Ticket (again)" : "Push to Ticket"} tone="blue" href={`/tickets/new?fromLead=${encodeURIComponent(lead.id)}&from=leads`} />}
         {canDeal && <Tile icon={BadgePercent} label={existingDeal ? "View / Revise Deal" : "Push to Deal"} tone="amber" onClick={() => setDealOpen(true)} />}
         <Tile icon={CalendarClock} label="Schedule Follow-up" tone="amber" onClick={goToFollowUps} nudge="y" />
@@ -152,6 +155,7 @@ export function LeadQuickActions({ lead, readOnly = false }: { lead: Lead; readO
       </div>
 
       {/* Flows opened by the shortcuts — each the canonical, audited surface. */}
+      <LeadTokenDialog data={tokenOpen ? tokenFromLead(lead) : null} onClose={() => setTokenOpen(false)} />
       {canRoute && <RouteLeadDialog lead={routeOpen ? lead : null} open={routeOpen} onClose={() => setRouteOpen(false)} />}
       {canDeal && (
         <DealRequestModal

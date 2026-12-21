@@ -325,6 +325,41 @@ function InvoiceWizard() {
       setForm(snap.form); setStep(Math.min(Math.max(1, Number(snap.step) || 1), 3)); setDraftId(snap.draftId); setDirty(true);
     } catch { /* nothing to restore */ }
   }, [resuming]);
+  // Items just bought via "Purchase Inventory" are added as rows once the form is restored.
+  useEffect(() => {
+    if (!resuming || !dirty || inventory.length === 0) return;
+    let raw: string | null = null;
+    try { raw = sessionStorage.getItem("rox-invoice-purchased"); if (raw) sessionStorage.removeItem("rox-invoice-purchased"); } catch { /* ignore */ }
+    if (!raw) return;
+    let bought: { itemId: string; qty: number }[] = [];
+    try { bought = JSON.parse(raw); } catch { return; }
+    const added: string[] = [];
+    setForm((f) => {
+      const idx = Math.min(f.activeDeviceIndex, f.devices.length - 1);
+      return {
+        ...f,
+        devices: f.devices.map((d, i) => {
+          if (i !== idx) return d;
+          let parts = d.parts;
+          for (const b of bought) {
+            const item = inventory.find((x) => x.id === b.itemId);
+            if (!item || item.kind === "service") continue;
+            const qty = Math.max(1, Number(b.qty) || 1);
+            const price = unitPriceFor(item, { groupIds: [] }).price;
+            const hit = parts.find((p) => p.sku === item.id);
+            if (hit) parts = parts.map((p) => (p === hit ? { ...p, qty: p.qty + qty, total: (p.qty + qty) * p.price } : p));
+            else {
+              const { cost, costState } = resolveLinePartCost(item, inventoryStockLayers);
+              parts = [...parts, { id: genLineId(), name: item.name, sku: item.id, qty, price, discount: 0, total: qty * price, description: item.category, kind: "part", cost, costState }];
+            }
+            added.push(item.name);
+          }
+          return { ...d, parts };
+        }),
+      };
+    });
+    if (bought.length) toast.success("Purchased items added to this invoice");
+  }, [resuming, dirty, inventory, inventoryStockLayers]);
   // Pre-fill when editing
   useEffect(() => {
     if (resuming) return;

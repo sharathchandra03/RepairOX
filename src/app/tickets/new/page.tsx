@@ -3190,6 +3190,8 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
   // Add Inventory modal (create a NEW Inventory Master record) are two DISTINCT
   // workflows — matching the invoice Products step. Tracked separately.
   const [showInventorySearch, setShowInventorySearch] = useState(false);
+  // Blank search rows opened with the "+" beside a row's delete icon (each sits under its row).
+  const [draftRows, setDraftRows] = useState<{ id: number; after: number }[]>([]);
   const [showAddInventory, setShowAddInventory] = useState(false);
   const [addInventorySeed, setAddInventorySeed] = useState("");
   const searchWrapRef = useRef<HTMLDivElement>(null);
@@ -3350,7 +3352,7 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
                 <th className="py-2 text-center w-28">Qty</th>
                 <th className="py-2 text-right w-24">Price</th>
                 <th className="py-2 text-right w-24">Total</th>
-                <th className="py-2 w-10"></th>
+                <th className="py-2 w-32 pr-3 text-center">Add row</th>
               </tr>
             </thead>
             <tbody>
@@ -3360,7 +3362,8 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
                   const available = invItem ? invItem.currentStock - (invItem.reservedStock || 0) : 0;
                   const stockWarning = invItem && p.qty > available;
                   return (
-                    <motion.tr key={p.inventoryId} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-t border-border">
+                    <React.Fragment key={p.inventoryId}>
+                    <motion.tr initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-t border-border">
                       <td className="px-4 py-3">
                         <p className="font-medium">{p.name}</p>
                         <p className="text-[11px] text-muted-foreground">{p.sku} · {p.uom}</p>
@@ -3384,11 +3387,36 @@ function PartsAssignment({ data, setData, onNext, isEdit }: any) {
                       <td className="py-3 text-right tabular-nums">{formatINR(p.unitPrice)}</td>
                       <td className="py-3 text-right tabular-nums font-medium">{formatINR(p.total)}</td>
                       <td className="py-3 pr-3">
-                        <button type="button" onClick={() => removePart(i)} className="grid h-7 w-7 place-items-center rounded-lg text-rose-500 hover:bg-rose-50 transition">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center justify-center gap-4">
+                          <button type="button" onClick={() => setDraftRows((d) => [...d, { id: Date.now() + d.length, after: i }])} aria-label="Add a row below" title="Add a row" className="grid h-7 w-7 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE] transition hover:bg-[#4361EE] hover:text-white">
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" onClick={() => { setDraftRows([]); removePart(i); }} aria-label="Remove part" className="grid h-7 w-7 place-items-center rounded-lg text-rose-500 hover:bg-rose-50 transition">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </motion.tr>
+                    {draftRows.filter((d) => d.after === i).map((d) => (
+                      <tr key={d.id} className="border-t border-border bg-[#F7F9FF]">
+                        <td colSpan={4} className="px-4 py-2">
+                          <InventorySearchBox
+                            compact blueFocus groupIds={groupIds}
+                            placeholder="Search by name, SKU, category, or HSN…"
+                            onSelect={(item) => { addPart(item); setDraftRows((r) => r.filter((x) => x.id !== d.id)); }}
+                            onAddInventory={(term) => {
+                              if (allow(can, CAP.inventory.create)) { setAddInventorySeed(term); setShowAddInventory(true); }
+                            }}
+                          />
+                        </td>
+                        <td className="py-2 pr-3">
+                          <button type="button" onClick={() => setDraftRows((r) => r.filter((x) => x.id !== d.id))} aria-label="Cancel this row" className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted transition">
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    </React.Fragment>
                   );
                 })}
               </AnimatePresence>

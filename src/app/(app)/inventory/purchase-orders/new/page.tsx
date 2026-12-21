@@ -376,6 +376,7 @@ export default function PurchaseOrderEditorPage() {
         </>}
       >
         <PurchaseLinesTable
+          onAddItem={(it) => addItem(it)} onAddInventory={canCreateItem ? (t) => { setAddName(t); setAddOpen(true); } : undefined}
           lines={lines} inventory={inventory} lineTotals={totals.lines} patch={patch}
           remove={(i) => setLines((p) => p.filter((_, idx) => idx !== i))} showSelling={showSelling}
           empty={<LineItemsEmpty hint="Search inventory above, add your low-stock parts, or upload an Excel file." action={lowStock.length > 0 ? <Button size="sm" className="gap-1.5" onClick={addLowStock}><Sparkles className="h-3.5 w-3.5" />Add {lowStock.length} low-stock parts</Button> : undefined} />}

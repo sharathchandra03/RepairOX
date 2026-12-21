@@ -208,6 +208,13 @@ export default function DirectPurchaseEditorPage() {
     } finally { setSaving(false); }
   }
 
+  // Opened from the invoice form: once the stock is posted, hand the purchased items back and return automatically.
+  useEffect(() => {
+    if (!done?.pushed || !returnTo || !returnTo.startsWith("/invoice/")) return;
+    try { sessionStorage.setItem("rox-invoice-purchased", JSON.stringify(lines.map((l) => ({ itemId: l.itemId, qty: l.qty })))); } catch { /* storage full: return without the rows */ }
+    router.replace(returnTo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done, returnTo]);
   if (done) return (
     <>
     <InventoryFinishScreen
@@ -289,6 +296,7 @@ export default function DirectPurchaseEditorPage() {
         </>}
       >
         <PurchaseLinesTable
+          onAddItem={addItem} onAddInventory={canCreateItem ? openAdd : undefined}
           lines={lines} inventory={inventory} lineTotals={totals.lines} patch={patch}
           remove={(i) => setLines((p) => p.filter((_, idx) => idx !== i))} showSelling={showSelling}
           empty={<LineItemsEmpty hint="Search inventory above. If the part is not in inventory, create it with “New inventory item” and it is added here for you." />}
