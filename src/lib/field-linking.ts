@@ -25,6 +25,8 @@ export interface ContactSeed {
   email?: string;
   address?: string;
   source?: string;
+  /** Which module is creating the person. Defaults to "lead" (Lead → routing). */
+  captureSource?: import("@/lib/customer-data").CaptureSource;
   existingCustomerId?: string;
 }
 
@@ -68,8 +70,8 @@ export function resolveCustomer(
     altMobile: seed.altPhone || "",
     email: seed.email || "",
     source: (seed.source as any) || "sales",
-    // Captured through the Lead → routing pipeline.
-    captureSource: "lead",
+    // Provenance is stamped by the caller; the Lead → routing pipeline is the default.
+    captureSource: seed.captureSource ?? "lead",
     address: seed.address || "",
   });
   return { customerId: created.id, created };

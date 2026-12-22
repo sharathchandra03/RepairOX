@@ -8,7 +8,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  IndianRupee, Ticket, Users, Package, FileText, Receipt, UsersRound, Landmark,
+  IndianRupee, Ticket, Users, Package, FileText, Receipt, UsersRound, Landmark, Footprints,
 } from "lucide-react";
 import { cn, formatINR } from "@/lib/utils";
 import { Panel, DataTable, DownloadBtn, type Column } from "./report-ui";
@@ -18,12 +18,20 @@ import { autoGranularity, inRange } from "@/lib/reports/date-ranges";
 import { exportSingleCSV, exportSingleXLSX } from "@/lib/reports/export";
 import { STATUS_LABEL, INVOICE_STATUS_LABEL } from "@/lib/mock-data";
 import type { ReportDataset, DateRange, SeriesPoint } from "@/lib/reports/types";
+import { useStore } from "@/lib/store";
+import { useStoreContext } from "@/lib/store-context";
+import {
+  summarizeWalkIns, walkInBilled, walkInOutcome, walkInAt, walkInHour, hourLabel, isFromLead,
+  WALKIN_OUTCOME_LABEL,
+} from "@/lib/walkin-insights";
+import { WALKIN_STATUS_LABEL } from "@/lib/mock-data";
 
-type CategoryId = "revenue" | "tickets" | "customers" | "inventory" | "invoices" | "expenses" | "employees" | "financial";
+type CategoryId = "revenue" | "tickets" | "walkins" | "customers" | "inventory" | "invoices" | "expenses" | "employees" | "financial";
 
 const CATEGORIES: { id: CategoryId; label: string; icon: any }[] = [
   { id: "revenue", label: "Revenue", icon: IndianRupee },
   { id: "tickets", label: "Tickets", icon: Ticket },
+  { id: "walkins", label: "Walk-Ins", icon: Footprints },
   { id: "invoices", label: "Invoices", icon: FileText },
   { id: "customers", label: "Customers", icon: Users },
   { id: "inventory", label: "Inventory", icon: Package },
@@ -74,6 +82,7 @@ export function ReportCategories({ data, range }: { data: ReportDataset; range: 
       <div className="min-w-0">
         {active === "revenue" && <RevenueReports data={data} range={range} />}
         {active === "tickets" && <TicketReports data={data} range={range} />}
+        {active === "walkins" && <WalkInReports data={data} range={range} />}
         {active === "invoices" && <InvoiceReports data={data} range={range} />}
         {active === "customers" && <CustomerReports data={data} range={range} />}
         {active === "inventory" && <InventoryReports data={data} />}
@@ -454,6 +463,145 @@ function MiniStat({ label, value, tone }: { label: string; value: string; tone: 
     <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className={cn("mt-1 text-lg font-bold tabular-nums", tones[tone])}>{value}</p>
+    </div>
+  );
+}
+
+/* ─── Walk-Ins ──────────────────────────────────────────────────────────── */
+function WalkInStat({ label, value, sub, tone = "text-foreground" }: { label: string; value: string; sub?: string; tone?: string }) {
+  return (
+    <div className="rounded-xl border-2 border-zinc-200 bg-card p-4 shadow-card">
+      <p className="text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className={cn("mt-1.5 text-[26px] font-extrabold leading-none tabular-nums", tone)}>{value}</p>
+      {sub && <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+
+function WalkInReports({ data, range }: { data: ReportDataset; range: DateRange }) {
+  const g = autoGranularity(range);
+  const { tickets, invoices } = useStore();
+  const { stores, isAllShops } = useStoreContext();
+  const multiStore = isAllShops && stores.length > 1;
+  const walkIns = data.walkIns;
+
+  const sum = useMemo(() => summarizeWalkIns(walkIns), [walkIns]);
+  const billed = useMemo(() => walkInBilled(walkIns, tickets, invoices), [walkIns, tickets, invoices]);
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+  const trend = useMemo(() => seriesByTime(walkIns, (w) => w.date, () => 1, g), [walkIns, g]);
+  const outcomes = useMemo<SeriesPoint[]>(() => {
+    const counts = new Map<string, number>();
+    for (const w of walkIns) { const k = WALKIN_OUTCOME_LABEL[walkInOutcome(w)]; counts.set(k, (counts.get(k) ?? 0) + 1); }
+    return [...counts.entries()].map(([label, value]) => ({ key: label, label, value }));
+  }, [walkIns]);
+  const origin = useMemo<SeriesPoint[]>(() => [
+    { key: "direct", label: "Direct (came on their own)", value: sum.direct },
+    { key: "lead", label: "Sent by Sales", value: sum.fromLeads },
+  ].filter((p) => p.value > 0), [sum]);
+  const bySource = useMemo(() => groupBy(walkIns, (w) => w.source || "Not recorded", () => 1, "count").slice(0, 10), [walkIns]);
+  const byDevice = useMemo(() => groupBy(walkIns, (w) => w.category || "Not recorded", () => 1, "count").slice(0, 10), [walkIns]);
+  const byHandler = useMemo(
+    () => groupBy(walkIns.filter((w) => w.salesPersonName), (w) => w.salesPersonName as string, () => 1, "count").slice(0, 10),
+    [walkIns],
+  );
+  const byStore = useMemo(() => {
+    const name = (id?: string | null) => stores.find((s) => s.id === id)?.name || "Unassigned";
+    return groupBy(walkIns, (w) => name(w.branchId), () => 1, "count");
+  }, [walkIns, stores]);
+  const byHour = useMemo<SeriesPoint[]>(() => {
+    const counts = new Map<number, number>();
+    for (const w of walkIns) { const h = walkInHour(w); if (h != null) counts.set(h, (counts.get(h) ?? 0) + 1); }
+    if (counts.size === 0) return [];
+    const hs = [...counts.keys()];
+    const lo = Math.min(...hs), hi = Math.max(...hs);
+    return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((h) => ({ key: String(h), label: hourLabel(h), value: counts.get(h) ?? 0 }));
+  }, [walkIns]);
+  const byWeekday = useMemo<SeriesPoint[]>(() => {
+    const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const counts = new Array(7).fill(0);
+    for (const w of walkIns) { const t = walkInAt(w); if (t) counts[new Date(t).getDay()] += 1; }
+    return [1, 2, 3, 4, 5, 6, 0].map((d) => ({ key: names[d], label: names[d], value: counts[d] }));
+  }, [walkIns]);
+
+  const tableRows = useMemo(() => [...walkIns]
+    .sort((a, b) => walkInAt(b) - walkInAt(a))
+    .map((w) => [
+      w.walkInNumber || w.id,
+      `${w.date}${w.time ? " " + w.time : ""}`,
+      w.customer || "—",
+      w.model || w.category || "—",
+      w.source || "—",
+      isFromLead(w) ? "Sent by Sales" : "Direct",
+      WALKIN_STATUS_LABEL[w.status] ?? w.status,
+    ] as (string | number)[]), [walkIns]);
+  const tableCols: Column[] = [
+    { key: "id", label: "Walk-In" }, { key: "when", label: "Date & time" }, { key: "c", label: "Customer" },
+    { key: "d", label: "Device" }, { key: "s", label: "Source" }, { key: "o", label: "Origin" }, { key: "st", label: "Status" },
+  ];
+
+  if (walkIns.length === 0) {
+    return (
+      <Panel title="Walk-Ins" subtitle={`No walk-ins recorded in ${range.label.toLowerCase()}`}>
+        <p className="py-10 text-center text-[13px] text-muted-foreground">Try a wider date range, or check the store filter.</p>
+      </Panel>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <WalkInStat label="Walk-ins" value={String(sum.total)} sub={`${sum.direct} direct · ${sum.fromLeads} sent by Sales`} tone="text-[#4361EE]" />
+        <WalkInStat label="Converted to ticket" value={String(sum.converted)} sub={`${pct(sum.conversionRate)} of walk-ins`} tone="text-emerald-700" />
+        <WalkInStat label="Billed from walk-ins" value={formatINR(billed.billed)} sub={`${billed.invoiced} invoice${billed.invoiced === 1 ? "" : "s"} on converted tickets`} tone="text-indigo-800" />
+        <WalkInStat label="Follow-ups overdue" value={String(sum.followUpsDue)} sub={`${sum.enquiry} enquiries · ${sum.visitor} visitors only`} tone={sum.followUpsDue > 0 ? "text-rose-600" : "text-foreground"} />
+      </div>
+
+      <Panel title="Walk-In Trend" subtitle={`Customers who came in over ${range.label.toLowerCase()}`} actions={<DownloadBtn {...seriesExport("walkin-trend", "Period", "Walk-ins", trend, false)} />}>
+        <AreaChartView data={trend} />
+      </Panel>
+
+      <Grid>
+        <Panel title="Outcome" subtitle="What happened to each walk-in">
+          <PieChartView data={outcomes} height={240} />
+        </Panel>
+        <Panel title="Where they came from" subtitle="Direct = no lead behind it. Sent by Sales = linked to a lead.">
+          <PieChartView data={origin} height={240} />
+        </Panel>
+        <Panel title="Peak hours" subtitle="Hour of day customers arrive. Use it to plan staffing." actions={<DownloadBtn {...seriesExport("walkin-by-hour", "Hour", "Walk-ins", byHour, false)} />}>
+          <BarChartView data={byHour} height={240} />
+        </Panel>
+        <Panel title="Busiest days" subtitle="Walk-ins by day of week">
+          <BarChartView data={byWeekday} height={240} />
+        </Panel>
+        <Panel title="By source" actions={<DownloadBtn {...seriesExport("walkin-by-source", "Source", "Walk-ins", bySource, false)} />}>
+          <BarChartView data={bySource} height={240} />
+        </Panel>
+        <Panel title="By device category" actions={<DownloadBtn {...seriesExport("walkin-by-device", "Category", "Walk-ins", byDevice, false)} />}>
+          <BarChartView data={byDevice} height={240} />
+        </Panel>
+        {multiStore && (
+          <Panel title="By store" actions={<DownloadBtn {...seriesExport("walkin-by-store", "Store", "Walk-ins", byStore, false)} />}>
+            <Leaderboard data={byStore} />
+          </Panel>
+        )}
+        {byHandler.length > 0 && (
+          <Panel title="Handled by" subtitle="Sales person recorded on the walk-in" actions={<DownloadBtn {...seriesExport("walkin-by-handler", "Person", "Walk-ins", byHandler, false)} />}>
+            <Leaderboard data={byHandler} />
+          </Panel>
+        )}
+      </Grid>
+
+      <Panel
+        title="Walk-In Register"
+        subtitle={`${walkIns.length} walk-in${walkIns.length === 1 ? "" : "s"} in ${range.label.toLowerCase()}`}
+        actions={<DownloadBtn
+          onExcel={() => exportSingleXLSX("walkin-register", tableCols.map((c) => c.label), tableRows)}
+          onCsv={() => exportSingleCSV("walkin-register", tableCols.map((c) => c.label), tableRows)}
+        />}
+      >
+        <DataTable columns={tableCols} rows={tableRows} maxHeight={460} />
+      </Panel>
     </div>
   );
 }

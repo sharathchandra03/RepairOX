@@ -803,6 +803,8 @@ export function applyLeadFilters(
    *  Without it the view would only keep leads with an OPEN follow-up and the
    *  History tab could never populate. */
   leadsWithAnyFollowUp?: Set<string>,
+  /** Extra searchable text per lead id (e.g. the Field IDs FJ-016 of its trips). */
+  extraSearch?: Map<string, string[]>,
 ): Lead[] {
   const q = f.query.trim().toLowerCase();
   const evidence = f.evidenceIds?.length ? new Set(f.evidenceIds) : null;
@@ -902,6 +904,8 @@ export function applyLeadFilters(
         l.leadNo, l.name, l.number, l.alternateNumber, l.email, l.device, l.source, l.agent,
         // Lead Category = qualification (Qualified / Not Qualified).
         l.status, l.qualification, l.priority, l.assignedToName, l.region,
+        // Field IDs of this lead's trips, so "FJ-016" finds the lead too.
+        ...(extraSearch?.get(l.id) ?? []),
       ].join(" ").toLowerCase();
       if (!hay.includes(q)) return false;
     }

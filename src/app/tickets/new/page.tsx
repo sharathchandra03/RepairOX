@@ -39,7 +39,7 @@ import { AddInventoryModal } from "@/components/inventory/add-inventory-modal";
 import { Can } from "@/components/common/can";
 import { useStoreSettings } from "@/lib/store-settings";
 import { cn, formatINR } from "@/lib/utils";
-import { deriveTicketStatus, createWalkInDevice, getWalkInDevices, getRecordType, getInvoiceDevices, type Ticket, type TicketStatus, type WalkIn, type WalkInDevice, type Invoice } from "@/lib/mock-data";
+import { deriveTicketStatus, createWalkInDevice, getWalkInDevices, getRecordType, getInvoiceDevices, type Ticket, type TicketStatus, type WalkIn, type WalkInDevice, type Invoice , isWalkInLeadType } from "@/lib/mock-data";
 import { loadDeviceColours, saveDeviceColours, getCachedColours, subscribeDeviceColours, DEFAULT_COLOURS, type DeviceColourItem } from "@/lib/device-colours";
 import type { InventoryItem } from "@/lib/inventory-data";
 import { createCustomer, type Customer } from "@/lib/customer-data";
@@ -59,7 +59,7 @@ import { loadDeviceCategories, getCachedCategories, categoryLabel } from "@/lib/
 import { loadQCConfig, getCachedQCConfig, resolveTemplate as qcResolveTemplate, activeTemplates as qcActiveTemplates, activeCategoriesForTemplate as qcActiveCategoriesForTemplate, type QCConfig } from "@/lib/qc-config";
 import { detectIdentifier, sanitizeIdentifierInput, resolveIdentifierType, normalizeIdentifierType, IDENTIFIER_PLACEHOLDER } from "@/lib/identifier-detection";
 import { nextWalkInNumber, genWalkInId, ticketSourceToWalkInType, canonicalizeSource } from "@/lib/walk-in-data";
-import { fetchLeadForPush, linkTicketToLeadRpc } from "@/lib/store-assigned";
+import { fetchLeadForPush, linkTicketToLeadRpc, chainLinkTicket } from "@/lib/store-assigned";
 import { getLeadDevices, type Lead } from "@/lib/leads-data";
 import { isDownstreamGated } from "@/lib/lead-workflow";
 
@@ -915,6 +915,9 @@ function NewTicketWizard() {
         contacts,
         leads,
       );
+      // Lead Type "Walk-In" (or a ticket made from a Walk-In) means the person
+      // came to the counter: capture them as a Walk-In customer, not "Ticket".
+      const walkInIntake = !!fromWalkInId || data.devices.some((wd) => isWalkInLeadType(wd.device.type));
       const { customer, created } = findOrCreateCustomer(
         {
           firstName: data.customer.first.trim(),
@@ -923,8 +926,8 @@ function NewTicketWizard() {
           altMobile: data.customer.altPhone.trim(),
           email: data.customer.email.trim(),
           type: data.contactType,
-          captureSource: origin.fromLead ? "lead" : "ticket",
-          source: origin.fromLead ? "sales" : undefined,
+          captureSource: origin.fromLead ? "lead" : walkInIntake ? "walk_in" : "ticket",
+          source: origin.fromLead ? "sales" : walkInIntake ? "direct_walkin" : undefined,
           company: data.customer.company.trim(),
           address: data.customer.address.trim(),
           city: data.customer.city.trim(),
@@ -1224,9 +1227,15 @@ function NewTicketWizard() {
         // job concerns one device — use the first device on the new ticket.
         const firstDeviceId = ticketData.devices?.[0]?.id;
         await linkFieldTicket(fromFieldJobId, linkId, { setInRepair: true, ticketDeviceId: firstDeviceId });
+        // Server-side chain (Lead ← Field job ← Ticket): works for store managers / reception
+        // who cannot update leads or field jobs themselves.
+        const chain = await chainLinkTicket(linkId, { leadId: job?.leadId, jobId: fromFieldJobId });
         if (job?.leadId) {
-          await updateLead(job.leadId, { linkedTicketId: linkId, conversionSource: "ticket" });
-          await recordConversionEvent(job.leadId, "ticket_created", { targetType: "ticket", targetId: linkId, targetLabel: (newId as string) || linkId });
+          // Keep the in-memory Lead Table in step (editors / local mode); the DB link is already done.
+          if (!chain.ok || (leads.some((l) => l.id === job.leadId) && allow(can, CAP.lead.edit))) {
+            await updateLead(job.leadId, { linkedTicketId: linkId, conversionSource: "ticket" });
+            await recordConversionEvent(job.leadId, "ticket_created", { targetType: "ticket", targetId: linkId, targetLabel: (newId as string) || linkId });
+          }
           leadLinked = true;
         }
       }

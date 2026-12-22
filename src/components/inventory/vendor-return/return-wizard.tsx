@@ -220,8 +220,11 @@ export function ReturnWizard({ editId }: { editId?: string }) {
             <li key={label} className="flex min-w-0 flex-1 items-center">
               <button type="button" onClick={() => go(i)} disabled={i > reached} aria-current={current ? "step" : undefined}
                 className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-left transition", current ? "bg-[#EEF1FD]" : "hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent")}>
-                <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full text-[12px] font-bold", current ? "bg-[#4361EE] text-white" : complete ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground")}>
-                  {complete && !current ? <Check className="h-4 w-4" /> : i + 1}
+                <span className="relative grid h-7 w-7 shrink-0 place-items-center">
+                  {current && <span aria-hidden="true" className="rox-step-breathe-halo" />}
+                  <span className={cn("relative z-10 grid h-7 w-7 place-items-center rounded-full text-[12px] font-bold", current ? "bg-[#4361EE] text-white" : complete ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground")}>
+                    {complete && !current ? <Check className="h-4 w-4" /> : i + 1}
+                  </span>
                 </span>
                 <span className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Step {i + 1}</span><span className={cn("block truncate text-[13px] font-semibold", current && "text-[#4361EE]")}>{label}</span></span>
               </button>

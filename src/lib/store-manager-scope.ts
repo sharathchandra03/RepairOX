@@ -35,10 +35,10 @@ export function useStoreManagerScope(): StoreManagerScope {
   }, [can, stores]);
 }
 
-/** Does a lead belong to one of these stores (created in it, or assigned to it)? */
-export function leadInStores(l: { branchId?: string; assignedStoreId?: string; assignedStore?: string }, ids: string[], names: string[]): boolean {
+/** Is this lead ASSIGNED to one of these stores (Route Lead → Store / Pickup & Drop / On-Site)?
+ *  Store managers see only leads assigned to their store(s), not every lead created in it. */
+export function leadInStores(l: { assignedStoreId?: string; assignedStore?: string }, ids: string[], names: string[]): boolean {
   if (ids.length === 0) return false;
-  if (l.branchId && ids.includes(l.branchId)) return true;
   if (l.assignedStoreId) return ids.includes(l.assignedStoreId);
   return !!l.assignedStore && names.includes(l.assignedStore);
 }

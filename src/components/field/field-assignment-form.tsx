@@ -411,7 +411,9 @@ function Inner({ onClose, onCreated }: { onClose: () => void; onCreated?: (job: 
     try {
       // Customer Master: reuse the linked/picked customer, else resolve (dedupe on phone/email).
       const { customerId, created } = resolveCustomer(customers, {
-        name: d.name, phone: d.phone, altPhone: d.altPhone, email: d.email, address: loc.address, source: "sales",
+        name: d.name, phone: d.phone, altPhone: d.altPhone, email: d.email, address: loc.address,
+        // A trip made for a lead is Sales-origin; a trip made directly is a Field customer.
+        source: linked ? "sales" : "other", captureSource: linked ? "lead" : "field",
         existingCustomerId: d.customerId || undefined,
       });
       if (created) await addCustomer(created);
@@ -499,8 +501,11 @@ function Inner({ onClose, onCreated }: { onClose: () => void; onCreated?: (job: 
           return (
             <Fragment key={s.id}>
               <button type="button" onClick={() => go(s.id)} className="flex min-w-0 shrink-0 items-center gap-1.5 text-left" title={`${s.label} information`}>
-                <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold", done ? "bg-emerald-500 text-white" : active ? "bg-[#4361EE] text-white" : "bg-muted text-muted-foreground")}>
-                  {done ? <Check className="h-3.5 w-3.5" /> : s.id}
+                <span className="relative grid h-6 w-6 shrink-0 place-items-center">
+                  {active && <span aria-hidden="true" className="rox-step-breathe-halo" />}
+                  <span className={cn("relative z-10 grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold", done ? "bg-emerald-500 text-white" : active ? "bg-[#4361EE] text-white" : "bg-muted text-muted-foreground")}>
+                    {done ? <Check className="h-3.5 w-3.5" /> : s.id}
+                  </span>
                 </span>
                 <span className={cn("hidden whitespace-nowrap text-[12px] font-semibold sm:block", active ? "text-foreground" : "text-muted-foreground")}>{s.label}</span>
               </button>

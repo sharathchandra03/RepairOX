@@ -179,3 +179,15 @@ export function ticketHrefFor(item: Pick<AssignedItem, "kind" | "id">): string {
 export function viewHrefFor(item: Pick<AssignedItem, "kind" | "id">): string {
   return item.kind === "lead" ? `/assigned/${item.id}` : `/field/${item.id}`;
 }
+
+/** Link a created Ticket into the chain Lead → Field job → Ticket in one server call
+ *  (works for users who can't edit leads / field jobs: store manager, reception, Ninja). */
+export async function chainLinkTicket(ticketId: string, opts: { leadId?: string | null; jobId?: string | null }): Promise<{ ok: boolean; leadNo?: string; jobNo?: string }> {
+  if (!isSupabaseConfigured || !supabase || !ticketId) return { ok: false };
+  const isUuid = (v?: string | null) => !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  const { data, error } = await supabase.rpc("chain_link_ticket", {
+    p_ticket: ticketId, p_lead: isUuid(opts.leadId) ? opts.leadId : null, p_job: isUuid(opts.jobId) ? opts.jobId : null,
+  });
+  if (error || !data) return { ok: false };
+  return { ok: !!(data as any).ok, leadNo: (data as any).lead_no ?? undefined, jobNo: (data as any).job_no ?? undefined };
+}

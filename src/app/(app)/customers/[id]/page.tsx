@@ -27,6 +27,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
 import { useField } from "@/lib/field-context";
+import { buildCustomerTouchIndex, ORIGIN_META } from "@/lib/customer-origin";
+import { walkInOutcome, walkInAt, WALKIN_OUTCOME_LABEL, isFromLead } from "@/lib/walkin-insights";
 import { useLeads } from "@/lib/leads-context";
 import { customerSalesAttribution } from "@/lib/leads-data";
 import { usePermissions } from "@/lib/permissions-context";
@@ -70,23 +72,27 @@ export default function CustomerDetailPage() {
   );
   const primaryAgent = salesAttribution.find((r) => r.agentName)?.agentName || "";
 
+  // Everything linked to this person: by customerId, plus phone-matched records
+  // saved before customer-capture existed (so old walk-ins are not lost).
+  const touchIndex = useMemo(
+    () => buildCustomerTouchIndex({ walkIns, leads, fieldJobs, tickets, invoices }),
+    [walkIns, leads, fieldJobs, tickets, invoices],
+  );
+  const touch = useMemo(() => (customer ? touchIndex.touchpoints(customer) : null), [touchIndex, customer]);
+  const origin = useMemo(() => (customer ? touchIndex.originOf(customer) : "manual" as const), [touchIndex, customer]);
   const customerTickets = useMemo(
-    () => tickets.filter((t) => t.customerId === customerId).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")),
-    [tickets, customerId]
+    () => [...(touch?.tickets ?? [])].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")),
+    [touch],
   );
   const customerInvoices = useMemo(
-    () => invoices.filter((i) => i.customerId === customerId).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")),
-    [invoices, customerId]
+    () => [...(touch?.invoices ?? [])].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")),
+    [touch],
   );
   const customerWalkIns = useMemo(
-    () => walkIns.filter((w) => w.customerId === customerId).sort((a, b) => (b.date || "").localeCompare(a.date || "")),
-    [walkIns, customerId]
+    () => [...(touch?.walkIns ?? [])].sort((a, b) => walkInAt(b) - walkInAt(a)),
+    [touch],
   );
-  const customerFieldJobs = useMemo(
-    () => fieldJobs.filter((j) => j.customerId === customerId),
-    [fieldJobs, customerId]
-  );
-
+  const customerFieldJobs = useMemo(() => touch?.fieldJobs ?? [], [touch]);
   // Loyalty history: no global hook exposes this yet (loyalty_accounts /
   // loyalty_transactions are only ever WRITTEN from awardLoyaltyForPaidInvoice
   // in store.tsx — nothing reads them anywhere else). Query directly, scoped
@@ -179,7 +185,8 @@ export default function CustomerDetailPage() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-2xl font-bold tracking-tight">{name}</h1>
-                <CustomerBadges type={customer.type} source={customer.source as CustomerSource | undefined} groups={groups} />
+                <span title={ORIGIN_META[origin].hint} className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset", ORIGIN_META[origin].tone)}>{ORIGIN_META[origin].label}</span>
+                <CustomerBadges type={customer.type} showSource={false} groups={groups} maxGroups={1} />
                 <CustomerStoreChip originBranchId={customer.originBranchId} />
               </div>
               <p className="mt-0.5 text-[12px] text-muted-foreground">{customer.id} · Customer since {fmtDate(customer.createdAt)}</p>
@@ -302,10 +309,13 @@ export default function CustomerDetailPage() {
           {tab === "walkins" && (
             <DetailSection icon={UserCheck} title="Walk-Ins" accent="sky">
               {customerWalkIns.length === 0 ? <Empty text="No walk-ins for this customer yet." /> : (
-                <Table heads={["Walk-In", "Type", "Issue", "Status", "Date"]}
+                <Table heads={["Walk-In", "Date & time", "Device / issue", "From", "Outcome"]}
                   rows={customerWalkIns.map((w) => ({ key: w.id, onClick: () => go(`/walk-in?walkIn=${w.id}`), cells: [
                     <span key="a" className="font-semibold text-[#4361EE]">{w.walkInNumber || w.id}</span>,
-                    <span key="b" className="capitalize">{w.type}</span>, w.issue || "—", <span key="d" className="capitalize">{w.status}</span>, fmtDate(w.date),
+                    <span key="b" className="whitespace-nowrap">{fmtDate(w.date)}{w.time ? ` · ${w.time}` : ""}</span>,
+                    [w.model || w.category, w.issue].filter(Boolean).join(" · ") || "—",
+                    isFromLead(w) ? "Sent by Sales" : "Direct",
+                    WALKIN_OUTCOME_LABEL[walkInOutcome(w)],
                   ] }))} />
               )}
             </DetailSection>

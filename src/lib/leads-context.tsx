@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { useLeadFieldIndex } from "@/lib/lead-field-index";
 import { useStoreManagerScope, useLeadStoreSelection, leadInStores } from "@/lib/store-manager-scope";
 import { usePermissions } from "@/lib/permissions-context";
 import { useSession } from "@/lib/use-session";
@@ -1876,15 +1877,17 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
     const routeLabel = route === "STORE_VISIT" ? "Store / Walk-In" : route === "ON_SITE" ? "On-Site" : "Pickup & Drop";
     const updates: Partial<Lead> = {
       fulfilmentRoute: route,
-      assignedStore: route === "STORE_VISIT" ? (opts?.assignedStore ?? "") : "",
-      assignedStoreId: route === "STORE_VISIT" ? (opts?.assignedStoreId ?? "") : "",
+      // The store that SERVES the customer — set for every route (walk-in store, or the
+      // operational store of a pickup / on-site trip) so that store's manager sees the lead.
+      assignedStore: opts?.assignedStore ?? "",
+      assignedStoreId: opts?.assignedStoreId ?? "",
       routedAt: new Date().toISOString(),
       // The agent WORKED this lead and routed it forward → agent-driven credit.
       attributionMode: "agent_routed",
     };
     await updateLead(id, updates);
     // Persist assigned_store_id (uuid) when a store id is available.
-    if (useDb && route === "STORE_VISIT" && opts?.assignedStoreId) {
+    if (useDb && opts?.assignedStoreId) {
       const res = await db.from("leads").update({ assigned_store_id: opts.assignedStoreId }).eq("id", id);
       if (res.error && !isUndefinedColumnError(res.error)) console.error("[leads] routeLead store id failed:", res.error.message);
     }
@@ -2246,6 +2249,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
   // THEIR store (created there or assigned to it). View-only; RLS is the boundary.
   const storeMgr = useStoreManagerScope();
   const [mgrStoreSel] = useLeadStoreSelection();
+  const fieldIndex = useLeadFieldIndex();
   const scopedLeads = useMemo(() => {
     // OWNER view-as: scope the owner's (already see-all) visible leads down to
     // the selected agent's leads. Never widens beyond what the owner may see.
@@ -2355,8 +2359,8 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
   }, [followUps]);
 
   const filteredLeads = useMemo(
-    () => pinnedFirst(applyLeadFilters(scopedLeads, filters, openFollowUpsByLead, leadsWithAnyFollowUp)),
-    [scopedLeads, filters, openFollowUpsByLead, leadsWithAnyFollowUp],
+    () => pinnedFirst(applyLeadFilters(scopedLeads, filters, openFollowUpsByLead, leadsWithAnyFollowUp, fieldIndex)),
+    [scopedLeads, filters, openFollowUpsByLead, leadsWithAnyFollowUp, fieldIndex],
   );
 
   /* ── Option CRUD ── */

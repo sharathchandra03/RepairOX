@@ -1145,19 +1145,13 @@ function InvoiceWizard() {
                   aria-current={active ? "step" : undefined}
                 >
                   <span className="relative grid h-8 w-8 place-items-center">
-                    {active && !reduceMotion && [0, 1].map((k) => (
-                      <motion.span
-                        key={k}
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-full bg-[#4361EE]/40"
-                        animate={{ scale: [1, 2], opacity: [0.55, 0] }}
-                        transition={{ duration: 1.8, ease: "easeOut", repeat: Infinity, delay: k * 0.9 }}
-                      />
-                    ))}
+                    {active && !reduceMotion && (
+                      <span aria-hidden="true" className="rox-step-breathe-halo" />
+                    )}
                     <motion.span
                       initial={false}
-                      animate={active ? { scale: 1.12, y: reduceMotion ? 0 : [0, -2, 0] } : { scale: 1, y: 0 }}
-                      transition={active ? { scale: { type: "spring", stiffness: 300, damping: 15 }, y: { duration: 2.2, repeat: Infinity, ease: "easeInOut" } } : { duration: 0.25 }}
+                      animate={active ? { scale: 1.08 } : { scale: 1 }}
+                      transition={{ type: "spring", stiffness: 260, damping: 22 }}
                       whileHover={{ scale: 1.2 }}
                       className={cn(
                         "relative z-10 grid h-8 w-8 place-items-center rounded-full text-xs font-bold ring-2",

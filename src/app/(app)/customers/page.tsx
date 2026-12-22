@@ -53,11 +53,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn, formatINR } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useLeads } from "@/lib/leads-context";
+import { useField } from "@/lib/field-context";
+import { auditUnlinkedRecords, buildCustomerTouchIndex, touchpointSummary, ORIGIN_META, ORIGIN_ORDER, type OriginKey } from "@/lib/customer-origin";
 import {
   createCustomer, searchCustomers, findDuplicateClusters,
   CUSTOMER_SOURCES, CUSTOMER_SOURCE_LABEL,
-  customerOrigin, CUSTOMER_ORIGIN_LABEL, CUSTOMER_ORIGIN_TONE,
-  type Customer, type CustomerSource, type CustomerOrigin,
+  type Customer, type CustomerSource,
 } from "@/lib/customer-data";
 import { pointsFromInvoiceAmount, tierForLifetimeValue, thresholdsFromTiers, LOYALTY_TIER_LABELS } from "@/lib/customer-service";
 import { useStoreSettings } from "@/lib/store-settings";
@@ -126,8 +127,9 @@ function KpiCard({
 
 export default function ManageCustomersPage() {
   const router = useRouter();
-  const { customers, customerGroups, addCustomer, updateCustomer, deleteCustomer, mergeCustomersAction, loyaltyByCustomer } = useStore();
+  const { customers, customerGroups, addCustomer, updateCustomer, deleteCustomer, mergeCustomersAction, loyaltyByCustomer, walkIns, tickets, invoices } = useStore();
   const { contacts, leads, hydrated: contactsHydrated, deleteContact } = useLeads();
+  const { jobs: fieldJobs } = useField();
   const { can } = usePermissions();
   // Origin-store context. The Customer Master is org-wide (not store-scoped), so
   // the Origin Store column + filter appear for any multi-store viewer — even
@@ -177,13 +179,32 @@ export default function ManageCustomersPage() {
 
   /* ── Duplicate clusters (Potential Duplicates tab) ─────────────────── */
   const duplicateClusters = useMemo(() => findDuplicateClusters(customers), [customers]);
+  /* ── Origin + touchpoints (derived from real records, never stored) ── */
+  const touchIndex = useMemo(
+    () => buildCustomerTouchIndex({ walkIns, leads, fieldJobs, tickets, invoices }),
+    [walkIns, leads, fieldJobs, tickets, invoices],
+  );
+  const originMap = useMemo(() => {
+    const m = new Map<string, OriginKey>();
+    for (const c of customers) m.set(c.id, touchIndex.originOf(c));
+    return m;
+  }, [customers, touchIndex]);
+  const audit = useMemo(
+    () => auditUnlinkedRecords(customers, { walkIns, leads, fieldJobs, tickets, invoices }),
+    [customers, walkIns, leads, fieldJobs, tickets, invoices],
+  );
+  const originCounts = useMemo(() => {
+    const counts: Record<OriginKey, number> = { walk_in: 0, sales: 0, field: 0, direct: 0, import: 0, manual: 0 };
+    originMap.forEach((k) => { counts[k] += 1; });
+    return counts;
+  }, [originMap]);
 
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<"all" | "personal" | "business">("all");
-  const [filterSource, setFilterSource] = useState<"all" | CustomerOrigin>("all");
+  const [filterSource, setFilterSource] = useState<"all" | OriginKey>("all");
   const [filterGroup, setFilterGroup] = useState<"all" | string>("all");
   const [filterHighValue, setFilterHighValue] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -203,12 +224,12 @@ export default function ManageCustomersPage() {
      the primary format; CSV is offered as an alternative. */
   const handleExportExcel = () => {
     if (customers.length === 0) { toast.info("No customers to export yet."); return; }
-    void downloadCustomersXLSX(`customers-${new Date().toISOString().slice(0, 10)}`, customers, loyaltyByCustomer, storeNameOf);
+    void downloadCustomersXLSX(`customers-${new Date().toISOString().slice(0, 10)}`, customers, loyaltyByCustomer, storeNameOf, (c) => ORIGIN_META[originMap.get(c.id) ?? "manual"].label);
     toast.success(`Exported ${customers.length} customer${customers.length === 1 ? "" : "s"} to Excel.`);
   };
   const handleExportCSV = () => {
     if (customers.length === 0) { toast.info("No customers to export yet."); return; }
-    downloadCSV(`customers-${new Date().toISOString().slice(0, 10)}`, customersToCSV(customers, loyaltyByCustomer, storeNameOf));
+    downloadCSV(`customers-${new Date().toISOString().slice(0, 10)}`, customersToCSV(customers, loyaltyByCustomer, storeNameOf, (c) => ORIGIN_META[originMap.get(c.id) ?? "manual"].label));
     toast.success(`Exported ${customers.length} customer${customers.length === 1 ? "" : "s"} to CSV.`);
   };
 
@@ -347,7 +368,7 @@ export default function ManageCustomersPage() {
   /* ── Filter + search (Customers tab) ────────────────────────────────── */
   const filtered = useMemo(() => customers.filter((c) => {
     if (filterType !== "all" && c.type !== filterType) return false;
-    if (filterSource !== "all" && customerOrigin(c) !== filterSource) return false;
+    if (filterSource !== "all" && originMap.get(c.id) !== filterSource) return false;
     if (filterGroup !== "all" && !(c.groupIds ?? []).includes(filterGroup)) return false;
     if (filterHighValue && (c.lifetimeValue ?? 0) < HIGH_VALUE_THRESHOLD) return false;
     if (multiStore && !matchesStoreSelection(c.originBranchId, storeFilter)) return false;
@@ -360,7 +381,7 @@ export default function ManageCustomersPage() {
       c.company.toLowerCase().includes(q) ||
       c.id.toLowerCase().includes(q)
     );
-  }), [customers, filterType, filterSource, filterGroup, filterHighValue, search, multiStore, storeFilter]);
+  }), [customers, originMap, filterType, filterSource, filterGroup, filterHighValue, search, multiStore, storeFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -371,10 +392,9 @@ export default function ManageCustomersPage() {
 
   const resetFiltersAndPage = () => setPage(1);
 
-  const activeFilterCount = [filterType !== "all", filterSource !== "all", filterGroup !== "all", filterHighValue].filter(Boolean).length;
+  const activeFilterCount = [filterType !== "all", filterGroup !== "all", filterHighValue].filter(Boolean).length;
   const appliedFilters: AppliedFilter[] = [
     ...(filterType !== "all" ? [{ id: "type", label: "Type", value: filterType === "business" ? "Business" : "Personal", onClear: () => { setFilterType("all"); resetFiltersAndPage(); } }] : []),
-    ...(filterSource !== "all" ? [{ id: "source", label: "Source", value: CUSTOMER_ORIGIN_LABEL[filterSource], onClear: () => { setFilterSource("all"); resetFiltersAndPage(); } }] : []),
     ...(filterGroup !== "all" ? [{ id: "group", label: "Group", value: activeGroupList.find((g) => g.id === filterGroup)?.name ?? filterGroup, onClear: () => { setFilterGroup("all"); resetFiltersAndPage(); } }] : []),
     ...(filterHighValue ? [{ id: "highValue", value: "High Value only", onClear: () => { setFilterHighValue(false); resetFiltersAndPage(); } }] : []),
   ];
@@ -405,11 +425,11 @@ export default function ManageCustomersPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6 [overflow-x:clip]">
       <PageHeader
         eyebrow="Settings › Customers"
         title="Customer Master"
-        subtitle="Everyone your business has captured — walk-ins, leads, prospects and manual entries. Import, export and use for marketing."
+        subtitle="Every person captured anywhere in RepairOX, grouped by where they first came from: Walk-In, Sales, Field, Direct Billing, Imported or Manual."
         actions={
           <div className="flex items-center gap-2">
             {/* Customer Master is reached from Settings → Customers and is no
@@ -501,6 +521,34 @@ export default function ManageCustomersPage() {
             <KpiCard label="Lifetime Revenue" value={formatINR(kpis.lifetimeRevenue)} icon={Wallet} />
           </div>
 
+          {/* Origin — ONE clear split of where each customer first came from */}
+          <SegmentedTabs
+            value={filterSource}
+            onChange={(v) => { setFilterSource(v as "all" | OriginKey); resetFiltersAndPage(); }}
+            size="sm"
+            options={[
+              { label: `All · ${customers.length}`, value: "all" },
+              ...ORIGIN_ORDER.map((k) => ({ label: `${ORIGIN_META[k].label} · ${originCounts[k]}`, value: k })),
+            ]}
+          />
+
+          {audit.totalOrphans > 0 && (
+            <div className="flex items-start gap-2 rounded-xl border border-zinc-300 bg-muted/30 px-3.5 py-2.5 text-[12px] text-zinc-700">
+              <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4361EE]" />
+              <p>
+                <span className="font-semibold">Data check:</span>{" "}
+                {[
+                  audit.orphan.walkIns && `${audit.orphan.walkIns} walk-in${audit.orphan.walkIns === 1 ? "" : "s"}`,
+                  audit.orphan.leads && `${audit.orphan.leads} lead${audit.orphan.leads === 1 ? "" : "s"}`,
+                  audit.orphan.fieldJobs && `${audit.orphan.fieldJobs} field job${audit.orphan.fieldJobs === 1 ? "" : "s"}`,
+                  audit.orphan.tickets && `${audit.orphan.tickets} ticket${audit.orphan.tickets === 1 ? "" : "s"}`,
+                  audit.orphan.invoices && `${audit.orphan.invoices} invoice${audit.orphan.invoices === 1 ? "" : "s"}`,
+                ].filter(Boolean).join(", ")}{" "}
+                {audit.totalOrphans === 1 ? "has" : "have"} a phone number but no customer record yet. They are not counted on any customer until one is created.
+              </p>
+            </div>
+          )}
+
           {/* Toolbar */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2 flex-1">
@@ -559,13 +607,6 @@ export default function ManageCustomersPage() {
                     showReset={activeFilterCount > 0}
                   />
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="w-44">
-                      <RSelect
-                        value={filterSource}
-                        onChange={(v) => { setFilterSource(v as "all" | CustomerOrigin); resetFiltersAndPage(); }}
-                        options={[{ label: "All Sources", value: "all" }, { label: "Sales", value: "sales" }, { label: "Manual", value: "manual" }]}
-                      />
-                    </div>
                     {activeGroupList.length > 0 && (
                       <div className="w-44">
                         <RSelect
@@ -722,22 +763,21 @@ export default function ManageCustomersPage() {
               (non-sticky) header: see the file-header note above for why the
               Tickets-style sticky hook doesn't apply inside Settings' nested
               scroll container. */}
-          <div className="hidden border-2 border-zinc-300 bg-card shadow-card md:block">
-            <div className="overflow-x-auto">
-              <table className="w-full table-fixed text-[14px]">
+          <div className="hidden min-w-0 max-w-full border-2 border-zinc-300 bg-card shadow-card md:block">
+            <div className="overflow-x-auto overscroll-x-contain">
+              <table className="w-full table-fixed text-[14px]" style={{ minWidth: multiStore ? 1692 : 1552 }}>
                 <colgroup>
-                  <col className="w-[4%]" />{/* checkbox */}
-                  {multiStore && <col className="w-[10%]" />}{/* Origin Store (multi-store only) */}
-                  <col className={multiStore ? "w-[14%]" : "w-[16%]"} />{/* Customer */}
-                  <col className="w-[7%]" />{/* Type */}
-                  <col className={multiStore ? "w-[8%]" : "w-[9%]"} />{/* Source (captured via) */}
-                  <col className={multiStore ? "w-[11%]" : "w-[13%]"} />{/* Contact */}
-                  <col className={multiStore ? "w-[8%]" : "w-[11%]"} />{/* Company / Groups */}
-                  <col className={multiStore ? "w-[9%]" : "w-[11%]"} />{/* Activity */}
-                  <col className={multiStore ? "w-[9%]" : "w-[9%]"} />{/* Lifetime Value */}
-                  <col className={multiStore ? "w-[7%]" : "w-[8%]"} />{/* Loyalty — widened now that Actions is a single kebab */}
-                  <col className="w-[7%]" />{/* Last Visit */}
-                  <col className="w-[6%] min-w-[56px]" />{/* Actions — single "…" kebab menu */}
+                  <col style={{ width: 52 }} />{/* checkbox */}
+                  {multiStore && <col style={{ width: 140 }} />}{/* Origin Store (multi-store only) */}
+                  <col style={{ width: 250 }} />{/* Customer (+ type + id) */}
+                  <col style={{ width: 130 }} />{/* Origin */}
+                  <col style={{ width: 230 }} />{/* Contact */}
+                  <col style={{ width: 180 }} />{/* Company / Groups */}
+                  <col style={{ width: 210 }} />{/* Activity */}
+                  <col style={{ width: 150 }} />{/* Lifetime Value */}
+                  <col style={{ width: 130 }} />{/* Loyalty */}
+                  <col style={{ width: 130 }} />{/* Last Visit */}
+                  <col style={{ width: 90 }} />{/* Actions */}
                 </colgroup>
                 <thead className="bg-[#5368D4] border-b-2 border-white/35">
                   <tr className="text-left text-[12px] font-bold uppercase tracking-wider text-white">
@@ -751,22 +791,18 @@ export default function ManageCustomersPage() {
                     </th>
                     {multiStore && <th className="px-3 py-3 text-left whitespace-nowrap">Store</th>}
                     <th className="px-3 py-3 text-left whitespace-nowrap">Customer</th>
-                    <th className="px-3 py-3 text-left whitespace-nowrap">Type</th>
-                    <th className="px-3 py-3 text-left whitespace-nowrap">Source</th>
-                    <th className="px-3 py-3 text-left whitespace-nowrap">Contact</th>
-                    <th className="px-3 py-3 text-left whitespace-nowrap">Company</th>
+                    <th className="px-3 py-3 text-left whitespace-nowrap">Origin</th>
+                    <th className="px-3 py-3 text-left whitespace-nowrap"><span className="inline-block" style={{ transform: "translateX(45px)" }}>Contact</span></th>
+                    <th className="py-3 pl-4 pr-[82px] text-center whitespace-nowrap">Company</th>
                     <th className="px-3 py-3 text-left whitespace-nowrap">Activity</th>
-                    <th className="px-3 py-3 text-right whitespace-nowrap">
-                      <span className="inline-block -translate-x-[10px]">Lifetime Value</span>
-                    </th>
-                    <th className="px-3 py-3 text-left whitespace-nowrap">Loyalty</th>
-                    <th className="px-3 py-3 text-right whitespace-nowrap">Last Visit</th>
-                    <th className="px-3 py-3 min-w-[112px] text-right whitespace-nowrap">Actions</th>
+                    <th className="px-4 py-3 text-center whitespace-nowrap">Lifetime Value</th>
+                    <th className="px-4 py-3 text-center whitespace-nowrap">Loyalty</th>
+                    <th className="px-4 py-3 text-right whitespace-nowrap">Last Visit</th>
+                    <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {paged.map((c) => {
-                    const highValue = (c.lifetimeValue ?? 0) >= HIGH_VALUE_THRESHOLD;
                     const repeat = (c.totalTickets ?? 0) + (c.totalInvoices ?? 0) > 1;
                     return (
                       <tr
@@ -792,54 +828,59 @@ export default function ManageCustomersPage() {
                             <Avatar name={c.fullName} size={32} />
                             <div className="min-w-0">
                               <p className="truncate text-[13px] font-semibold text-foreground">{c.fullName}</p>
-                              <p className="truncate text-[11px] text-muted-foreground">{c.id}</p>
+                              <p className="truncate text-[11px] text-muted-foreground">{c.type === "business" ? "Business · " : ""}{c.id}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-3 py-4 align-middle">
-                          <CustomerBadges type={c.type} showSource={false} />
-                        </td>
-                        <td className="px-3 py-4 align-middle">
-                          {/* Two-logic origin (RepairOX): Sales = came from a
-                              lead/CRM contact; Manual = created individually
-                              (Add Customer / Ticket / Invoice / Walk-In). */}
+                          {/* Origin = the first door the person came through
+                              (see lib/customer-origin.ts). One pill, no extra tags. */}
                           {(() => {
-                            const origin = customerOrigin(c);
+                            const origin = originMap.get(c.id) ?? "manual";
+                            const meta = ORIGIN_META[origin];
                             return (
-                              <span className={cn(
+                              <span title={meta.hint} className={cn(
                                 "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset",
-                                CUSTOMER_ORIGIN_TONE[origin]
+                                meta.tone
                               )}>
-                                {CUSTOMER_ORIGIN_LABEL[origin]}
+                                {meta.label}
                               </span>
                             );
                           })()}
                         </td>
                         <td className="px-3 py-4 align-middle">
-                          <p className="truncate text-[12px] text-zinc-700">{c.mobile}</p>
-                          {c.email && <p className="truncate text-[11px] text-muted-foreground">{c.email}</p>}
-                        </td>
-                        <td className="px-3 py-4 align-middle">
-                          {c.company && <p className="truncate text-[12px] text-zinc-700">{c.company}</p>}
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                            {resolveGroups(c.groupIds, customerGroups).slice(0, 2).map((g) => (
-                              <span key={g.id} className="inline-flex items-center rounded-full bg-slate-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-600 ring-1 ring-inset ring-slate-200">{g.name}</span>
-                            ))}
-                            {highValue && <span className="inline-flex items-center rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 ring-1 ring-inset ring-amber-200">High Value</span>}
+                          {/* Moved by transform (not padding) so the text keeps its full width. */}
+                          <div style={{ transform: "translateX(45px)" }}>
+                            <p className="truncate text-[12px] text-zinc-700">{c.mobile}</p>
+                            {c.email && <p className="truncate text-[11px] text-muted-foreground">{c.email}</p>}
                           </div>
                         </td>
-                        <td className="px-3 py-4 align-middle">
-                          <p className="whitespace-nowrap text-[12px] text-zinc-700 tnum">
-                            {c.totalTickets} Tk &middot; {c.totalInvoices} Inv
-                          </p>
-                          {repeat && <p className="mt-0.5 text-[11px] text-emerald-600 font-medium">Repeat</p>}
-                        </td>
-                        <td className="px-3 py-4 align-middle text-right">
-                          {/* Shifted 10px left to match the header label and keep
-                              the whole Lifetime Value column visually aligned. */}
-                          <span className="inline-block -translate-x-[10px] whitespace-nowrap font-semibold tabular-nums">{formatINR(c.lifetimeValue ?? 0)}</span>
+                        <td className="py-4 pl-4 pr-[82px] text-center align-middle">
+                          <p className={cn("truncate text-[12px]", c.company ? "text-zinc-700" : "text-muted-foreground")}>{c.company || "—"}</p>
+                          {(() => {
+                            const names = resolveGroups(c.groupIds, customerGroups).map((g) => g.name);
+                            if (names.length === 0) return null;
+                            return <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={names.join(", ")}>{names.join(", ")}</p>;
+                          })()}
                         </td>
                         <td className="px-3 py-4 align-middle">
+                          {(() => {
+                            const t = touchIndex.touchpoints(c);
+                            const seen = touchpointSummary(t);
+                            return (
+                              <>
+                                <p className="whitespace-nowrap text-[12px] text-zinc-700 tnum">
+                                  {c.totalTickets} Tickets &middot; {c.totalInvoices} Invoices
+                                </p>
+                                <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={seen}>{seen || (repeat ? "Repeat customer" : "—")}</p>
+                              </>
+                            );
+                          })()}
+                        </td>
+                        <td className="px-4 py-4 text-center align-middle">
+                          <span className="whitespace-nowrap font-semibold tabular-nums">{formatINR(c.lifetimeValue ?? 0)}</span>
+                        </td>
+                        <td className="px-4 py-4 text-center align-middle">
                           {(() => {
                             // Prefer the explicit loyalty_accounts row (awards +
                             // manual adjustments). When none exists yet, DERIVE
@@ -869,7 +910,7 @@ export default function ManageCustomersPage() {
                             const color = tierColors[tier] ?? "bg-muted text-muted-foreground ring-border";
                             const tierLabel = loyaltyTierLabels[tier] ?? (tier.charAt(0).toUpperCase() + tier.slice(1));
                             return (
-                              <div>
+                              <div className="flex flex-col items-center">
                                 <p className="text-[12px] font-semibold tabular-nums text-zinc-800">
                                   {points} pts{isDerived && <span className="ml-1 font-normal text-[10px] text-muted-foreground">est.</span>}
                                 </p>
@@ -880,10 +921,10 @@ export default function ManageCustomersPage() {
                             );
                           })()}
                         </td>
-                        <td className="px-3 py-4 align-middle text-right">
+                        <td className="px-4 py-4 align-middle text-right">
                           <span className="whitespace-nowrap text-[12px] text-zinc-600 tnum">{fmtDate(c.lastVisit)}</span>
                         </td>
-                        <td className="px-3 py-4 min-w-[112px] align-middle" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-4 py-4 align-middle" onClick={(e) => e.stopPropagation()}>
                           {confirmDelete === c.id ? (
                             <div className="flex items-center justify-end gap-1.5">
                               <Button size="sm" variant="outline" onClick={(e: any) => { e.stopPropagation(); setConfirmDelete(null); }}>No</Button>
@@ -956,7 +997,7 @@ export default function ManageCustomersPage() {
                       <p className="text-[11px] text-muted-foreground">{c.id} &middot; {c.mobile}</p>
                     </div>
                   </div>
-                  <CustomerBadges type={c.type} showSource={false} />
+                  <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset", ORIGIN_META[originMap.get(c.id) ?? "manual"].tone)}>{ORIGIN_META[originMap.get(c.id) ?? "manual"].label}</span>
                 </div>
                 <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-[12px]">
                   <span className="text-zinc-600">{c.totalTickets} tickets &middot; {c.totalInvoices} invoices</span>

@@ -8,7 +8,7 @@ import {
   AlertTriangle, ArrowRight, CalendarClock,
   Clock3, Compass, IndianRupee, Info, Layers3, Lightbulb, Lock,
   MapPin, Package, Target, Timer, TrendingDown, TrendingUp, UserRoundCheck,
-  Users, Wrench, RotateCcw, Route as RouteIcon, CheckCircle2, Check, X, Gauge, GitBranch, Handshake, FileText, Repeat2, MapPinned, ArrowRightLeft,
+  Users, Wrench, RotateCcw, Route as RouteIcon, CheckCircle2, Check, X, Gauge, GitBranch, Handshake, FileText, Repeat2, MapPinned, ArrowRightLeft, Footprints,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Avatar } from "@/components/ui/avatar";
@@ -38,6 +38,8 @@ import { useQuotations } from "@/lib/quotations-context";
 import { calculateLeadSalesMix, type LeadSalesMixResult, type SalesMixRow } from "@/lib/lead-sales-mix";
 import { buildLeadEvidenceHref } from "@/lib/lead-intelligence-url";
 import type { SalesAgent } from "@/lib/sales-agents";
+import { computeWalkInArrivals, type WalkInArrivals } from "@/lib/walkin-insights";
+import { InfoHint } from "@/components/ui/info-hint";
 
 /* Dimensions available in the Segment Explorer, in presentation order. Only
    dimensions that actually carry data in the cohort are offered. */
@@ -113,6 +115,9 @@ export function LeadIntelligenceView({
     refundAllocations: store.invoiceRefundAllocations,
   }), [result.cohort, store.tickets, store.invoices, store.inventory, store.invoiceRefunds, store.invoiceRefundAllocations]);
 
+  const arrivals = useMemo(() => computeWalkInArrivals({
+    cohort: result.cohort, walkIns: store.walkIns, period: { from: result.period.from, to: result.period.to },
+  }), [result.cohort, store.walkIns, result.period.from, result.period.to]);
   // Lead Journey report: follow-up → conversion and Lost → Revived, from the
   // cohort's real history rows (same cohort + evidence contract as everything above).
   const cohortIds = useMemo(() => result.cohort.map((l) => l.id), [result.cohort]);
@@ -182,6 +187,7 @@ export function LeadIntelligenceView({
           <SegmentExplorer result={result} evidenceHref={evidenceHref} />
           <SalesMixSection result={salesMix} evidenceHref={evidenceHref} cohortIds={result.summaryEvidence.revenueWon} />
           <ConversionHealth result={result} evidenceHref={evidenceHref} />
+          <WalkInArrivalsCard arrivals={arrivals} periodLabel={result.period.label} evidenceHref={evidenceHref} />
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <PatternCard result={result} evidenceHref={evidenceHref} />
@@ -615,6 +621,71 @@ function ConversionHealth({ result, evidenceHref }: { result: LeadIntelligenceRe
   );
 }
 
+/* ───────────────────── Walk-In arrivals ─────────────────────────── */
+function WalkInArrivalsCard({ arrivals, periodLabel, evidenceHref }: { arrivals: WalkInArrivals; periodLabel: string; evidenceHref: (ids: string[]) => string }) {
+  const { routed, arrived, notArrived, ticketed, arrivalRate, medianHoursToArrive, periodWalkIns: w } = arrivals;
+  const ids = (list: { id: string }[]) => list.map((l) => l.id);
+  const ticketRate = arrived.length > 0 ? ticketed.length / arrived.length : 0;
+  return (
+    <Card accent="emerald">
+      <div className="flex items-start justify-between gap-3">
+        <SectionHeading icon={Footprints} title="Walk-In arrivals" subtitle="Did the customers sent to a store actually come, and did they become a Ticket?" accent="emerald" />
+        <InfoHint label="How Walk-In arrivals is calculated">
+          <div className="space-y-1.5 text-left">
+            <p><b>Sent to store</b>: leads in this cohort with the Store / Walk-In route.</p>
+            <p><b>Arrived</b>: the lead has a linked walk-in, ticket or invoice.</p>
+            <p><b>Not arrived yet</b>: sent to a store, nothing created. These are the ones to chase.</p>
+            <p>The store-wide line counts every walk-in in the selected period, including customers who came on their own with no lead.</p>
+          </div>
+        </InfoHint>
+      </div>
+      {routed.length === 0 ? (
+        <div className="mt-4"><Insufficient text="No leads in this cohort were sent to a store for a walk-in." /></div>
+      ) : (
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+            <Link href={evidenceHref(ids(routed))} className="rounded-xl border border-zinc-300 bg-muted/20 p-3 transition hover:border-emerald-300">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sent to store</p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">{routed.length}</p>
+            </Link>
+            <Link href={evidenceHref(ids(arrived))} className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 transition hover:border-emerald-400">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Arrived</p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-700">{arrived.length}<span className="ml-1.5 text-[12px] font-bold">{pct(arrivalRate)}</span></p>
+            </Link>
+            <Link href={evidenceHref(ids(notArrived))} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 transition hover:border-amber-400">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Not arrived yet</p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-amber-700">{notArrived.length}</p>
+            </Link>
+            <Link href={evidenceHref(ids(ticketed))} className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 transition hover:border-indigo-400">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Became a ticket</p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-indigo-800">{ticketed.length}<span className="ml-1.5 text-[12px] font-bold">{arrived.length ? pct(ticketRate) : "—"}</span></p>
+            </Link>
+            <div className="rounded-xl border border-zinc-300 bg-muted/20 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Typical time to arrive</p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">{medianHoursToArrive == null ? "—" : formatHours(medianHoursToArrive)}</p>
+              {medianHoursToArrive == null && <p className="mt-0.5 text-[10px] text-muted-foreground">Needs 3+ arrivals</p>}
+            </div>
+          </div>
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-zinc-100" title={`${arrived.length} arrived · ${notArrived.length} not yet`}>
+            <div className="flex h-full">
+              <span className="h-full bg-emerald-500" style={{ width: `${arrivalRate * 100}%` }} />
+              <span className="h-full bg-amber-300" style={{ width: `${(1 - arrivalRate) * 100}%` }} />
+            </div>
+          </div>
+        </>
+      )}
+      <div className="mt-4 rounded-xl border border-zinc-300 bg-muted/20 px-3 py-2.5">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Store-wide walk-ins · {periodLabel}</p>
+        <p className="mt-1 text-[13px] text-foreground">
+          <span className="font-bold">{w.total}</span> walk-ins:{" "}
+          <span className="font-bold text-emerald-700">{w.fromLeads}</span> sent by Sales and{" "}
+          <span className="font-bold text-amber-700">{w.direct}</span> direct.{" "}
+          <span className="font-bold">{w.converted}</span> became tickets ({w.total ? pct(w.conversionRate) : "—"}).
+        </p>
+      </div>
+    </Card>
+  );
+}
 /* ───────────────────── Strongest / stalls ─────────────────────────── */
 
 function PatternCard({ result, evidenceHref }: { result: LeadIntelligenceResult; evidenceHref: (ids: string[]) => string }) {

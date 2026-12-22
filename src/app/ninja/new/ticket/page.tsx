@@ -98,6 +98,8 @@ function Form() {
       if (!check.data) { track({ kind: "doc_failed", tripId: trip.id, jobId: trip.job_id, payload: { doc: "ticket" } }); toast.error("Ticket was not saved. Check your connection and try again."); return; }
       const link = await supabase!.rpc("ninja_link_trip_docs", { p_trip: trip.id, p_ticket: newId, p_invoice: null });
       if (link.error) toast.error("Ticket saved, but it could not be attached to the job. Tell your manager.");
+      // Chain the ticket to the Lead too, so Sales sees L-xxx → FJ-xxx → T-xxx without anyone linking by hand.
+      else await supabase!.rpc("chain_link_ticket", { p_ticket: newId, p_lead: trip.lead_id || null, p_job: trip.job_id });
       track({ kind: "doc_ticket_created", tripId: trip.id, jobId: trip.job_id, screen: "new-ticket", payload: { ticket: newId, ticket_no: check.data.ticket_no, amount, priority, linked: !link.error } });
       setDone({ id: newId, no: (check.data.ticket_no as string) || newId });
       void refresh();

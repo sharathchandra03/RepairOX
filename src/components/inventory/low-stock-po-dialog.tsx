@@ -125,7 +125,10 @@ export function LowStockPoDialog({ items, open, onClose, canViewCost, qtyFor }: 
       <div className="mb-4 flex items-center gap-2 text-[12px] font-semibold">
         {["Items & vendors", "Delivery & review"].map((t, i) => (
           <div key={t} className="flex items-center gap-2">
-            <span className={cn("grid h-6 w-6 place-items-center rounded-full text-[11px]", step === i + 1 ? "bg-[#4361EE] text-white" : step > i + 1 ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground")}>{i + 1}</span>
+            <span className="relative grid h-6 w-6 shrink-0 place-items-center">
+              {step === i + 1 && <span aria-hidden="true" className="rox-step-breathe-halo" />}
+              <span className={cn("relative z-10 grid h-6 w-6 place-items-center rounded-full text-[11px]", step === i + 1 ? "bg-[#4361EE] text-white" : step > i + 1 ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground")}>{i + 1}</span>
+            </span>
             <span className={step === i + 1 ? "text-foreground" : "text-muted-foreground"}>{t}</span>
             {i === 0 && <span className="mx-1 h-px w-8 bg-border" />}
           </div>

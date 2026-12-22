@@ -300,12 +300,21 @@ export const TICKET_TYPE_LABEL: Record<TicketType, string> = {
  * Returns null when no type has been saved (e.g. legacy tickets), so callers
  * can fall back to the existing avatar behaviour.
  */
+/**
+ * True when a Lead Type value means Walk-In. The built-in option saves "walkin";
+ * a custom option added as "Walk-In" / "Walk in" saves its label, so all common
+ * spellings are accepted.
+ */
+export function isWalkInLeadType(value: string | null | undefined): boolean {
+  return String(value || "").toLowerCase().replace(/[^a-z]/g, "") === "walkin";
+}
 export function getTicketType(ticket: Ticket): TicketType | null {
   const devices = getTicketDevices(ticket);
   for (const d of devices) {
     if (d.type === "walkin" || d.type === "pickup" || d.type === "onsite") {
       return d.type;
     }
+    if (isWalkInLeadType(d.type)) return "walkin";
   }
   return null;
 }
@@ -757,10 +766,6 @@ export const navItems: NavItem[] = [
   { href: "/contacts",         label: "Accounts",      icon: "BookUser", permission: "manage_customers" },
   { href: "/invoice",          label: "Invoice",       icon: "FileText", permission: "manage_invoices" },
   { href: "/shop/payments",    label: "Payments",      icon: "Wallet", permission: "manage_payments" },
-  { href: "/walk-in",          label: "Walk-In",       icon: "WalkIn", permission: "use_pos" },
-  // Store "order slip": leads / field jobs routed to this store, by L-/FJ- id.
-  // No extra permission yet: anyone with shop-module access can open it.
-  { href: "/assigned",         label: "Assigned",      icon: "ClipboardCheck" },
   { href: "/field",            label: "Pickup & Drop", icon: "Truck", permission: "view_field_jobs" },
   { href: "/field/insights",    label: "Field Insights", icon: "BarChart3", permission: ["view_field_reports", "field_view_all", "manage_field_jobs"] },
   { href: "/field/activity",    label: "Field Activity", icon: "Activity", permission: ["field_view_all", "manage_field_jobs"] },
@@ -2015,7 +2020,7 @@ export const navGroups: Record<WorkspaceId, { label: string; items: string[] }[]
     // Customer Master is intentionally NOT listed here — it is reached only
     // from Settings → Customers (its Back button returns there), not the Shop
     // workspace nav.
-    { label: "MODULE",         items: ["/dashboard", "/tickets", "/invoice", "/walk-in", "/assigned", "/price-list"] },
+    { label: "MODULE",         items: ["/dashboard", "/tickets", "/invoice", "/price-list"] },
     { label: "INVENTORY",      items: ["/inventory"] },
     // Expenses remains standalone for daily operational quick-access.
     // Employees and Accounts are now expandable groups rendered separately.

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import {
+import { Truck,
   Search, Filter, Plus, User, LayoutGrid, List, Flag, X, ChevronDown, CalendarClock, Pin,
   Phone, Mail, RefreshCw, Trash2, Check, SlidersHorizontal, MessageSquare, Send, UserPlus, UserCheck, AlertTriangle,
   Smartphone, Wrench, IndianRupee,
@@ -34,6 +34,7 @@ import { usePermissions } from "@/lib/permissions-context";
 import { useStoreContext } from "@/lib/store-context";
 import { useLeadStoreMode } from "@/lib/lead-store-mode";
 import { useStore } from "@/lib/store";
+import { setLeadFieldIndex } from "@/lib/lead-field-index";
 import { useStoreManagerScope, useLeadStoreSelection } from "@/lib/store-manager-scope";
 import { StoreMultiSelect } from "@/components/common/store-multi-select";
 import { useField } from "@/lib/field-context";
@@ -1384,6 +1385,14 @@ export default function LeadsListPage() {
   const { isAllShops, stores, getStore } = useStoreContext();
   const leadMode = useLeadStoreMode();
   const storeMgrScope = useStoreManagerScope();
+  // Lead ↔ Field link: one map lead → its FJ numbers; also feeds the Lead Table search.
+  const { jobs: fieldJobsAll } = useField();
+  const fieldNosByLead = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const j of fieldJobsAll) { if (!j.leadId || j.status === "cancelled") continue; m.set(j.leadId, [...(m.get(j.leadId) ?? []), j.jobNo]); }
+    return m;
+  }, [fieldJobsAll]);
+  useEffect(() => { setLeadFieldIndex(fieldNosByLead); }, [fieldNosByLead]);
   const [mgrStoreSel, setMgrStoreSel] = useLeadStoreSelection();
   const multiStore = isAllShops && stores.length > 1 && leadMode.isMulti;
 
@@ -2182,6 +2191,7 @@ export default function LeadsListPage() {
           // leaving a big empty gap for short ids. The id truncates only if it
           // would overflow the column.
           return (
+            <div className="min-w-0 leading-tight">
             <button onClick={(e) => { e.stopPropagation(); openLead(lead); }} className="flex w-full items-center gap-2 whitespace-nowrap font-semibold text-[#4361EE] hover:underline tnum">
               {/* Unread deal-conversation marker — a small red dot at the very
                   start of the row, before the pin + lead number. Clears once the
@@ -2197,6 +2207,13 @@ export default function LeadsListPage() {
               <span className="min-w-0 truncate">{lead.leadNo || "—"}</span>
               <LeadStatusTick wf={wf} lead={lead} />
             </button>
+            {/* Field IDs of this lead's trips, so the store / sales can connect L-030 ↔ FJ-016. */}
+            {(fieldNosByLead.get(lead.id) ?? []).length > 0 && (
+              <p className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] font-semibold text-violet-700" title="Linked Pickup & Drop / On-Site trip(s)">
+                <Truck className="h-3 w-3 shrink-0" />{(fieldNosByLead.get(lead.id) ?? []).join(", ")}
+              </p>
+            )}
+            </div>
           );
         case "agent":
           // Even when LOCKED this stays the reassign control (hand-off to a new owner).

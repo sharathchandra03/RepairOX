@@ -175,22 +175,16 @@ export function WizardShell({
               return (
                 <li key={label} className="flex flex-col items-center gap-1.5">
                   <div className="relative grid h-7 w-7 place-items-center">
-                    {active && !reduce && [0, 1].map((k) => (
-                      <motion.span
-                        key={k}
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-full bg-[#4361EE]/40"
-                        animate={{ scale: [1, 2.1], opacity: [0.55, 0] }}
-                        transition={{ duration: 1.8, ease: "easeOut", repeat: Infinity, delay: k * 0.9 }}
-                      />
-                    ))}
+                    {active && !reduce && (
+                      <span aria-hidden="true" className="rox-step-breathe-halo" />
+                    )}
                     <motion.button
                       type="button"
                       onClick={clickable ? () => onStepClick!(idx) : undefined}
                       disabled={!clickable}
                       initial={false}
-                      animate={active ? { scale: 1.12, y: reduce ? 0 : [0, -2, 0] } : { scale: 1, y: 0 }}
-                      transition={active ? { scale: { type: "spring", stiffness: 300, damping: 15 }, y: { duration: 2.2, repeat: Infinity, ease: "easeInOut" } } : { duration: 0.25 }}
+                      animate={active ? { scale: 1.08 } : { scale: 1 }}
+                      transition={{ type: "spring", stiffness: 260, damping: 22 }}
                       whileHover={clickable ? { scale: 1.2, rotate: done ? 0 : 4 } : undefined}
                       whileTap={clickable ? { scale: 0.92 } : undefined}
                       aria-label={`Go to step ${idx}: ${label}`}

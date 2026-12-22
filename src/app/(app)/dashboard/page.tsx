@@ -818,7 +818,11 @@ export default function Dashboard() {
 
         {/* Orders Status */}
         <div className="h-full overflow-hidden">
-          <OrdersStatusWidget tickets={filteredTickets} className="h-full drag-handle cursor-grab active:cursor-grabbing" />
+          <OrdersStatusWidget
+            datePreset={dateRange}
+            customRange={customRange}
+            className="h-full drag-handle cursor-grab active:cursor-grabbing"
+          />
         </div>
       </DashboardGrid>
 

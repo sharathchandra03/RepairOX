@@ -191,7 +191,7 @@ function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
       );
       if (!job) { toast.error("Couldn't create the Field assignment", { description: "Your entries are kept — try again." }); return; }
 
-      await routeLead(lead.id, route);
+      await routeLead(lead.id, route, { assignedStore: opStore?.name || orgStores.find((x) => x.id === opStoreId)?.name || "", assignedStoreId: opStoreId || undefined });
       // Explicit rule: Route is the flow that updates the Lead's CURRENT service location.
       await updateLead(lead.id, { customerId, linkedFieldJobId: job.id, ...locationToLeadPatch(loc), locationUnit: "" });
       await recordConversionEvent(lead.id, "field_job_created", { targetType: "field_job", targetId: job.id, targetLabel: job.jobNo });
