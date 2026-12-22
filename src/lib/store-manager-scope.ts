@@ -16,6 +16,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { usePermissions } from "@/lib/permissions-context";
 import { useStoreContext } from "@/lib/store-context";
 import { allow } from "@/lib/capabilities";
+import { OWNER_ROLE_IDS } from "@/lib/access-overrides";
 
 export interface StoreManagerScope {
   isStoreManager: boolean;
@@ -25,14 +26,17 @@ export interface StoreManagerScope {
 }
 
 export function useStoreManagerScope(): StoreManagerScope {
-  const { can } = usePermissions();
+  const { can, activeRoleId } = usePermissions();
   const { stores } = useStoreContext();
   return useMemo(() => {
     const hasPush = allow(can, ["leads_push_to_ticket", "field_push_to_ticket"]);
-    const isOwnerLike = can("full_access") || can("stores_view_all") || can("multi_store_access");
-    if (!hasPush || isOwnerLike) return { isStoreManager: false, scopeStoreIds: [], scopeStoreNames: [] };
+    // Only true owners (full_access / owner roles) are exempt. A manager who ALSO has the multi-store
+    // permissions is still scoped: `stores` already narrows to the stores they are linked to
+    // (their grants), or to every store when they have no grants.
+    const isOwner = can("full_access") || OWNER_ROLE_IDS.has(activeRoleId);
+    if (!hasPush || isOwner) return { isStoreManager: false, scopeStoreIds: [], scopeStoreNames: [] };
     return { isStoreManager: true, scopeStoreIds: stores.map((s) => s.id), scopeStoreNames: stores.map((s) => s.name) };
-  }, [can, stores]);
+  }, [can, activeRoleId, stores]);
 }
 
 /** Is this lead ASSIGNED to one of these stores (Route Lead → Store / Pickup & Drop / On-Site)?

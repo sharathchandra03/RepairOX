@@ -21,8 +21,7 @@ import type { ReportDataset, DateRange, SeriesPoint } from "@/lib/reports/types"
 import { useStore } from "@/lib/store";
 import { useStoreContext } from "@/lib/store-context";
 import {
-  summarizeWalkIns, walkInBilled, walkInOutcome, walkInAt, walkInHour, hourLabel, isFromLead,
-  WALKIN_OUTCOME_LABEL,
+  buildWalkInVisits, summarizeVisits, visitsBilled, hourLabel, WALKIN_OUTCOME_LABEL,
 } from "@/lib/walkin-insights";
 import { WALKIN_STATUS_LABEL } from "@/lib/mock-data";
 
@@ -480,19 +479,26 @@ function WalkInStat({ label, value, sub, tone = "text-foreground" }: { label: st
 
 function WalkInReports({ data, range }: { data: ReportDataset; range: DateRange }) {
   const g = autoGranularity(range);
-  const { tickets, invoices } = useStore();
+  const { invoices } = useStore();
   const { stores, isAllShops } = useStoreContext();
   const multiStore = isAllShops && stores.length > 1;
-  const walkIns = data.walkIns;
+  // Counter visits = walk-in records + tickets saved with Lead Type "Walk-In"
+  // (a ticket converted from a walk-in is the same visit, counted once).
+  const walkIns = useMemo(
+    () => buildWalkInVisits(data.walkIns, data.tickets, (w) => WALKIN_STATUS_LABEL[w.status] ?? w.status)
+      .sort((a, b) => b.at - a.at),
+    [data.walkIns, data.tickets],
+  );
 
-  const sum = useMemo(() => summarizeWalkIns(walkIns), [walkIns]);
-  const billed = useMemo(() => walkInBilled(walkIns, tickets, invoices), [walkIns, tickets, invoices]);
+  const sum = useMemo(() => summarizeVisits(walkIns), [walkIns]);
+  const billed = useMemo(() => visitsBilled(walkIns, invoices), [walkIns, invoices]);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const isoOf = (v: { at: number }) => (v.at ? new Date(v.at).toISOString() : undefined);
 
-  const trend = useMemo(() => seriesByTime(walkIns, (w) => w.date, () => 1, g), [walkIns, g]);
+  const trend = useMemo(() => seriesByTime(walkIns, isoOf, () => 1, g), [walkIns, g]);
   const outcomes = useMemo<SeriesPoint[]>(() => {
     const counts = new Map<string, number>();
-    for (const w of walkIns) { const k = WALKIN_OUTCOME_LABEL[walkInOutcome(w)]; counts.set(k, (counts.get(k) ?? 0) + 1); }
+    for (const w of walkIns) { const k = WALKIN_OUTCOME_LABEL[w.outcome]; counts.set(k, (counts.get(k) ?? 0) + 1); }
     return [...counts.entries()].map(([label, value]) => ({ key: label, label, value }));
   }, [walkIns]);
   const origin = useMemo<SeriesPoint[]>(() => [
@@ -502,7 +508,7 @@ function WalkInReports({ data, range }: { data: ReportDataset; range: DateRange 
   const bySource = useMemo(() => groupBy(walkIns, (w) => w.source || "Not recorded", () => 1, "count").slice(0, 10), [walkIns]);
   const byDevice = useMemo(() => groupBy(walkIns, (w) => w.category || "Not recorded", () => 1, "count").slice(0, 10), [walkIns]);
   const byHandler = useMemo(
-    () => groupBy(walkIns.filter((w) => w.salesPersonName), (w) => w.salesPersonName as string, () => 1, "count").slice(0, 10),
+    () => groupBy(walkIns.filter((w) => w.salesPersonName), (w) => w.salesPersonName, () => 1, "count").slice(0, 10),
     [walkIns],
   );
   const byStore = useMemo(() => {
@@ -511,7 +517,11 @@ function WalkInReports({ data, range }: { data: ReportDataset; range: DateRange 
   }, [walkIns, stores]);
   const byHour = useMemo<SeriesPoint[]>(() => {
     const counts = new Map<number, number>();
-    for (const w of walkIns) { const h = walkInHour(w); if (h != null) counts.set(h, (counts.get(h) ?? 0) + 1); }
+    for (const w of walkIns) {
+      const m = /^(\d{1,2}):/.exec(w.time || "");
+      const h = m ? Number(m[1]) : NaN;
+      if (h >= 0 && h <= 23) counts.set(h, (counts.get(h) ?? 0) + 1);
+    }
     if (counts.size === 0) return [];
     const hs = [...counts.keys()];
     const lo = Math.min(...hs), hi = Math.max(...hs);
@@ -520,24 +530,24 @@ function WalkInReports({ data, range }: { data: ReportDataset; range: DateRange 
   const byWeekday = useMemo<SeriesPoint[]>(() => {
     const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const counts = new Array(7).fill(0);
-    for (const w of walkIns) { const t = walkInAt(w); if (t) counts[new Date(t).getDay()] += 1; }
+    for (const w of walkIns) if (w.at) counts[new Date(w.at).getDay()] += 1;
     return [1, 2, 3, 4, 5, 6, 0].map((d) => ({ key: names[d], label: names[d], value: counts[d] }));
   }, [walkIns]);
 
-  const tableRows = useMemo(() => [...walkIns]
-    .sort((a, b) => walkInAt(b) - walkInAt(a))
-    .map((w) => [
-      w.walkInNumber || w.id,
-      `${w.date}${w.time ? " " + w.time : ""}`,
-      w.customer || "—",
-      w.model || w.category || "—",
-      w.source || "—",
-      isFromLead(w) ? "Sent by Sales" : "Direct",
-      WALKIN_STATUS_LABEL[w.status] ?? w.status,
-    ] as (string | number)[]), [walkIns]);
+  const tableRows = useMemo(() => walkIns.map((w) => [
+    w.ref,
+    `${w.date}${w.time ? " " + w.time : ""}`,
+    w.customer || "—",
+    w.device || w.category || "—",
+    w.source || "—",
+    w.fromLead ? "Sent by Sales" : "Direct",
+    w.kind === "ticket" ? "Ticket" : "Walk-In",
+    w.statusLabel,
+  ] as (string | number)[]), [walkIns]);
   const tableCols: Column[] = [
-    { key: "id", label: "Walk-In" }, { key: "when", label: "Date & time" }, { key: "c", label: "Customer" },
-    { key: "d", label: "Device" }, { key: "s", label: "Source" }, { key: "o", label: "Origin" }, { key: "st", label: "Status" },
+    { key: "id", label: "Ref" }, { key: "when", label: "Date & time" }, { key: "c", label: "Customer" },
+    { key: "d", label: "Device" }, { key: "s", label: "Source" }, { key: "o", label: "Origin" },
+    { key: "k", label: "Logged as" }, { key: "st", label: "Status" },
   ];
 
   if (walkIns.length === 0) {
@@ -551,13 +561,13 @@ function WalkInReports({ data, range }: { data: ReportDataset; range: DateRange 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <WalkInStat label="Walk-ins" value={String(sum.total)} sub={`${sum.direct} direct · ${sum.fromLeads} sent by Sales`} tone="text-[#4361EE]" />
+        <WalkInStat label="Walk-ins" value={String(sum.total)} sub={`${sum.direct} direct · ${sum.fromLeads} sent by Sales${sum.fromTickets ? ` · ${sum.fromTickets} via tickets` : ""}`} tone="text-[#4361EE]" />
         <WalkInStat label="Converted to ticket" value={String(sum.converted)} sub={`${pct(sum.conversionRate)} of walk-ins`} tone="text-emerald-700" />
         <WalkInStat label="Billed from walk-ins" value={formatINR(billed.billed)} sub={`${billed.invoiced} invoice${billed.invoiced === 1 ? "" : "s"} on converted tickets`} tone="text-indigo-800" />
         <WalkInStat label="Follow-ups overdue" value={String(sum.followUpsDue)} sub={`${sum.enquiry} enquiries · ${sum.visitor} visitors only`} tone={sum.followUpsDue > 0 ? "text-rose-600" : "text-foreground"} />
       </div>
 
-      <Panel title="Walk-In Trend" subtitle={`Customers who came in over ${range.label.toLowerCase()}`} actions={<DownloadBtn {...seriesExport("walkin-trend", "Period", "Walk-ins", trend, false)} />}>
+      <Panel title="Walk-In Trend" subtitle={`Counter visits over ${range.label.toLowerCase()}: walk-in records plus tickets with Lead Type Walk-In`} actions={<DownloadBtn {...seriesExport("walkin-trend", "Period", "Walk-ins", trend, false)} />}>
         <AreaChartView data={trend} />
       </Panel>
 

@@ -116,8 +116,8 @@ export function LeadIntelligenceView({
   }), [result.cohort, store.tickets, store.invoices, store.inventory, store.invoiceRefunds, store.invoiceRefundAllocations]);
 
   const arrivals = useMemo(() => computeWalkInArrivals({
-    cohort: result.cohort, walkIns: store.walkIns, period: { from: result.period.from, to: result.period.to },
-  }), [result.cohort, store.walkIns, result.period.from, result.period.to]);
+    cohort: result.cohort, walkIns: store.walkIns, tickets: store.tickets, period: { from: result.period.from, to: result.period.to },
+  }), [result.cohort, store.walkIns, store.tickets, result.period.from, result.period.to]);
   // Lead Journey report: follow-up → conversion and Lost → Revived, from the
   // cohort's real history rows (same cohort + evidence contract as everything above).
   const cohortIds = useMemo(() => result.cohort.map((l) => l.id), [result.cohort]);
@@ -635,7 +635,7 @@ function WalkInArrivalsCard({ arrivals, periodLabel, evidenceHref }: { arrivals:
             <p><b>Sent to store</b>: leads in this cohort with the Store / Walk-In route.</p>
             <p><b>Arrived</b>: the lead has a linked walk-in, ticket or invoice.</p>
             <p><b>Not arrived yet</b>: sent to a store, nothing created. These are the ones to chase.</p>
-            <p>The store-wide line counts every walk-in in the selected period, including customers who came on their own with no lead.</p>
+            <p>The store-wide line counts every counter visit in the selected period: walk-in records plus tickets saved with Lead Type Walk-In. A ticket made from a walk-in counts once.</p>
           </div>
         </InfoHint>
       </div>
@@ -677,7 +677,7 @@ function WalkInArrivalsCard({ arrivals, periodLabel, evidenceHref }: { arrivals:
       <div className="mt-4 rounded-xl border border-zinc-300 bg-muted/20 px-3 py-2.5">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Store-wide walk-ins · {periodLabel}</p>
         <p className="mt-1 text-[13px] text-foreground">
-          <span className="font-bold">{w.total}</span> walk-ins:{" "}
+          <span className="font-bold">{w.total}</span> walk-ins{w.fromTickets > 0 ? ` (${w.fromTickets} logged as Walk-In tickets)` : ""}:{" "}
           <span className="font-bold text-emerald-700">{w.fromLeads}</span> sent by Sales and{" "}
           <span className="font-bold text-amber-700">{w.direct}</span> direct.{" "}
           <span className="font-bold">{w.converted}</span> became tickets ({w.total ? pct(w.conversionRate) : "—"}).

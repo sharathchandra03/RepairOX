@@ -56,3 +56,29 @@ test("arrivals: arrived via walk-in or linked ticket, rate and median time", () 
   assert.equal(a.medianHoursToArrive, null); // only 2 timed samples
   assert.equal(a.periodWalkIns.total, 3);
 });
+
+test("visits merge walk-in records with Walk-In tickets, counting a converted visit once", async () => {
+  const { buildWalkInVisits, summarizeVisits, visitsBilled } = await import("@/lib/walkin-insights");
+  const tk = (id: string, type: string, p: Partial<Ticket> = {}) =>
+    ({ id, ticketNo: `T-${id}`, customer: "C", createdAt: "2024-06-10T14:30:00", recordType: "ticket", devices: [{ id: `d${id}`, type, brand: "B", model: "M" }], ...p }) as unknown as Ticket;
+  const walkIns = [walkIn("w1", { linkedTicketId: "T1" }), walkIn("w2", { status: "enquiry" })];
+  const tickets = [
+    tk("T1", "walkin"),                              // converted from w1: same visit, not double counted
+    tk("T2", "walkin", { linkedLeadId: "L9" }),      // Walk-In ticket, sent by Sales
+    tk("T3", "Walk-In"),                             // custom spelling
+    tk("T4", "pickup"),                              // not a counter visit
+    tk("T5", "walkin", { recordType: "warranty" }),  // warranty excluded
+    tk("T6", "walkin", { linkedWalkInId: "w2" }),    // linked to a walk-in record
+  ];
+  const v = buildWalkInVisits(walkIns, tickets);
+  assert.deepEqual(v.map((x) => x.ref).sort(), ["T-T2", "T-T3", "w1", "w2"].sort());
+  const s = summarizeVisits(v);
+  assert.deepEqual([s.total, s.fromTickets, s.fromLeads, s.converted, s.enquiry], [4, 2, 1, 3, 1]);
+  const billed = visitsBilled(v, [
+    { id: "I1", ticketId: "T1", total: 100, status: "paid", documentType: "invoice" },
+    { id: "I2", ticketId: "T2", total: 200, status: "paid", documentType: "invoice" },
+    { id: "I3", ticketId: "T4", total: 999, status: "paid", documentType: "invoice" },
+  ] as Invoice[]);
+  assert.deepEqual(billed, { billed: 300, invoiced: 2 });
+  assert.equal(v.find((x) => x.ref === "T-T2")!.time, "14:30");
+});

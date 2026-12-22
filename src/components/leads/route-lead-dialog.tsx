@@ -53,14 +53,14 @@ type Stage = "choose" | "details" | "confirm";
 const newRequestId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `req-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
-export function RouteLeadDialog({ lead, open, onClose }: { lead: Lead | null; open: boolean; onClose: () => void }) {
+export function RouteLeadDialog({ lead, open, onClose, initialRoute }: { lead: Lead | null; open: boolean; onClose: () => void; initialRoute?: FulfilmentRoute }) {
   // Mounted only while open and keyed by lead → fresh state (+ a fresh
   // idempotency key) for every routing attempt, never stale from another lead.
   if (!open || !lead) return null;
-  return <RouteInner key={lead.id} lead={lead} onClose={onClose} />;
+  return <RouteInner key={lead.id} lead={lead} onClose={onClose} initialRoute={initialRoute} />;
 }
 
-function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+function RouteInner({ lead, onClose, initialRoute }: { lead: Lead; onClose: () => void; initialRoute?: FulfilmentRoute }) {
   const { routeLead, updateLead, recordConversionEvent } = useLeads();
   const { createJob, jobsForLead, assignNinja, addJobNote, jobs } = useField();
   const { customers, addCustomer } = useStore();
@@ -79,7 +79,7 @@ function RouteInner({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   const submitting = useRef(false);
 
   const [stage, setStage] = useState<Stage>("choose");
-  const [route, setRoute] = useState<FulfilmentRoute | "">(existingRoute);
+  const [route, setRoute] = useState<FulfilmentRoute | "">(initialRoute || existingRoute);
   const [store, setStore] = useState<string>(lead.assignedStore || "");
   const [tripType, setTripType] = useState<FieldLeadType>("pickup");
   const [opStoreId, setOpStoreId] = useState<string>(lead.branchId || stores[0]?.id || "");

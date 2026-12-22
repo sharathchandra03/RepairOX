@@ -38,8 +38,9 @@ import { setLeadFieldIndex } from "@/lib/lead-field-index";
 import { useStoreManagerScope, useLeadStoreSelection } from "@/lib/store-manager-scope";
 import { StoreMultiSelect } from "@/components/common/store-multi-select";
 import { useField } from "@/lib/field-context";
+import { normaliseRoute, type FulfilmentRoute } from "@/lib/field-data";
 import {
-  deriveLeadWorkflow, deriveLeadStoreBranchId, isDownstreamGated, isNotQualified,
+  deriveLeadWorkflow, deriveLeadStoreBranchId, leadStatusIntent, isDownstreamGated, isNotQualified,
   leadActionTone, leadResultTone,
   type LeadWorkflow, type LeadWorkflowSources,
 } from "@/lib/lead-workflow";
@@ -580,10 +581,17 @@ function LeadSelectCell({
             : variant === "solid" ? { backgroundColor: dotColor, color: "#fff", boxShadow: `inset 0 0 0 1px ${dotColor}` }
             : variant === "outline" ? { backgroundColor: "#fff", color: "#3f3f46", boxShadow: `inset 0 0 0 1px ${dotColor}99` } : undefined}
         >
-          <span className={cn("flex min-w-0 flex-1 items-center gap-1.5", centered && "justify-center")}>
+          {/* Same structure as the editable pill: the glyph must be a DIRECT child of the pill so the
+              coloured tag tab (h-full) spans the full pill height instead of collapsing inside a wrapper. */}
+          {centered ? (
+            <span className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
+              {leadGlyph(value, dotColor, true)}
+              <span className="min-w-0 truncate">{value}</span>
+            </span>
+          ) : (<>
             {leadGlyph(value, dotColor, true)}
-            <span className="min-w-0 truncate">{value}</span>
-          </span>
+            <span className="min-w-0 flex-1 truncate">{value}</span>
+          </>)}
           {value && meterFor && meterFor(value) > 0 && (
             <span className="flex shrink-0 items-end gap-[2px]" aria-label={`Level ${meterFor(value)} of 3`}>
               {[1, 2, 3].map((n) => (
@@ -1530,16 +1538,11 @@ export default function LeadsListPage() {
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  // Inline filter bar (above the table). Open by default so salespeople find it;
-  // the choice is remembered per browser.
-  const [showFilters, setShowFiltersState] = useState(true);
-  useEffect(() => { try { if (localStorage.getItem("repairox-lead-filterbar-open") === "0") setShowFiltersState(false); } catch { /* storage unavailable */ } }, []);
+  // Inline filter bar (above the table). CLOSED on every visit; it opens only when the user clicks
+  // "Filters" (never remembered open, so it can't greet people on arrival).
+  const [showFilters, setShowFiltersState] = useState(false);
   const setShowFilters = useCallback((v: boolean | ((p: boolean) => boolean)) => {
-    setShowFiltersState((p) => {
-      const n = typeof v === "function" ? v(p) : v;
-      try { localStorage.setItem("repairox-lead-filterbar-open", n ? "1" : "0"); } catch { /* storage unavailable */ }
-      return n;
-    });
+    setShowFiltersState((p) => (typeof v === "function" ? v(p) : v));
   }, []);
   // ── Multiselect (matches Tickets/Walk-In) ──
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -1551,6 +1554,9 @@ export default function LeadsListPage() {
   const [editLead, setEditLead] = useState<Lead | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Lead | null>(null);
   const [routeLeadTarget, setRouteLeadTarget] = useState<Lead | null>(null);
+  // Route preselected when the dialog is opened by a Lead Stage change
+  // (Walkin / Pickup / On site Assigned). Undefined = opened from the menu.
+  const [routeLeadInitial, setRouteLeadInitial] = useState<FulfilmentRoute | undefined>(undefined);
   // Lead whose Device & Issue details popup is open (mirrors the Ticket /
   // Walk-In device-details overlay). One popup for single OR multiple devices.
   const [deviceDetailsLead, setDeviceDetailsLead] = useState<Lead | null>(null);
@@ -1825,12 +1831,24 @@ export default function LeadsListPage() {
   /* Apply a status change to ONE lead, then auto-create the Field Job when the
      status is a pickup/on-site routing status. Shared by the inline dropdown
      and the bulk action so both behave identically. */
-  const applyLeadStatus = useCallback(async (lead: Lead, status: string, lostReason?: string) => {
+  const applyLeadStatus = useCallback(async (lead: Lead, status: string, lostReason?: string, openRoute = false) => {
     // A Lost stage is never saved without a reason (callers collect it first).
     const reason = lostReason?.trim();
     if (isLostStatus(status) && !isLostStatus(lead.status || "") && !reason) { toast.error("Please enter why this lead is lost."); return; }
     await changeLeadStatus(lead.id, status, reason ? { note: reason, lostReason: reason } : undefined);
-    await autoFieldJobForStatus(lead, status);
+    // Walkin / Pickup / On site Assigned (single change from the table) →
+    // open the Route / Assign dialog with that route preselected, so the user
+    // completes the assignment right away. Bulk changes (openRoute=false) and
+    // users who cannot create trips keep the silent auto field-job behaviour.
+    const intent = leadStatusIntent(status);
+    const target: FulfilmentRoute | undefined = intent === "walkin" ? "STORE_VISIT" : intent === "pickup" ? "PICKUP_DROP" : intent === "onsite" ? "ON_SITE" : undefined;
+    const canOpenRoute = !!target && openRoute && normaliseRoute(lead.fulfilmentRoute) !== target && (target === "STORE_VISIT" || allow(can, CAP.field.create));
+    if (canOpenRoute) {
+      setRouteLeadInitial(target);
+      setRouteLeadTarget({ ...lead, status });
+    } else {
+      await autoFieldJobForStatus(lead, status);
+    }
     // Discounted Lead → open the discount approval request (don't silently save
     // a Discounted Lead without the required Deal information).
     if (isDiscountedLeadValue(status) && canRequestDeal && !leadHasOpenDeal(deals, lead.id)) {
@@ -1843,7 +1861,7 @@ export default function LeadsListPage() {
     else if (statusRequiresFollowUp(status) && canFollowUp) {
       setFollowUpLead({ ...lead, status });
     }
-  }, [changeLeadStatus, autoFieldJobForStatus, canRequestDeal, deals, canFollowUp]);
+  }, [changeLeadStatus, autoFieldJobForStatus, canRequestDeal, deals, canFollowUp, can]);
 
   /* Apply a LEAD CATEGORY (qualification) change inline from the table. Writes
      the `qualification` field so the entire qualification gate keeps working.
@@ -1915,7 +1933,7 @@ export default function LeadsListPage() {
       case "priority": openEdit(lead); break; // priority lives in the edit flow
       case "pin": void pinLead(lead.id, !lead.pinnedAt); break;
       case "delete": setConfirmDelete(lead); break;
-      case "route": setRouteLeadTarget(lead); break;
+      case "route": setRouteLeadInitial(undefined); setRouteLeadTarget(lead); break;
       case "quotation": setQuotationLead(lead); break;
       case "ticket":
         // Same rule the DB enforces (0060): a Not-Contacted / Not-Qualified lead cannot hold a ticket link.
@@ -2341,7 +2359,7 @@ export default function LeadsListPage() {
               <LeadSelectCell
                 value={lead.status || ""}
                 options={statusOptions}
-                onChange={(v) => applyLeadStatus(lead, v)}
+                onChange={(v) => applyLeadStatus(lead, v, undefined, true)}
                 // Lost needs a reason: the pill popover switches to a reason box
                 // (same inline pattern as Not Qualified) before anything is saved.
                 reasonPromptFor={(v) =>
@@ -3323,7 +3341,8 @@ export default function LeadsListPage() {
       <RouteLeadDialog
         lead={routeLeadTarget}
         open={!!routeLeadTarget}
-        onClose={() => setRouteLeadTarget(null)}
+        initialRoute={routeLeadInitial}
+        onClose={() => { setRouteLeadTarget(null); setRouteLeadInitial(undefined); }}
       />
 
       {/* Lead → Send Quotation (auto-mapped from the lead; review → send). */}
