@@ -343,7 +343,7 @@ export function InventorySearchBox({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           autoFocus={autoFocus}
-          className={cn("min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] outline-none placeholder:text-muted-foreground focus:ring-0 focus-visible:shadow-none focus-visible:ring-0 focus-visible:outline-none", compact ? "h-6" : "h-8 text-sm")}
+          className={cn("min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground caret-[#4361EE] outline-none placeholder:text-muted-foreground focus:ring-0 focus-visible:shadow-none focus-visible:ring-0 focus-visible:outline-none", compact ? "h-6" : "h-8 text-sm")}
         />
         {q && (
           <button

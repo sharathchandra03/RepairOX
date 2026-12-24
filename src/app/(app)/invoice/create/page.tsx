@@ -969,10 +969,10 @@ function InvoiceWizard() {
   // logic as a normal save. Subsequent saves update the same draft record.
   const [savingDraft, setSavingDraft] = useState(false);
   const handleSaveDraft = useCallback(async () => {
-    if (savingDraft || submitLockRef.current) return;
+    if (savingDraft || submitLockRef.current) return false;
     if (createdDateError) {
       toast.error(createdDateError);
-      return;
+      return false;
     }
     setSavingDraft(true);
     try {
@@ -995,13 +995,23 @@ function InvoiceWizard() {
           setDraftId(savedId);
           setDirty(false);
           toast.success("Draft saved", { description: `Invoice ${savedId} saved as draft.` });
+        } else {
+          return false;
         }
       }
+      return true;
     } finally {
       setSavingDraft(false);
     }
   }, [savingDraft, buildInvoice, isEdit, editId, draftId, addInvoice, updateInvoice, createdDateError]);
 
+  // Leave dialog: save the draft, then continue to the page the user was heading to.
+  const saveDraftAndLeave = useCallback(async () => {
+    const wasSaved = await handleSaveDraft();
+    if (wasSaved === false) return;
+    setShowLeaveDialog(false);
+    if (pendingNav) router.push(pendingNav);
+  }, [handleSaveDraft, pendingNav, router]);
   // Step navigation. On the Products step (3) with multiple devices, "Next"
   // walks through the devices one at a time (fill device 1 → Next → device 2 …)
   // and only advances to Pricing after the LAST device. "Back" mirrors this,
@@ -1127,12 +1137,9 @@ function InvoiceWizard() {
         <button onClick={goBack} disabled={step === 1} className="grid h-8 w-8 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8] disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Previous step">
           <ArrowLeft className="rox-back-arrow h-4 w-4" />
         </button>
-        <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={savingDraft} className="border-[#4361EE]/60 bg-white text-[#4361EE] hover:border-[#4361EE] hover:bg-[#E0E6FC]">
-          <Save className="h-3.5 w-3.5" /> {savingDraft ? "Saving…" : "Save Draft"}
-        </Button>
         </div>
         {/* Progress strip lives in the top bar (no breadcrumb) */}
-        <div className="hidden h-9 min-w-0 flex-1 items-center md:flex">
+        <div className="hidden h-9 min-w-0 flex-1 items-center justify-center md:flex">
           {STEPS.slice(0, 3).map((s, i) => {
             const done = step > s.id;
             const active = step === s.id;
@@ -1179,7 +1186,7 @@ function InvoiceWizard() {
                   </span>
                 </button>
                 {i < 2 && (
-                  <div className="relative mx-3 h-[5px] min-w-[20px] flex-1 overflow-hidden rounded-full bg-white/70 shadow-[inset_0_1px_2px_rgba(43,63,168,0.18)]">
+                  <div className="relative mx-5 h-[5px] w-24 shrink-0 overflow-hidden rounded-full bg-white/70 shadow-[inset_0_1px_2px_rgba(43,63,168,0.18)]">
                     <motion.div
                       className="absolute inset-y-0 left-0 overflow-hidden rounded-full bg-gradient-to-r from-emerald-400 via-[#4361EE] to-[#7C5CFF]"
                       initial={false}
@@ -1202,11 +1209,6 @@ function InvoiceWizard() {
           })}
         </div>
         <div className="ml-auto flex h-9 shrink-0 items-center justify-end gap-3">
-        {step === 3 && (
-          <Button size="sm" onClick={() => setPreviewOpen((v) => !v)} aria-pressed={previewOpen}>
-            <Printer className="h-3.5 w-3.5" /> {previewOpen ? "Hide Preview" : "Print Preview"}
-          </Button>
-        )}
         <button onClick={() => attemptNav("/invoice")} className="grid h-8 w-8 place-items-center rounded-xl border border-[#4361EE] bg-[#4361EE] text-white shadow-card transition hover:bg-[#3B54E8] hover:border-[#3B54E8]" aria-label="Close">
           <X className="h-4 w-4" />
         </button>
@@ -1256,7 +1258,7 @@ function InvoiceWizard() {
               </div>
             )}
             {step === 3 && <StepPricing form={form} updateForm={updateForm} totals={totals} onNext={goNext} onPurchaseInventory={goPurchaseInventory}
-              isEdit={isEdit} printData={printData} previewOpen={previewOpen} onTogglePreview={() => setPreviewOpen((v) => !v)} onSubmit={handleSubmit}
+              isEdit={isEdit} printData={printData} previewOpen={previewOpen} onTogglePreview={() => setPreviewOpen((v) => !v)} onSubmit={handleSubmit} onSaveDraft={handleSaveDraft} savingDraft={savingDraft}
               isFinal={!(form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1)}
               nextLabel={`Next Device (${form.activeDeviceIndex + 2}/${form.devices.length})`} />}
           </motion.div>
@@ -1289,12 +1291,14 @@ function InvoiceWizard() {
       <ConfirmDialog
         open={showLeaveDialog}
         onClose={() => setShowLeaveDialog(false)}
-        onConfirm={confirmLeave}
+        onConfirm={saveDraftAndLeave}
         title="Unsaved Changes"
-        description="You have unsaved invoice changes. Leaving now will discard your work."
-        confirmLabel="Leave Without Saving"
-        cancelLabel="Stay Here"
+        description="Save this invoice as a draft, or leave and discard your changes."
+        confirmLabel="Save as Draft"
         danger={false}
+        hideCancel
+        secondaryLabel="Leave Without Saving"
+        onSecondary={confirmLeave}
       />
     </div>
   );
@@ -2860,7 +2864,7 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
 
 /* ─── Step 4: Pricing ────────────────────────────────────────────────── */
 
-function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseInventory, isEdit, printData, previewOpen, onTogglePreview, onSubmit, isFinal }: { onTogglePreview: () => void; isEdit: boolean; printData: PrintDocumentData | null; previewOpen: boolean; onSubmit: () => void; isFinal: boolean; form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number } ; onNext: () => void; nextLabel: string; onPurchaseInventory: () => void }) {
+function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseInventory, isEdit, printData, previewOpen, onTogglePreview, onSubmit, onSaveDraft, savingDraft, isFinal }: { onSaveDraft: () => void; savingDraft: boolean; onTogglePreview: () => void; isEdit: boolean; printData: PrintDocumentData | null; previewOpen: boolean; onSubmit: () => void; isFinal: boolean; form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number } ; onNext: () => void; nextLabel: string; onPurchaseInventory: () => void }) {
   const { settings } = useStoreSettings();
   const { updateDeviceStatus, invoices } = useStore();
   const gstPresets = settings.invoiceGstRates?.length ? settings.invoiceGstRates : [0, 12, 18];
@@ -3120,11 +3124,11 @@ function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseIn
         </div>
       </div>
       {/* Print preview band (replaces the old Review section) with Create Invoice on the right */}
-      <PrintPreviewBand open={previewOpen} onToggle={onTogglePreview} data={printData} form={form} isEdit={isEdit} isFinal={isFinal} onSubmit={onSubmit} />
+      <PrintPreviewBand open={previewOpen} onToggle={onTogglePreview} data={printData} form={form} isEdit={isEdit} isFinal={isFinal} onSubmit={onSubmit} onSaveDraft={onSaveDraft} savingDraft={savingDraft} />
     </div>
   );
 }
-function PrintPreviewBand({ open, onToggle, data, form, isEdit, isFinal, onSubmit }: { open: boolean; onToggle: () => void; data: PrintDocumentData | null; form: InvoiceFormData; isEdit: boolean; isFinal: boolean; onSubmit: () => void }) {
+function PrintPreviewBand({ open, onToggle, data, form, isEdit, isFinal, onSubmit, onSaveDraft, savingDraft }: { onSaveDraft: () => void; savingDraft: boolean; open: boolean; onToggle: () => void; data: PrintDocumentData | null; form: InvoiceFormData; isEdit: boolean; isFinal: boolean; onSubmit: () => void }) {
   const statusLabel = (form.details.status || "draft").replace(/\b\w/g, (c) => c.toUpperCase());
   const noun = form.details.documentType === "proforma" ? "Proforma" : "Invoice";
   return (
@@ -3141,7 +3145,7 @@ function PrintPreviewBand({ open, onToggle, data, form, isEdit, isFinal, onSubmi
                 <p className="truncate text-[11.5px] font-medium text-white/80">{open ? "This is exactly what will be printed." : "Click to open the print preview."}</p>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3 pr-6 sm:pr-10">
               <span className="rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white">{statusLabel}</span>
               <span className="grid h-8 w-8 place-items-center rounded-full bg-white/20 ring-1 ring-inset ring-white/30" aria-hidden>
                 <ChevronDown className={cn("h-4 w-4", open ? "rotate-180" : "rox-bob-down")} />
@@ -3150,7 +3154,11 @@ function PrintPreviewBand({ open, onToggle, data, form, isEdit, isFinal, onSubmi
           </button>
           {/* Right: dedicated Create Invoice segment */}
           {isFinal && (
-            <div className="flex shrink-0 items-center border-l-2 border-white/30 px-5 sm:px-6">
+            <div className="flex shrink-0 items-center gap-3 border-l-2 border-white/30 px-5 sm:px-6">
+              <button type="button" onClick={onSaveDraft} disabled={savingDraft}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/50 bg-white/10 px-4 text-[13.5px] font-semibold text-white transition hover:bg-white/20 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+                <Save className="h-4 w-4" /> {savingDraft ? "Saving…" : "Save Draft"}
+              </button>
               <button type="button" onClick={onSubmit}
                 className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-5 text-[13.5px] font-bold text-[#2B3FA8] shadow-[0_6px_18px_-6px_rgba(0,0,0,0.35)] transition hover:bg-[#EEF1FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
                 <Save className="h-4 w-4" /> {isEdit ? `Save ${noun}` : `Create ${noun}`}

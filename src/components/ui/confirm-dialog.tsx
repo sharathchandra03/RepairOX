@@ -15,6 +15,10 @@ export function ConfirmDialog({
   confirmLabel = "Delete",
   cancelLabel = "Cancel",
   danger = true,
+  secondaryLabel,
+  onSecondary,
+  secondaryBusy = false,
+  hideCancel = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -24,6 +28,12 @@ export function ConfirmDialog({
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** Optional extra action (e.g. Save as draft). Runs onSecondary; the caller closes the dialog. */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
+  secondaryBusy?: boolean;
+  /** Hide the Cancel button (the X, Esc and backdrop still close the dialog). */
+  hideCancel?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -83,10 +93,17 @@ export function ConfirmDialog({
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-4">
-              <Button variant="secondary" size="sm" onClick={onClose}>
-                {cancelLabel}
-              </Button>
+            <div className={`flex items-center gap-2 border-t border-border px-5 py-4 ${secondaryLabel && hideCancel ? "[&>button]:flex-1" : "justify-end"}`}>
+              {!hideCancel && (
+                <Button variant="secondary" size="sm" onClick={onClose}>
+                  {cancelLabel}
+                </Button>
+              )}
+              {secondaryLabel && onSecondary && (
+                <Button variant="secondary" size="sm" onClick={onSecondary} disabled={secondaryBusy}>
+                  {secondaryBusy ? "Saving…" : secondaryLabel}
+                </Button>
+              )}
               <Button
                 variant={danger ? "destructive" : "primary"}
                 size="sm"
