@@ -177,6 +177,11 @@ function saveCategoriesLocal(data: ExpenseCategory[]) {
 let expenses: Expense[] = [];
 let categories: ExpenseCategory[] = [];
 let hydrated = false;
+/** True while the shown categories are the built-in defaults and the org has no
+ *  category rows of its own yet. Defaults are NOT stored in the DB (the table's
+ *  text primary key is global, so fixed ids would collide across companies); they
+ *  are copied in with unique ids the first time an admin edits the list. */
+let virtualDefaults = false;
 let mode: "db" | "local" = isSupabaseConfigured ? "db" : "local";
 const listeners = new Set<() => void>();
 
@@ -189,7 +194,8 @@ async function hydrateFromDb() {
     supabase.from("expense_categories").select("*").order("created_at", { ascending: true }),
   ]);
   expenses = (expRows ?? []).map(rowToExpense);
-  categories = (catRows && catRows.length > 0) ? catRows.map(rowToCategory) : DEFAULT_CATEGORIES;
+  virtualDefaults = !(catRows && catRows.length > 0);
+  categories = virtualDefaults ? DEFAULT_CATEGORIES : catRows!.map(rowToCategory);
   emit();
 }
 
@@ -335,8 +341,21 @@ function getCategories(): ExpenseCategory[] {
   return categories;
 }
 
+/** DB mode only: copy the built-in defaults into the org's own rows (unique ids)
+ *  so they can be edited and removed like any other category. */
+async function materializeDefaults() {
+  if (!(mode === "db" && supabase && virtualDefaults)) return;
+  const stamp = Date.now().toString(36);
+  const rows = DEFAULT_CATEGORIES.map((c, i) => ({ id: `cat-${stamp}-${i}`, label: c.label }));
+  const { data, error } = await supabase.from("expense_categories").insert(rows).select("*");
+  if (error || !data) return;
+  categories = data.map(rowToCategory);
+  virtualDefaults = false;
+  emit();
+}
 export async function addCategory(label: string): Promise<ExpenseCategory> {
   ensureHydrated();
+  await materializeDefaults();
   const id = `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const cat: ExpenseCategory = { id, label: label.trim(), createdAt: new Date().toISOString() };
 
@@ -358,16 +377,15 @@ export async function addCategory(label: string): Promise<ExpenseCategory> {
 
 export async function removeCategory(id: string) {
   ensureHydrated();
+  // A default shown before materialising has a fixed id; resolve it by label.
+  const label = categories.find((c) => c.id === id)?.label;
+  await materializeDefaults();
+  if (label) id = categories.find((c) => c.label === label)?.id ?? id;
   if (mode === "db" && supabase) {
-    await supabase.from("expense_categories").delete().eq("id", id);
+    const { error } = await supabase.from("expense_categories").delete().eq("id", id);
+    if (error) throw new Error(error.message);
   }
   categories = categories.filter((c) => c.id !== id);
-  if (mode === "local") saveCategoriesLocal(categories);
-  emit();
-}
-
-export function resetCategories() {
-  categories = [...DEFAULT_CATEGORIES];
   if (mode === "local") saveCategoriesLocal(categories);
   emit();
 }

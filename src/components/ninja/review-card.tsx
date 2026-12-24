@@ -8,6 +8,9 @@ import { Link2, MessageCircle, Star } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/components/ui/toaster";
 import { usePermissions } from "@/lib/permissions-context";
+import { useStoreSettings } from "@/lib/store-settings";
+import { fillTemplate } from "@/lib/message-templates";
+import { normalizeWhatsAppNumber } from "@/lib/utils";
 import { useNinja } from "@/lib/ninja/ninja-context";
 import type { NinjaTrip } from "@/lib/ninja/model";
 import { Btn, Card } from "./ui";
@@ -18,6 +21,7 @@ interface Review { rating: number; comment: string | null }
 export function ReviewCard({ t }: { t: NinjaTrip }) {
   const { track } = useNinja();
   const { apiFetch } = usePermissions();
+  const { settings } = useStoreSettings();
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState<Review | null>(null);
   const [busy, setBusy] = useState<null | "wa" | "share">(null);
@@ -48,12 +52,13 @@ export function ReviewCard({ t }: { t: NinjaTrip }) {
     setBusy(null);
     if (!url) return;
     const first = (t.job?.customer ?? "").replace(/^\[TEST\]\s*/, "").split(" ")[0];
-    const msg = `Hi ${first || "there"}, thank you for choosing RepairOX. Could you take 10 seconds to rate your experience? ${url}`;
+    // Text from Settings → Integrations → WhatsApp (review request).
+    const msg = fillTemplate(settings.messageTemplates.review, { customer: first || "there", store: settings.storeName || "us", link: url });
     setSent(true);
     track({ kind: "review_link_sent", tripId: t.id, jobId: t.job_id, screen: "trip", payload: { channel: kind } });
     if (kind === "wa") {
-      const d = (t.job?.phone ?? "").replace(/\D/g, "");
-      window.open(d ? `https://wa.me/${d.length === 10 ? "91" + d : d}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+      const d = normalizeWhatsAppNumber(t.job?.phone ?? "");
+      window.open(d ? `https://wa.me/${d}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
     } else if (navigator.share) { try { await navigator.share({ text: msg }); } catch { /* cancelled */ } }
     else { await navigator.clipboard.writeText(msg); toast.success("Message copied. Paste it to the customer."); }
   }

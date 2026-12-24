@@ -2,8 +2,8 @@
 import { GstRateSelect } from "@/components/inventory/gst-rate-select";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Boxes, ListChecks, ShoppingCart } from "lucide-react";
-import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { ArrowRight, Boxes, ListChecks } from "lucide-react";
+import { SettingsPage, SettingsSection, SettingsFields } from "@/components/settings/settings-page";
 import { Input, Label, Select } from "@/components/ui/input";
 import { InfoHint } from "@/components/ui/info-hint";
 import { toast } from "@/components/ui/toaster";
@@ -11,7 +11,6 @@ import { useStoreSettings } from "@/lib/store-settings";
 import { useCanEdit } from "@/lib/use-can-edit";
 import { CAP } from "@/lib/capabilities";
 import { formatINR } from "@/lib/utils";
-import { SwitchRow } from "@/components/inventory/choice-chips";
 
 const numOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
 
@@ -65,10 +64,10 @@ export default function InventorySettingsPage() {
       saving={saving}
       canEdit={canEdit}
     >
-      <SettingsSection title="New item defaults" description="Pre-filled on Add Item. The person adding the item can still change every value." icon={Boxes}>
-        <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+      <SettingsSection title="New item defaults" description="Pre-filled on Add Item" icon={Boxes}>
+        <SettingsFields cols={4}>
           <div>
-            <Label>Unit of measure <InfoHint>How a new item is counted. Choose from Item Lists, where you can add more units.</InfoHint></Label>
+            <Label>Unit <InfoHint>How a new item is counted. Choose from Item Lists, where you can add more units.</InfoHint></Label>
             <Select className="mt-1.5 h-[34px]" value={unit} onChange={(e) => setUnit(e.target.value)} options={cfg.units.map((u) => ({ label: u, value: u }))} />
           </div>
           <div>
@@ -76,40 +75,35 @@ export default function InventorySettingsPage() {
             <GstRateSelect className="mt-1.5" value={Number(gst)} onChange={(r) => setGst(String(r))} />
           </div>
           <div>
-            <Label>SKU prefix <InfoHint>Used when the system generates a SKU. With RX the next SKU looks like RX-0421. Leave empty to use the first letters of the item name.</InfoHint></Label>
+            <Label>SKU prefix <InfoHint>Used when the system generates a SKU. With RX the next SKU looks like RX-0421 (example: {(prefix || "ITM")}-0421). Leave empty to use the first letters of the item name.</InfoHint></Label>
             <Input className="mt-1.5" value={prefix} maxLength={6} onChange={(e) => setPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} placeholder="e.g. RX" />
-            <p className="mt-1 text-[11.5px] text-muted-foreground">Example: <span className="font-mono font-semibold">{(prefix || "ITM")}-0421</span></p>
           </div>
           <div>
-            <Label>Minimum stock <InfoHint>The reorder level. An item at or below this shows as Low stock.</InfoHint></Label>
+            <Label>Min stock <InfoHint>The reorder level. An item at or below this shows as Low stock.</InfoHint></Label>
             <Input className="mt-1.5" type="number" min={0} inputMode="numeric" value={minStock} onChange={(e) => setMinStock(e.target.value)} placeholder="0" />
             {errors.min && <p className="mt-1 text-[11.5px] text-rose-600">{errors.min}</p>}
           </div>
           <div>
-            <Label>Maximum stock <InfoHint>Above this an item counts as overstocked. Leave empty for no limit.</InfoHint></Label>
+            <Label>Max stock <InfoHint>Above this an item counts as overstocked. Leave empty for no limit.</InfoHint></Label>
             <Input className="mt-1.5" type="number" min={0} inputMode="numeric" value={maxStock} onChange={(e) => setMaxStock(e.target.value)} placeholder="0" />
             {errors.max && <p className="mt-1 text-[11.5px] text-rose-600">{errors.max}</p>}
           </div>
-        </div>
-      </SettingsSection>
-
-      <SettingsSection title="Purchase orders" description="Who has to approve a purchase order before it is sent to the supplier." icon={ShoppingCart}>
-        <div className="max-w-sm">
-          <Label>Approval needed above <InfoHint>A purchase order whose total is above this amount must be approved by someone other than the person who made it. Leave empty for no approval step.</InfoHint></Label>
-          <div className="relative mt-1.5">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">₹</span>
-            <Input className="pl-7" type="number" min={0} inputMode="numeric" value={poLimit} onChange={(e) => setPoLimit(e.target.value)} placeholder="No approval step" />
+          <div>
+            <Label>PO approval above <InfoHint>A purchase order whose total is above this amount must be approved by someone other than its creator. Leave empty for no approval step.</InfoHint></Label>
+            <div className="relative mt-1.5">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">₹</span>
+              <Input className="pl-7" type="number" min={0} inputMode="numeric" value={poLimit} onChange={(e) => setPoLimit(e.target.value)} placeholder="None" />
+            </div>
+            {errors.po && <p className="mt-1 text-[11.5px] text-rose-600">{errors.po}</p>}
           </div>
-          {errors.po ? <p className="mt-1 text-[11.5px] text-rose-600">{errors.po}</p>
-            : <p className="mt-1 text-[11.5px] text-muted-foreground">{po && po > 0 ? `Orders above ${formatINR(po)} need approval.` : "Every order can be sent without approval."}</p>}
-        </div>
+        </SettingsFields>
+        <p className="mt-2.5 text-[11.5px] text-muted-foreground">{po && po > 0 ? `Purchase orders above ${formatINR(po)} need approval.` : "Purchase orders can be sent without approval."}</p>
       </SettingsSection>
-
-      <Link href="/settings/inventory/lists" className="group flex items-center gap-4 rounded-xl border border-border bg-card px-5 py-4 transition hover:border-[#4361EE]/40 hover:shadow-card">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#EEF1FD] text-[#4361EE]"><ListChecks className="h-5 w-5" /></span>
+      <Link href="/settings/inventory/lists" className="group flex items-center gap-4 rounded-xl border border-border bg-card px-4 py-2.5 transition hover:border-[#4361EE]/40 hover:shadow-card">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]"><ListChecks className="h-4 w-4" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">Item lists</span>
-          <span className="block text-[12px] text-muted-foreground">Item types, units, qualities, colours and the reasons used for loss and damage.</span>
+          <span className="block text-[12px] text-muted-foreground">Types, units, qualities, colours, loss reasons</span>
         </span>
         <ArrowRight className="h-4 w-4 text-[#4361EE] transition-transform group-hover:translate-x-0.5" />
       </Link>

@@ -56,7 +56,7 @@ export async function checkShareAccess(
   }
   const { data: me } = await admin.from("staff").select("id, organization_id, branch_id").eq("auth_user_id", authUserId).maybeSingle();
   if (!me) return { ok: false, status: 403, error: "Staff account not found." };
-  const { data: row } = await admin.from(TABLE[type]).select("*").eq("id", docId).maybeSingle();
+  const { data: row } = await admin.from(TABLE[type]).select("*").eq("id", docId).eq("organization_id", me.organization_id).maybeSingle();
   if (!row || row.deleted_at || row.organization_id !== me.organization_id) {
     return { ok: false, status: 404, error: "Document not found." };
   }

@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  Plus, MapPin, Users, Ticket, ArrowRight, Power, Search, Pencil, UserCog,
+  Plus, MapPin, Users, Ticket, ArrowRight, Power, Search, Pencil, UserCog, Building2, CheckCircle2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import { toast } from "@/components/ui/toaster";
 import { usePermissions, resolveGrantedKeys } from "@/lib/permissions-context";
 import { useStoreContext } from "@/lib/store-context";
 import { cn } from "@/lib/utils";
+import { SettingsSection } from "@/components/settings/settings-page";
 
 type StoreEnvironment = "demo" | "live";
 
@@ -203,7 +204,10 @@ export function StoreManagement() {
     const res = await apiFetch("/api/owner/stores", { method: "POST", body: JSON.stringify(form) });
     if (!res.ok || !res.json?.ok) {
       setSaving(false);
-      toast.error(res.json?.reason === "duplicate_name" ? "A store with that name already exists" : "Could not create store");
+      toast.error(
+        res.json?.reason === "plan_limit" ? (res.json?.error ?? "Your plan's store limit is reached. Upgrade to add more stores.")
+        : res.json?.reason === "duplicate_name" ? "A store with that name already exists" : "Could not create store"
+      );
       return;
     }
 
@@ -224,7 +228,8 @@ export function StoreManagement() {
         loginFailed = true;
         const reason = staffRes.json?.reason;
         toast.error(
-          reason === "duplicate_email" ? "Store created, but that manager email is already in use"
+          reason === "plan_limit" ? "Store created, but your plan's user limit is reached. Upgrade to add the manager login"
+          : reason === "duplicate_email" ? "Store created, but that manager email is already in use"
           : reason === "forbidden_role" ? "Store created, but you're not allowed to assign that role"
           : reason === "invalid_role" ? "Store created, but the selected role no longer exists"
           : "Store created, but the manager login could not be created"
@@ -320,7 +325,8 @@ export function StoreManagement() {
     if (!res.ok || !res.json?.ok) {
       const reason = res.json?.reason;
       toast.error(
-        reason === "duplicate_email" ? "That login email is already in use"
+        reason === "plan_limit" ? "Your plan's user limit is reached. Upgrade to add more users"
+        : reason === "duplicate_email" ? "That login email is already in use"
         : reason === "forbidden_role" ? "You're not allowed to assign that role"
         : reason === "invalid_role" ? "The selected role no longer exists"
         : (res.json?.error ?? "Could not create the store login")
@@ -343,6 +349,24 @@ export function StoreManagement() {
 
   return (
     <div className="space-y-4">
+      {/* KPI strip */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: "Total stores", value: stores.length, icon: Building2, tint: "bg-[#EEF1FD] text-[#4361EE]" },
+          { label: "Active stores", value: stores.filter((x) => x.isActive).length, icon: CheckCircle2, tint: "bg-emerald-50 text-emerald-600" },
+          { label: "Total staff", value: stores.reduce((n, x) => n + x.staffCount, 0), icon: Users, tint: "bg-violet-50 text-violet-600" },
+          { label: "Total tickets", value: stores.reduce((n, x) => n + x.ticketCount, 0), icon: Ticket, tint: "bg-sky-50 text-sky-600" },
+        ].map((k) => (
+          <div key={k.label} className="flex items-center gap-3 rounded-xl border-2 border-zinc-200 bg-card p-4 shadow-card transition hover:border-[#4361EE]/30">
+            <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", k.tint)}><k.icon className="h-5 w-5" /></span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{k.label}</p>
+              <p className="font-display text-xl font-bold leading-tight">{loading ? "–" : k.value}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
       {/* Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-xs">
@@ -360,6 +384,7 @@ export function StoreManagement() {
       </div>
 
       {/* List */}
+      <SettingsSection title="Stores" description="Every store in your organization. Open a store to manage its people, credentials and data." icon={Building2} tone="blue">
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => <div key={i} className="h-44 animate-pulse rounded-2xl border border-border bg-muted/40" />)}
@@ -382,7 +407,7 @@ export function StoreManagement() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.04 * i }}
-              className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-card-hover"
+              className="flex flex-col rounded-2xl border-2 border-zinc-200 bg-card p-5 shadow-card transition hover:-translate-y-0.5 hover:border-[#4361EE]/30 hover:shadow-card-hover"
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2.5">
@@ -454,6 +479,7 @@ export function StoreManagement() {
           ))}
         </div>
       )}
+      </SettingsSection>
 
       {/* Create / Edit drawer */}
       <Drawer

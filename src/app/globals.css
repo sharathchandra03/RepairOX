@@ -2110,3 +2110,11 @@ input[type="number"] {
   animation: rox-cta-shine 2.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) { .rox-cta-pulse, .rox-cta-pulse::after { animation: none; } }
+
+/* ── Settings forms: compact controls (Settings pages only) ──
+   The shared Select trigger / NumericInput default to h-11; inside Settings
+   every field is the same compact 36px so forms stay short and even. */
+.rox-settings-form button[aria-expanded].h-11,
+.rox-settings-form input.h-11,
+.rox-settings-form input.h-10 { height: 36px; font-size: 13px; }
+.rox-settings-form .space-y-1\.5 > label + * { margin-top: 0.3rem; }

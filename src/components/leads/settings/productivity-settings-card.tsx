@@ -17,7 +17,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useEffect, useState } from "react";
-import { Coffee, Check, Info, BellRing, BellOff } from "lucide-react";
+import { Coffee, Check, BellRing, BellOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Button } from "@/components/ui/button";
@@ -63,24 +63,13 @@ export function ProductivitySettingsSection({ canEdit = true }: { canEdit?: bool
   const reset = () => setValue(String(saved));
 
   return (
-    <div className="space-y-4">
-      {/* Explainer */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-[#B3BFF6]/60 bg-[#EEF1FD]/40 px-4 py-3">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#4361EE]" />
-        <p className="text-[12px] leading-relaxed text-[#3A4DBB]">
-          When a Sales Agent starts a break and forgets to resume, break time keeps counting and eats
-          into their productive hours. Set how long an agent may stay on break before RepairOX reminds
-          them to <span className="font-semibold">Resume Work</span> so each day&apos;s productivity stays accurate.
-        </p>
-      </div>
-
+    <div>
       {/* Threshold control */}
-      <div className="rounded-xl border border-border bg-muted/20 p-4">
+      <div>
         <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           <Coffee className="h-3.5 w-3.5 text-[#4361EE]" /> Remind to resume work after
           <InfoHint label="About the break reminder">
-            This only controls when the on-screen reminder appears. It never changes recorded work
-            times — productivity is always calculated from the actual session and break records.
+            If an agent forgets to resume after a break, break time eats into productive hours, so RepairOX reminds them to Resume Work. This only controls when the on-screen reminder appears. Recorded work times never change.
           </InfoHint>
         </p>
         <div className="flex flex-wrap items-center gap-3">
@@ -94,7 +83,7 @@ export function ProductivitySettingsSection({ canEdit = true }: { canEdit?: bool
               value={value}
               disabled={!canEdit}
               onChange={(e) => setValue(e.target.value)}
-              className="h-[38px] w-24 text-center"
+              className="h-[38px] w-20 text-center"
               aria-label="Break reminder minutes"
             />
             <span className="text-[13px] font-medium text-zinc-600">minutes on break</span>
@@ -115,7 +104,7 @@ export function ProductivitySettingsSection({ canEdit = true }: { canEdit?: bool
         </div>
 
         {/* Live status line */}
-        <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted-foreground">
+        <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted-foreground">
           {disabled ? (
             <>
               <BellOff className="h-3.5 w-3.5 text-zinc-400" />

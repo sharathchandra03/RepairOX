@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { CheckCircle2, ShieldCheck, Star } from "lucide-react";
 
-interface Info { ok: true; done: boolean; rating: number | null; ninja: string; service: string; device: string | null; store: string | null }
+interface Info { ok: true; done: boolean; rating: number | null; ninja: string; service: string; device: string | null; store: string | null; googleReviewUrl?: string | null; googleMinRating?: number }
 const WORDS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
 
 export default function ReviewPage() {
@@ -57,6 +57,12 @@ export default function ReviewPage() {
             <p className="mt-3 text-[18px] font-extrabold">Thank you!</p>
             <p className="mt-1 text-[13.5px] text-slate-500">{thanks ? "Your feedback has been sent to the team." : "Your feedback for this visit was already received."}</p>
             {(thanks ? rating : info.rating) ? <div className="mt-3 flex justify-center gap-1">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`h-6 w-6 ${n <= (thanks ? rating : info.rating ?? 0) ? "fill-amber-400 text-amber-400" : "text-slate-300"}`} />)}</div> : null}
+            {info.googleReviewUrl && (thanks ? rating : info.rating ?? 0) >= (info.googleMinRating ?? 4) ? (
+              <a href={info.googleReviewUrl} target="_blank" rel="noopener noreferrer"
+                className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#4361EE] px-5 text-[14px] font-bold text-white shadow-sm transition active:scale-95">
+                <Star className="h-4 w-4 fill-white" /> Also review us on Google
+              </a>
+            ) : null}
           </div>
         ) : (
           <div className="mt-2 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">

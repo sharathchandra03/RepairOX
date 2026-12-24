@@ -29,7 +29,7 @@ import {
   formatWalkInNumber,
   walkInSeq,
   genWalkInId,
-  getWalkInSources,
+  useWalkInSources,
   WALKIN_COLUMN_LABELS,
   WALKIN_IMPORT_ACCEPT,
   type ParsedWalkInRow,
@@ -55,6 +55,7 @@ export function WalkInImportModal({
   onImported: (count: number) => void;
 }) {
   const { walkIns, addWalkIn, customers, addCustomer } = useStore();
+  const { sources: orgSources } = useWalkInSources();
   const [stage, setStage] = useState<Stage>("select");
   const [fileName, setFileName] = useState("");
   const [parsed, setParsed] = useState<ReturnType<typeof parseWalkInCsv> | null>(null);
@@ -92,7 +93,7 @@ export function WalkInImportModal({
         setReading(false);
         return;
       }
-      const result = parseWalkInCsv(text, getWalkInSources());
+      const result = parseWalkInCsv(text, orgSources);
       if (result.rows.length === 0) {
         setParseError("No data rows were found. Make sure the sheet has a header row followed by walk-in rows.");
         setReading(false);

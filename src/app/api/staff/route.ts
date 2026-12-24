@@ -3,7 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, keysBeyondAuthority, callerCanDelegateAll } from "@/lib/api-auth";
 import { rowToStaff } from "@/lib/staff-map";
 import { normalizeEmail } from "@/lib/auth";
-import { ensureOrganization, ensureBranches, orgIdForAuthUser, resolveBranchId, HQ_BRANCH } from "@/lib/tenant";
+import { orgIdForAuthUser, resolveBranchId, HQ_BRANCH } from "@/lib/tenant";
+import { authUserIdByEmail, escapeLike, hasCompanyKeys } from "@/lib/tenancy-server";
+import { checkPlanLimit, planLimitFromDbError } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +65,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const guard = await requirePermission(req, ["add_user", "create_users", "manage_users"]);
   if (!guard.ok) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status });
-  const { admin, user, roleId: callerRoleId, permissions: callerPerms } = guard;
+  const { admin, user, roleId: callerRoleId, permissions: callerPerms, orgId: callerOrg } = guard;
+  // Roles are per company (0158): validate against the creator's own company.
+  const perCompany = await hasCompanyKeys(admin);
 
   const body = await req.json();
   const {
@@ -82,7 +86,9 @@ export async function POST(req: Request) {
   // ── Role integrity: the assigned role MUST be a real role from the single
   //    source of truth (the roles table / Settings → Roles & Permissions). We
   //    never invent or hardcode permissions here. ──
-  const { data: roleRow } = await admin.from("roles").select("id").eq("id", roleId).maybeSingle();
+  let roleQuery = admin.from("roles").select("id").eq("id", roleId);
+  if (perCompany) roleQuery = roleQuery.eq("organization_id", callerOrg);
+  const { data: roleRow } = await roleQuery.maybeSingle();
   if (!roleRow) return NextResponse.json({ ok: false, reason: "invalid_role" }, { status: 400 });
 
   // ── Privilege-escalation guard #1: only a true org/platform admin may assign
@@ -99,10 +105,12 @@ export async function POST(req: Request) {
   //    from assigning a role that carries administrative capabilities they
   //    don't hold. Owners / full_access bypass this (they can delegate all). ──
   if (!callerCanDelegateAll(callerRoleId, callerPerms)) {
-    const { data: roleGrantRows } = await admin
+    let grantQuery = admin
       .from("role_permissions")
       .select("permission_key")
       .eq("role_id", roleId);
+    if (perCompany) grantQuery = grantQuery.eq("organization_id", callerOrg);
+    const { data: roleGrantRows } = await grantQuery;
     const roleKeys = (roleGrantRows ?? []).map((r) => r.permission_key as string);
     const beyond = keysBeyondAuthority(roleKeys, callerRoleId, callerPerms);
     if (beyond.length > 0) {
@@ -115,10 +123,17 @@ export async function POST(req: Request) {
 
   // Duplicate email check (whenever an email is supplied).
   if (email) {
-    const { data: existing } = await admin.from("staff").select("id").ilike("email", email).maybeSingle();
+    const { data: existing } = await admin.from("staff").select("id").ilike("email", escapeLike(email)).limit(1).maybeSingle();
     if (existing) return NextResponse.json({ ok: false, reason: "duplicate_email" }, { status: 409 });
   }
 
+  // ── Plan limit: the free plan caps active users. Checked BEFORE any login is
+  //    created so a blocked request leaves nothing behind. (DB trigger 0154 is
+  //    the final guard.) ──
+  {
+    const limit = await checkPlanLimit(admin, callerOrg, "users");
+    if (!limit.ok) return NextResponse.json(limit.body, { status: limit.status });
+  }
   // Create the auth user if login is requested.
   //
   // IMPORTANT — orphaned-auth-user recovery: user creation is a non-atomic
@@ -142,12 +157,15 @@ export async function POST(req: Request) {
       // Carry the name the creator entered onto the auth user so it's present
       // from the very first login (not only after a manual profile edit).
       user_metadata: { name: name.trim() },
+      // Marks which company is creating this login, so only that company may
+      // recover it if the staff insert fails (orphan recovery below).
+      app_metadata: { pending_staff_org: callerOrg },
     });
     if (authErr || !created.user) {
       const msg = authErr?.message ?? "";
       if (/registered|exists/i.test(msg)) {
         // Recover an orphaned auth user (created by a failed/retried attempt).
-        const orphan = await findOrphanAuthUser(admin, email);
+        const orphan = await findOrphanAuthUser(admin, email, callerOrg);
         if (orphan) {
           authUserId = orphan;
           createdAuthUser = false;
@@ -169,13 +187,9 @@ export async function POST(req: Request) {
     }
   }
 
-  // Scope the new staff member to the creator's organization + branch. If the
-  // creator has no org yet (fresh install), bootstrap the default one.
-  let orgId = await orgIdForAuthUser(admin, user.id);
-  if (!orgId) {
-    orgId = await ensureOrganization(admin);
-    await ensureBranches(admin, orgId);
-  }
+  // Scope the new staff member to the creator's own company. (A creator always
+  // has one: requirePermission refuses callers without a company.)
+  const orgId: string = callerOrg;
   // Resolve the store (branch) this user belongs to. Prefer an explicit
   // storeId (a real branches.id — the robust binding used for store logins);
   // otherwise fall back to resolving the branch name label.
@@ -247,6 +261,8 @@ export async function POST(req: Request) {
     // Roll back the auth user so we don't leave an orphaned login — but only if
     // WE created it this request (never delete a pre-existing/recovered login).
     if (authUserId && createdAuthUser) await admin.auth.admin.deleteUser(authUserId).catch(() => {});
+    const planErr = planLimitFromDbError(insErr?.message);
+    if (planErr) return NextResponse.json(planErr, { status: 402 });
     if (/duplicate|unique/i.test(insErr?.message ?? "")) {
       return NextResponse.json({ ok: false, reason: "duplicate_email" }, { status: 409 });
     }
@@ -288,6 +304,7 @@ export async function POST(req: Request) {
       .from("branches")
       .update({ manager_staff_id: inserted.id })
       .eq("id", branchId)
+      .eq("organization_id", orgId)
       .is("manager_staff_id", null)
       .then(() => {}, () => {});
   }
@@ -378,23 +395,20 @@ export async function POST(req: Request) {
  *  or retried creation attempt and is safe to reuse. Returns the auth user id
  *  when it's a reusable orphan, or null when the email backs a real staff row
  *  (a genuine duplicate) or no auth user exists. */
-async function findOrphanAuthUser(admin: SupabaseClient, email: string): Promise<string | null> {
-  const target = email.toLowerCase();
-  // Page through auth users to locate the one with this email. Most orgs are
-  // small; a bounded scan is fine and avoids depending on a getUserByEmail API.
-  let authId: string | null = null;
-  for (let page = 1; page <= 20 && !authId; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error || !data?.users?.length) break;
-    const hit = data.users.find((u) => (u.email ?? "").toLowerCase() === target);
-    if (hit) authId = hit.id;
-    if (data.users.length < 200) break; // last page
-  }
+async function findOrphanAuthUser(admin: SupabaseClient, email: string, orgId: string): Promise<string | null> {
+  const authId = await authUserIdByEmail(admin, email);
   if (!authId) return null;
   // Is it already backing a staff row? Then it's a real duplicate, not an orphan.
   const { data: staffRow } = await admin
     .from("staff").select("id").eq("auth_user_id", authId).maybeSingle();
-  return staffRow ? null : authId;
+  if (staffRow) return null;
+  // Logins are shared by every company on RepairOX. Only reuse a login that
+  // THIS company started creating (a former employee of another company, or a
+  // half-finished trial signup, must never be taken over by resetting its
+  // password).
+  const { data: u } = await admin.auth.admin.getUserById(authId);
+  const pendingOrg = (u?.user?.app_metadata as Record<string, unknown> | undefined)?.pending_staff_org;
+  return pendingOrg === orgId ? authId : null;
 }
 
 /** The staff.id for the signed-in auth user (creator), for created_by stamping. */
@@ -415,17 +429,15 @@ async function creatorDisplay(
 ): Promise<{ staffId: string | null; name: string; roleLabel: string | null }> {
   const { data: me } = await admin
     .from("staff")
-    .select("id, name, role_id")
+    .select("id, name, role_id, organization_id")
     .eq("auth_user_id", authUserId)
     .maybeSingle();
   let roleLabel: string | null = null;
   if (me?.role_id) {
-    const { data: role } = await admin
-      .from("roles")
-      .select("name")
-      .eq("id", me.role_id)
-      .maybeSingle();
-    roleLabel = (role?.name as string) ?? null;
+    let q = admin.from("roles").select("label").eq("id", me.role_id);
+    if (me.organization_id && (await hasCompanyKeys(admin))) q = q.eq("organization_id", me.organization_id);
+    const { data: role } = await q.maybeSingle();
+    roleLabel = (role?.label as string) ?? null;
   }
   return {
     staffId: (me?.id as string) ?? null,
@@ -457,6 +469,7 @@ async function creatorAuthorizedBranchIds(
       .from("user_stores")
       .select("branch_id, status")
       .eq("staff_id", me.id)
+      .eq("organization_id", orgId)
       .eq("status", "active");
     for (const g of grants ?? []) out.add(g.branch_id as string);
   }

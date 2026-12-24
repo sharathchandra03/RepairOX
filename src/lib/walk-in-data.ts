@@ -4,7 +4,7 @@
    Everything the Shop → Walk-In table, create/edit flow, report, CSV import and
    export rely on lives here so the numbers can never diverge between views:
      • WK-### business number generation
-     • Source master (configurable, localStorage-backed, historically safe)
+     • Source master (configurable, organisation-wide, historically safe)
      • Import normalization for TYPE / SOURCE / FINAL STATUS / DATE / CONTACT
      • Date-range filtering (identical philosophy to Tickets/Invoice)
      • CSV parsing + header recognition + row → WalkIn mapping + validation
@@ -16,7 +16,8 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
+import { useStoreSettings } from "@/lib/store-settings";
 import {
   type WalkIn,
   type WalkInType,
@@ -138,96 +139,46 @@ export function ticketSourceToWalkInType(source: string | undefined | null): Wal
   return marketing.includes(canon) ? "sales" : "direct";
 }
 
-/* ─── Source master (configurable, historically safe) ────────────────────── */
-
-const SOURCES_STORAGE_KEY = "repairox-walkin-sources";
-// Canonical six-source set shared with the Ticket Source dropdown. Kept in the
-// same order so both surfaces read identically. Administrators can still add
-// custom sources; archiving one only affects NEW records (history is safe).
+/* ─── Source master + sales-assignment rule (organisation-wide) ──────────────
+   Stored in organization_settings.walk_in_config via useStoreSettings(), so every
+   employee and every browser sees the same list. Archiving (removing) a source
+   only affects NEW walk-ins — historical records keep whatever source string they
+   were saved with, so no historical data is ever lost. */
 const DEFAULT_WALKIN_SOURCES = [...CANONICAL_SOURCES];
 
-function loadSources(): string[] {
-  if (typeof window === "undefined") return [...DEFAULT_WALKIN_SOURCES];
-  try {
-    const raw = localStorage.getItem(SOURCES_STORAGE_KEY);
-    if (!raw) return [...DEFAULT_WALKIN_SOURCES];
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.every((x) => typeof x === "string") && parsed.length) {
-      return parsed;
-    }
-  } catch { /* ignore */ }
-  return [...DEFAULT_WALKIN_SOURCES];
-}
-
-/**
- * React hook exposing the configurable Walk-In source master. Persists to
- * localStorage so administrators can add sources without a code change and the
- * list survives reloads. Archiving (removing) a source only affects NEW
- * walk-ins — historical records keep whatever source string they were saved
- * with, so no historical data is ever lost.
- */
+/** Hook exposing the configurable Walk-In source master. */
 export function useWalkInSources() {
-  const [sources, setSources] = useState<string[]>(() => [...DEFAULT_WALKIN_SOURCES]);
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    setSources(loadSources());
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try { localStorage.setItem(SOURCES_STORAGE_KEY, JSON.stringify(sources)); } catch { /* ignore */ }
-  }, [sources, hydrated]);
-
+  const { settings, updateSettings, hydrated } = useStoreSettings();
+  const cfg = settings.walkInConfig;
+  const sources = cfg.sources;
+  const write = useCallback((next: string[]) => {
+    updateSettings({ walkInConfig: { ...cfg, sources: next } });
+  }, [cfg, updateSettings]);
   const addSource = useCallback((name: string) => {
     const clean = name.trim();
     if (!clean) return;
-    setSources((prev) => (prev.some((s) => s.toLowerCase() === clean.toLowerCase()) ? prev : [...prev, clean]));
-  }, []);
-
-  const removeSource = useCallback((name: string) => {
-    setSources((prev) => prev.filter((s) => s !== name));
-  }, []);
-
+    if (sources.some((s) => s.toLowerCase() === clean.toLowerCase())) return;
+    write([...sources, clean]);
+  }, [sources, write]);
+  const removeSource = useCallback((name: string) => write(sources.filter((s) => s !== name)), [sources, write]);
   const renameSource = useCallback((from: string, to: string) => {
     const clean = to.trim();
-    if (!clean) return;
-    setSources((prev) => prev.map((s) => (s === from ? clean : s)));
-  }, []);
-
-  const resetSources = useCallback(() => setSources([...DEFAULT_WALKIN_SOURCES]), []);
-
+    if (!clean || clean === from) return;
+    if (sources.some((s) => s !== from && s.toLowerCase() === clean.toLowerCase())) return;
+    write(sources.map((s) => (s === from ? clean : s)));
+  }, [sources, write]);
+  const resetSources = useCallback(() => write([...DEFAULT_WALKIN_SOURCES]), [write]);
   return { sources, hydrated, addSource, removeSource, renameSource, resetSources };
-}
-
-/** Read the source master outside React (e.g. during import). */
-export function getWalkInSources(): string[] {
-  return loadSources();
-}
-
-/* ─── Sales-assignment behaviour (configurable) ──────────────────────────── */
-
-const REQUIRE_SALES_KEY = "repairox-walkin-require-sales";
-
-function loadRequireSales(): boolean {
-  if (typeof window === "undefined") return false;
-  try { return localStorage.getItem(REQUIRE_SALES_KEY) === "1"; } catch { return false; }
 }
 
 /** Hook exposing whether a Sales walk-in must have a sales person assigned. */
 export function useWalkInRequireSalesPerson() {
-  const [value, setValue] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => { setValue(loadRequireSales()); setHydrated(true); }, []);
-
+  const { settings, updateSettings, hydrated } = useStoreSettings();
+  const cfg = settings.walkInConfig;
   const set = useCallback((next: boolean) => {
-    setValue(next);
-    try { localStorage.setItem(REQUIRE_SALES_KEY, next ? "1" : "0"); } catch { /* ignore */ }
-  }, []);
-
-  return { requireSalesPerson: value, setRequireSalesPerson: set, hydrated };
+    updateSettings({ walkInConfig: { ...cfg, requireSalesPerson: next } });
+  }, [cfg, updateSettings]);
+  return { requireSalesPerson: cfg.requireSalesPerson, setRequireSalesPerson: set, hydrated };
 }
 
 /* ─── Follow-Up view helpers ─────────────────────────────────────────────────

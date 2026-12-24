@@ -30,17 +30,22 @@ export async function GET(req: Request, { params }: { params: { token: string } 
   const r = await resolve(params.token ?? "");
   if ("err" in r) return NextResponse.json({ ok: false, error: r.err }, { status: r.status });
   const { admin, tok } = r;
-  const { data: trip } = await admin.from("field_trips").select("id, trip_type, ninja_id, branch_id, job:field_jobs(device, lead_type)").eq("id", tok.trip_id).maybeSingle();
+  const { data: trip } = await admin.from("field_trips").select("id, organization_id, trip_type, ninja_id, branch_id, job:field_jobs(device, lead_type)").eq("id", tok.trip_id).maybeSingle();
   if (!trip) return NextResponse.json({ ok: false, error: "This service is no longer available." }, { status: 404 });
-  const [{ data: ninja }, { data: br }, { data: done }] = await Promise.all([
+  const [{ data: ninja }, { data: br }, { data: done }, { data: org }] = await Promise.all([
     trip.ninja_id ? admin.from("staff").select("name").eq("id", trip.ninja_id).maybeSingle() : Promise.resolve({ data: null }),
     trip.branch_id ? admin.from("branch_settings").select("display_name").eq("branch_id", trip.branch_id).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("field_trip_reviews").select("rating").eq("trip_id", trip.id).maybeSingle(),
+    admin.from("organization_settings").select("google_config").eq("organization_id", trip.organization_id).maybeSingle(),
   ]);
+  // Settings → Integrations → Google: invite happy customers to also review on Google.
+  const gc = (org?.google_config && typeof org.google_config === "object" ? org.google_config : {}) as { reviewUrl?: unknown; minRating?: unknown };
+  const googleReviewUrl = typeof gc.reviewUrl === "string" && /^https:\/\//i.test(gc.reviewUrl.trim()) ? gc.reviewUrl.trim() : null;
+  const googleMinRating = Number.isInteger(Number(gc.minRating)) && Number(gc.minRating) >= 1 && Number(gc.minRating) <= 5 ? Number(gc.minRating) : 4;
   const job = (Array.isArray(trip.job) ? trip.job[0] : trip.job) as { device?: string; lead_type?: string } | null;
   const first = String(ninja?.name ?? "").replace(/^\[TEST\]\s*/, "").split(" ")[0] || "our engineer";
   const service = job?.lead_type === "buyback" ? "buyback" : LABEL[trip.trip_type] ?? "service";
-  return NextResponse.json({ ok: true, done: !!done || !!tok.used_at, rating: done?.rating ?? null, ninja: first, service, device: job?.device ?? null, store: br?.display_name ?? null });
+  return NextResponse.json({ ok: true, done: !!done || !!tok.used_at, rating: done?.rating ?? null, ninja: first, service, device: job?.device ?? null, store: br?.display_name ?? null, googleReviewUrl, googleMinRating });
 }
 export async function POST(req: Request, { params }: { params: { token: string } }) {
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";

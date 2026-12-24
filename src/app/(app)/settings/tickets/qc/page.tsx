@@ -7,7 +7,7 @@ import {
   ChevronDown, ChevronUp, Archive, ArchiveRestore, ArrowUp, ArrowDown, Undo2,
   Copy, Layers, Star,
 } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
+import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -322,18 +322,16 @@ export default function QualityCheckSettingsPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Settings › Tickets"
-        title="Quality Check"
-        subtitle="Manage QC templates (e.g. Mobile, Laptop) and the inspection checklist in each. The selected template's categories and items appear in the ticket QC form, where a technician can switch templates per device."
-      />
+    <SettingsPage
+      breadcrumbs={[{ label: "Tickets", href: "/settings/tickets/general" }, { label: "Quality Check" }]}
+      title="Quality Check"
+      description="Manage QC templates (e.g. Mobile, Laptop) and the inspection checklist in each. The selected template's categories and items appear in the ticket QC form, where a technician can switch templates per device."
+      canEdit={canManage}
+      lockControls={false}
+    >
 
       {/* ── QC Template bar ── */}
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
-        <div className="mb-3 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          <Layers className="h-3.5 w-3.5 text-[#4361EE]" /> QC Templates
-        </div>
+      <SettingsSection title="QC Templates" icon={Layers} tone="blue">
         <div className="flex flex-wrap items-center gap-2">
           {visibleTemplates.map((t) => {
             const isActive = t.id === activeTemplateId;
@@ -402,10 +400,9 @@ export default function QualityCheckSettingsPage() {
         <p className="mt-2 text-[11px] text-muted-foreground">
           The <span className="font-semibold text-foreground">starred</span> template is the default used in a new ticket. Editing below applies to <span className="font-semibold text-foreground">{activeTemplate?.name ?? "—"}</span>.
         </p>
-      </div>
-
+      </SettingsSection>
       {/* Toolbar */}
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
+      <SettingsSection title="QC Checklist" icon={Shield} tone="blue">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1">
             <Input
@@ -438,12 +435,10 @@ export default function QualityCheckSettingsPage() {
             </div>
           )}
         </div>
-      </div>
-
+      </SettingsSection>
       {/* Add category */}
       {canManage && (
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-          <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Add QC Category to {activeTemplate?.name ?? "template"}</p>
+        <SettingsSection title={`Add QC Category to ${activeTemplate?.name ?? "template"}`} icon={Plus} tone="blue">
           <div className="flex items-end gap-3">
             <div className="flex-1 space-y-1">
               <Label>Category Name *</Label>
@@ -458,9 +453,8 @@ export default function QualityCheckSettingsPage() {
               <Plus className="h-4 w-4" /> Add Category
             </Button>
           </div>
-        </div>
+        </SettingsSection>
       )}
-
       {/* Categories */}
       {!loaded ? (
         <div className="flex items-center justify-center py-12 text-muted-foreground">
@@ -603,12 +597,7 @@ export default function QualityCheckSettingsPage() {
         </div>
       )}
 
-      {!canManage && loaded && (
-        <p className="text-center text-[12px] text-muted-foreground">
-          You have view-only access to the Quality Check configuration. Ask an administrator to make changes.
-        </p>
-      )}
-    </div>
+    </SettingsPage>
   );
 }
 

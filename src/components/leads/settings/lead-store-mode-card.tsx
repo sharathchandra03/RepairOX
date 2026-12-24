@@ -21,7 +21,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useMemo, useState } from "react";
-import { Store, Building2, Check, AlertTriangle, Info, ChevronDown, Users } from "lucide-react";
+import { Store, Building2, Check, AlertTriangle, ChevronDown, Users } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dropdown, MenuItem } from "@/components/ui/dropdown";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -44,8 +44,7 @@ export function LeadStoreModeSection({ canEdit = true }: { canEdit?: boolean }) 
     () => [...stores].sort((a, b) => Number(b.isActive) - Number(a.isActive)),
     [stores],
   );
-  const multiShopBusiness = stores.length > 1;
-
+  
   const beginSwitch = (next: LeadStoreMode) => {
     if (!canEdit || next === mode) return;
     if (next === "single") {
@@ -87,29 +86,15 @@ export function LeadStoreModeSection({ canEdit = true }: { canEdit?: boolean }) 
     : "";
 
   return (
-    <div className="space-y-4">
-      {/* Explainer: multi-shop + single-store leads = fully supported. */}
-      {multiShopBusiness && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#B3BFF6]/60 bg-[#EEF1FD]/40 px-4 py-3">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#4361EE]" />
-          <p className="text-[12px] leading-relaxed text-[#3A4DBB]">
-            This only controls <span className="font-semibold">Lead Management</span>. Your {stores.length} shops
-            in Shop Management stay unchanged. You can run all leads from a single store (like a
-            central sales desk) while tickets, invoices and field jobs happen at any shop.
-          </p>
-        </div>
-      )}
-
+    <div className="space-y-3">
       {/* Mode options */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2.5 sm:grid-cols-2">
         <ModeOption
           active={mode === "single"}
           disabled={!canEdit}
           icon={<Store className="h-4 w-4" />}
           title="Single Store"
-          description={multiShopBusiness
-            ? "All leads are managed from one store — even with multiple shops."
-            : "All leads are managed from one designated store."}
+          description="All leads managed from one store."
           onClick={() => beginSwitch("single")}
         />
         <ModeOption
@@ -117,18 +102,16 @@ export function LeadStoreModeSection({ canEdit = true }: { canEdit?: boolean }) 
           disabled={!canEdit}
           icon={<Building2 className="h-4 w-4" />}
           title="Multi-Store"
-          description="Leads are managed across multiple authorized stores, each user within their own scope."
+          description="Leads managed across each user's authorized stores."
           onClick={() => beginSwitch("multi")}
         />
       </div>
 
       {/* Single mode: Default Lead Store */}
       {mode === "single" && (
-        <div className="rounded-xl border border-border bg-muted/20 p-4">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Default Lead Store
-          </p>
+        <div>
           <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[13px] font-semibold text-foreground">Default Lead Store</span>
             <Dropdown
               align="left"
               width="w-64"
@@ -166,10 +149,7 @@ export function LeadStoreModeSection({ canEdit = true }: { canEdit?: boolean }) 
                 </div>
               )}
             </Dropdown>
-            <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-              <Info className="h-3.5 w-3.5" />
-              All new leads go to this store automatically.
-            </p>
+            <InfoHint label="Default Lead Store">All new leads go to this store automatically. This only controls Lead Management; your shops in Shop Management stay unchanged.</InfoHint>
           </div>
 
           {!defaultStoreId && (
@@ -187,20 +167,13 @@ export function LeadStoreModeSection({ canEdit = true }: { canEdit?: boolean }) 
         </div>
       )}
 
-      <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-        Changing the mode only affects new leads.
-        <InfoHint label="What changing the mode affects">
-          Changing this only affects new leads — existing leads keep their current store and are
-          never reassigned.
-        </InfoHint>
-      </p>
 
       {/* ── Multi-Store: per-user store access explanation ── */}
       {mode === "multi" && (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {/* Your authorized stores */}
-          <div className="rounded-xl border border-border bg-muted/20 p-4">
-            <div className="mb-2 flex items-center gap-2">
+          <div className="rounded-xl border border-border bg-muted/20 px-3 py-2.5">
+            <div className="mb-1.5 flex items-center gap-2">
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
                 <Store className="h-3.5 w-3.5" />
               </span>
@@ -233,12 +206,10 @@ export function LeadStoreModeSection({ canEdit = true }: { canEdit?: boolean }) 
 
           {/* How-to for owners — grant store access */}
           {canEdit && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/20 px-4 py-3">
-              <Users className="mt-0.5 h-4 w-4 shrink-0 text-[#4361EE]" />
-              <div className="text-[12px] text-muted-foreground">
-                <p className="font-semibold text-foreground">Granting store access to users</p>
-                <p className="mt-1 leading-relaxed">
-                  To let a user work leads in more than one store, assign them additional stores in{" "}
+            <p className="flex items-start gap-2 text-[12px] text-muted-foreground">
+              <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4361EE]" />
+              <span>
+                  Give a user more stores in{" "}
                   <Link href="/settings/roles-permissions" className="font-semibold text-[#4361EE] hover:underline">
                     Roles &amp; Permissions
                   </Link>{" "}
@@ -246,12 +217,11 @@ export function LeadStoreModeSection({ canEdit = true }: { canEdit?: boolean }) 
                   <Link href="/settings/store/configuration" className="font-semibold text-[#4361EE] hover:underline">
                     Store Configuration
                   </Link>{" "}
-                  (open a store → People With Access). To give full access to all stores, grant the
+                  (open a store → People With Access), or grant the
                   <span className="mx-1 rounded bg-[#EEF1FD] px-1.5 py-0.5 font-semibold text-[#3A4DBB]">Multi-Store Access</span>
-                  permission in their role.
-                </p>
-              </div>
-            </div>
+                  permission for all stores.
+              </span>
+            </p>
           )}
         </div>
       )}
@@ -293,14 +263,14 @@ function ModeOption({
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       className={cn(
-        "flex items-start gap-3 rounded-xl border p-4 text-left transition",
+        "flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition",
         active ? "border-[#4361EE] bg-[#EEF1FD]/50 ring-1 ring-[#4361EE]/20" : "border-border bg-background",
         !disabled && !active && "hover:border-[#4361EE]/40",
         disabled && "cursor-default opacity-80",
       )}
     >
       <span className={cn(
-        "mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg",
+        "mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg",
         active ? "bg-[#4361EE] text-white" : "bg-[#EEF1FD] text-[#4361EE]",
       )}>
         {icon}

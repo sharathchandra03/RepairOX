@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { requirePermission } from "@/lib/api-auth";
+import { hasCompanyKeys } from "@/lib/tenancy-server";
 
 const POINTS_PER_RUPEE = 100; // 1 pt per ₹100 (default rate)
 
@@ -15,23 +15,18 @@ export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, ["manage_loyalty"]);
   if (!guard.ok) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status });
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey  = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) {
-    return NextResponse.json({ ok: false, error: "Supabase not configured" }, { status: 500 });
-  }
-
-  // Service-role client bypasses RLS — needed to read all org invoices and
-  // write loyalty rows on behalf of the system (not the calling user).
-  const db = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false },
-  });
+  // Service-role client (bypasses RLS) — every query below is therefore
+  // limited to the CALLER'S company explicitly.
+  const db = guard.admin;
+  const orgId = guard.orgId;
+  const perCompany = await hasCompanyKeys(db);
 
   try {
     // 1. Load all paid invoices that have no earn transaction yet.
     const { data: invoices, error: invErr } = await db
       .from("invoices")
       .select("id, customer_id, organization_id, branch_id, total, created_at")
+      .eq("organization_id", orgId)
       .eq("status", "paid")
       .is("deleted_at", null)
       .not("customer_id", "is", null)
@@ -46,6 +41,7 @@ export async function POST(req: NextRequest) {
     const { data: existingTx, error: txErr } = await db
       .from("loyalty_transactions")
       .select("source_id")
+      .eq("organization_id", orgId)
       .eq("type", "earn")
       .eq("source_type", "invoice");
 
@@ -75,6 +71,7 @@ export async function POST(req: NextRequest) {
     const { data: existingAccts } = await db
       .from("loyalty_accounts")
       .select("customer_id, points_balance")
+      .eq("organization_id", orgId)
       .in("customer_id", customerIds);
 
     const baseBalance = new Map<string, number>(
@@ -120,7 +117,7 @@ export async function POST(req: NextRequest) {
       const batch = ledgerRows.slice(i, i + BATCH);
       const { error: insertErr } = await db
         .from("loyalty_transactions")
-        .upsert(batch, { onConflict: "id", ignoreDuplicates: true });
+        .upsert(batch, { onConflict: perCompany ? "organization_id,id" : "id", ignoreDuplicates: true });
       if (insertErr) throw new Error(`Ledger insert failed: ${insertErr.message}`);
       invoicesProcessed += batch.length;
     }
@@ -139,7 +136,7 @@ export async function POST(req: NextRequest) {
       const batch = accountRows.slice(i, i + BATCH);
       const { error: acctErr } = await db
         .from("loyalty_accounts")
-        .upsert(batch, { onConflict: "customer_id" });
+        .upsert(batch, { onConflict: perCompany ? "organization_id,customer_id" : "customer_id" });
       if (acctErr) throw new Error(`Account upsert failed: ${acctErr.message}`);
       accountsUpdated += batch.length;
     }

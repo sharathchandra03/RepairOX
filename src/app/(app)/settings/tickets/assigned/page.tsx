@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { Plus, Trash2, UserPlus, Users, Megaphone, Wrench, Lock, Route } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
+import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { createAssignedByOption } from "@/lib/assigned-by-data";
 import { createAssignedToOption } from "@/lib/assigned-to-data";
@@ -43,25 +42,16 @@ export default function AssignedSettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Settings › Tickets"
-        title="Assigned & Ticket Options"
-        subtitle="Manage Assigned By / Assigned To and the Lead Type, Source and Job Type options used when creating a ticket."
-      />
+    <SettingsPage
+      breadcrumbs={[{ label: "Tickets", href: "/settings/tickets/general" }, { label: "Assigned & Ticket Options" }]}
+      title="Assigned & Ticket Options"
+      description="Manage Assigned By / Assigned To and the Lead Type, Source and Job Type options used when creating a ticket."
+      canEdit={true}
+      lockControls={false}
+    >
 
       {/* ─── Assigned By Section ─── */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-        <div className="flex items-center gap-2 mb-4">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
-            <UserPlus className="h-4 w-4" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold">Assigned By</p>
-            <p className="text-[11px] text-muted-foreground">People who assign/receive tickets (e.g. front desk staff)</p>
-          </div>
-        </div>
-
+      <SettingsSection title="Assigned By" description="People who assign/receive tickets (e.g. front desk staff)" icon={UserPlus} tone="blue">
         {/* Add New */}
         <div className="flex items-end gap-3 mb-4">
           <div className="flex-1 space-y-1">
@@ -115,20 +105,10 @@ export default function AssignedSettingsPage() {
           </div>
         )}
         <p className="mt-2 text-[11px] text-muted-foreground">{assignedByOptions.length} total</p>
-      </div>
+      </SettingsSection>
 
       {/* ─── Assigned To Section ─── */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-        <div className="flex items-center gap-2 mb-4">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
-            <Users className="h-4 w-4" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold">Assigned To</p>
-            <p className="text-[11px] text-muted-foreground">Technicians who work on tickets</p>
-          </div>
-        </div>
-
+      <SettingsSection title="Assigned To" description="Technicians who work on tickets" icon={Users} tone="blue">
         {/* Add New */}
         <div className="flex items-end gap-3 mb-4">
           <div className="flex-1 space-y-1">
@@ -182,39 +162,35 @@ export default function AssignedSettingsPage() {
           </div>
         )}
         <p className="mt-2 text-[11px] text-muted-foreground">{assignedToOptions.length} total</p>
-      </div>
+      </SettingsSection>
       {/* ─── Lead Type + Source + Job Type (ticket dropdown options) ─── */}
       <TicketOptionSection
         field="lead_type"
         icon={Route}
-        tone="bg-sky-50 text-sky-600"
         hint="How the device comes in. Shown in Device Details → Lead Type."
         placeholder="e.g. Courier, Corporate"
       />
       <TicketOptionSection
         field="source"
         icon={Megaphone}
-        tone="bg-amber-50 text-amber-600"
         hint="Where the customer came from. Shown in Device Details → Source."
         placeholder="e.g. Instagram, JustDial"
       />
       <TicketOptionSection
         field="job_type"
         icon={Wrench}
-        tone="bg-violet-50 text-violet-600"
         hint="What kind of job it is. Shown in Job Details → Job Type."
         placeholder="e.g. Data Recovery, Software"
       />
-    </div>
+    </SettingsPage>
   );
 }
 
 function TicketOptionSection({
-  field, icon: Icon, tone, hint, placeholder,
+  field, icon: Icon, hint, placeholder,
 }: {
   field: TicketOptionField;
   icon: React.ComponentType<{ className?: string }>;
-  tone: string;
   hint: string;
   placeholder: string;
 }) {
@@ -235,16 +211,7 @@ function TicketOptionSection({
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-      <div className="flex items-center gap-2 mb-4">
-        <span className={cn("grid h-8 w-8 place-items-center rounded-lg", tone)}>
-          <Icon className="h-4 w-4" />
-        </span>
-        <div>
-          <p className="text-sm font-semibold">{label}</p>
-          <p className="text-[11px] text-muted-foreground">{hint}</p>
-        </div>
-      </div>
+    <SettingsSection title={label} description={hint} icon={Icon} tone="blue">
       {canAdd && (
         <div className="flex items-end gap-3 mb-4">
           <div className="flex-1 space-y-1">
@@ -292,6 +259,6 @@ function TicketOptionSection({
         ))}
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">{builtIns.length} built-in · {custom.length} added</p>
-    </div>
+    </SettingsSection>
   );
 }

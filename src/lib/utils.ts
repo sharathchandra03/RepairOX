@@ -5,11 +5,42 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/* Org money display (Settings → Financial → Currency & Format). The
+   StoreSettingsProvider calls setMoneyFormat() whenever the setting loads or
+   changes, so every formatINR()/formatMoney() call follows it. Default INR, no
+   decimals (the long-standing RepairOX display). */
+const MONEY_LOCALE: Record<string, string> = { INR: "en-IN", USD: "en-US", AED: "en-AE", GBP: "en-GB", EUR: "en-IE" };
+let moneyCurrency = "INR";
+let moneyDecimals = 0;
+let moneyFormatter: Intl.NumberFormat | null = null;
+export function setMoneyFormat(code: string, decimals: number) {
+  const d = decimals === 2 ? 2 : 0;
+  if (code === moneyCurrency && d === moneyDecimals && moneyFormatter) return;
+  moneyCurrency = MONEY_LOCALE[code] ? code : "INR";
+  moneyDecimals = d;
+  moneyFormatter = null;
+}
+/** Format an amount in the organisation's currency. */
+export function formatMoney(n: number) {
+  if (!moneyFormatter) {
+    moneyFormatter = new Intl.NumberFormat(MONEY_LOCALE[moneyCurrency], {
+      style: "currency",
+      currency: moneyCurrency,
+      minimumFractionDigits: moneyDecimals,
+      maximumFractionDigits: moneyDecimals,
+    });
+  }
+  return moneyFormatter.format(Number.isFinite(n) ? n : 0);
+}
+/** Kept name for the 100+ existing call sites — follows the org currency setting. */
 export function formatINR(n: number) {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
+  return formatMoney(n);
+}
+/** Format with an explicit currency + decimals (used by the settings preview). */
+export function formatMoneyWith(n: number, code: string, decimals: number) {
+  return new Intl.NumberFormat(MONEY_LOCALE[code] ?? "en-IN", {
+    style: "currency", currency: MONEY_LOCALE[code] ? code : "INR",
+    minimumFractionDigits: decimals, maximumFractionDigits: decimals,
   }).format(n);
 }
 
@@ -34,12 +65,19 @@ export function initials(name: string) {
  *   country code (91) so WhatsApp can resolve it.
  * Returns an empty string when there aren't enough digits to be a number.
  */
-function normalizeWhatsAppNumber(raw: string | undefined | null): string {
+/* Dial code added in front of a bare 10-digit local number (Settings →
+   Integrations → WhatsApp). Published by the StoreSettingsProvider. */
+let defaultDialCode = "91";
+export function setDefaultDialCode(code: string | null | undefined) {
+  const d = (code ?? "").replace(/\D/g, "").slice(0, 4);
+  defaultDialCode = d || "91";
+}
+export function normalizeWhatsAppNumber(raw: string | undefined | null): string {
   if (!raw) return "";
   let digits = raw.replace(/\D/g, "");
   if (!digits) return "";
-  // Bare 10-digit local number → assume India (+91).
-  if (digits.length === 10) digits = `91${digits}`;
+  // Bare 10-digit local number → add the organisation's dial code.
+  if (digits.length === 10) digits = `${defaultDialCode}${digits}`;
   return digits;
 }
 

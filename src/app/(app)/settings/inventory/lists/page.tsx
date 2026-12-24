@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Boxes, Droplets, Gem, Info, Palette, Ruler } from "lucide-react";
-import { SettingsPage } from "@/components/settings/settings-page";
+import { AlertTriangle, Boxes, Droplets, Gem, Palette, Ruler } from "lucide-react";
+import { SettingsPage, SettingsNote } from "@/components/settings/settings-page";
 import { InventoryListEditor } from "@/components/settings/inventory/list-editor";
 import { toast } from "@/components/ui/toaster";
 import { useStoreSettings } from "@/lib/store-settings";
@@ -47,13 +47,10 @@ export default function InventoryListsSettingsPage() {
       saving={saving}
       canEdit={canEdit}
     >
-      <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/40 px-4 py-3 text-[12.5px] text-muted-foreground">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>
-          Removing a value only hides it from the dropdown. Items that already use it keep it and still show it. A value added from a dropdown on Add Item is added
-          to the list here too, when the person has access to these settings. Brands and models are managed in the Price List catalogue.
-        </p>
-      </div>
+      <SettingsNote>
+        Removing a value only hides it from the dropdown. Items that already use it keep it and still show it. A value added from a dropdown on Add Item is added
+        to the list here too, when the person has access to these settings. Brands and models are managed in the Price List catalogue.
+      </SettingsNote>
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {LISTS.map(({ key, icon, tone }) => (
           <InventoryListEditor

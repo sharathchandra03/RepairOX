@@ -1,5 +1,6 @@
 "use client";
 
+import { ledgerAccountFor } from "@/lib/payment-routing";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Plus } from "lucide-react";
@@ -70,8 +71,7 @@ export function ManualTransactionModal({ open, onClose, date, onSuccess }: Manua
   }
 
   function deriveCashOrBank(): "Cash" | "Bank" {
-    if (paymentMode === "Cash") return "Cash";
-    return "Bank";
+    return ledgerAccountFor(paymentMode);
   }
 
   function handleSave() {

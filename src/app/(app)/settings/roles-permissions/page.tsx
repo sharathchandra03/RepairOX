@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import Link from "next/link";
-import { ChevronRight, Search, RotateCcw, Info, Eye, CheckCircle2, Trash2, Mail, UserCog, Plus, KeyRound, ShieldCheck, MoreHorizontal, Power, Ban, Phone, Sparkles, CircleUser } from "lucide-react";
+import { RotateCcw, Eye, CheckCircle2, Trash2, Mail, UserCog, KeyRound, ShieldCheck, MoreHorizontal, Power, Ban, Phone, Sparkles, CircleUser, Users, UserPlus, LayoutGrid } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { SettingsPage, SettingsNote } from "@/components/settings/settings-page";
+import { FormSectionCard } from "@/components/common/form-section-card";
+import { TableSearch } from "@/components/common/table-utility-bar";
+import { Pagination } from "@/components/ui/pagination";
+import { RoxTableCard, RoxTableHead, RoxHeadRow, RoxTableRow, RoxTableCell } from "@/components/ui/rox-table";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { Dropdown, MenuItem, MenuLabel } from "@/components/ui/dropdown";
@@ -144,32 +147,54 @@ function RolesPermissionsInner() {
   const canSeeVisibility = adminRoleId === "platform_owner" || adminRoleId === "master_shop_owner";
   const tabs = TABS.filter((t) => t.id !== "visibility" || canSeeVisibility);
 
+  const activeCount = team.filter((t) => t.status === "active").length;
+  const pendingCount = team.filter((t) => t.status === "invited").length;
+  const suspendedCount = team.filter((t) => t.status === "suspended").length;
+  const noLogin = team.filter((t) => !t.loginEnabled).length;
+  const TAB_HINT: Record<TabId, string> = {
+    roles: "Job titles and what each one can do.",
+    permissions: "Fine-tune access for a role or one person.",
+    users: "Everyone who can sign in, and their role.",
+    visibility: "Hide or tease pages per role.",
+  };
+  const TAB_ICON: Record<TabId, React.ComponentType<{ className?: string }>> = {
+    roles: ShieldCheck, permissions: KeyRound, users: Users, visibility: Sparkles,
+  };
   return (
-    <div className="space-y-5">
-      <nav className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
-        <span>Employees</span>
-        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
-        <span className="text-foreground">Roles, Access and Permissions</span>
-      </nav>
+    <SettingsPage
+      breadcrumbs={[{ label: "Roles & Permissions", href: "/settings/roles-permissions" }, { label: TABS.find((t) => t.id === tab)?.label ?? "Roles" }]}
+      title="Roles, Access & Permissions"
+      description="Decide who works in RepairOX, what role they have and exactly which parts of the app they can open and change."
+      lockControls={false}
+      stats={[
+        { label: "Staff", value: team.length },
+        { label: "Active", value: activeCount, tone: "text-emerald-600" },
+        { label: "Invited", value: pendingCount, tone: pendingCount ? "text-amber-600" : undefined },
+        { label: "Suspended", value: suspendedCount, tone: suspendedCount ? "text-rose-600" : undefined },
+        { label: "No login", value: noLogin },
+        { label: "Roles", value: allRoles.length },
+      ]}
+      actions={
+        <Can permission="manage_users">
+          <Link href="/settings/roles-permissions/add-user">
+            <Button size="sm" className="gap-1.5 rounded-full px-4"><UserPlus className="h-3.5 w-3.5" /> Add staff</Button>
+          </Link>
+        </Can>
+      }
+    >
+      <div className="flex flex-col gap-2 border-b-2 border-[#DCE3FC] pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <SegmentedTabs
+          value={tab}
+          onChange={(v) => setTab(v as TabId)}
+          options={tabs.map((t) => {
+            const Icon = TAB_ICON[t.id];
+            return { value: t.id, label: <span className="inline-flex items-center gap-1.5"><Icon className="h-4 w-4" />{t.label}</span> };
+          })}
+        />
+        <p className="text-[12px] font-medium text-muted-foreground">{TAB_HINT[tab]}</p>
+      </div>
 
-      <h1 className="font-display text-xl font-extrabold tracking-tight">Roles, Access and Permissions</h1>
-
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-        <div className="mb-5 flex items-center gap-6 border-b border-border">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={cn(
-                "-mb-px border-b-2 px-1 pb-2.5 text-[14px] font-semibold transition-colors",
-                t.id === tab ? "border-[#4361EE] text-[#4361EE]" : "border-transparent text-zinc-500 hover:text-zinc-800"
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
+      <div className="min-w-0">
         {tab === "roles" && (
           <RolesListTab
             onEditPermissions={(id) => { setActiveRoleId(id); setTab("permissions"); }}
@@ -207,17 +232,15 @@ function RolesPermissionsInner() {
           />
         )}
       </div>
-
       {createdToast && (
         <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-200 bg-white px-4 py-2.5 text-[12.5px] font-medium text-emerald-700 shadow-[0_12px_40px_-12px_rgba(20,30,80,0.25)]">
           <CheckCircle2 className="h-4 w-4" />
           Staff member created and login account is ready.
         </div>
       )}
-    </div>
+    </SettingsPage>
   );
 }
-
 /* ─────────────────────────────────────────────────────────────────────────
    TAB 3 — Users & Assignment
    Every login, their assigned role, workspace access and branch — with
@@ -272,6 +295,11 @@ function UsersTab({
     return okQuery && okCategory;
   });
 
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paged = rows.slice((safePage - 1) * pageSize, safePage * pageSize);
   function changeRole(email: string, roleId: string) {
     setMemberRole(email, roleId);
     setEditing(null);
@@ -284,200 +312,160 @@ function UsersTab({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Input
-          iconLeft={<Search className="h-4 w-4" />}
-          placeholder="Search by name, email or role..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="h-10 max-w-sm"
-        />
-        <Can permission="manage_users">
-          <Link href="/settings/roles-permissions/add-user">
-            <Button size="md" className="gap-1.5 rounded-full">
-              <Plus className="h-4 w-4" /> Add staff
-            </Button>
-          </Link>
-        </Can>
-      </div>
-
-      {/* Category filter strip — Management · Sales Agent · Technicians · Accounts */}
-      <div className="max-w-full overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <SegmentedTabs
           size="sm"
           value={category}
-          onChange={(v) => setCategory(v as "all" | UserCategory)}
+          onChange={(v) => { setCategory(v as "all" | UserCategory); setPage(1); }}
           options={[
             { label: `All (${team.length})`, value: "all" },
-            ...USER_CATEGORY_TABS.map((c) => ({
-              label: `${c.label} (${categoryCounts[c.value]})`,
-              value: c.value,
-            })),
+            ...USER_CATEGORY_TABS.map((c) => ({ label: `${c.label} (${categoryCounts[c.value]})`, value: c.value })),
           ]}
+        />
+        <TableSearch
+          value={query}
+          onChange={(v) => { setQuery(v); setPage(1); }}
+          placeholder="Search staff by name, email or role…"
+          animatedPrefix="Search by "
+          animatedWords={["name", "email", "role"]}
+          className="lg:w-[320px]"
         />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border-2 border-zinc-300 bg-card shadow-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] border-collapse">
-            <thead className="bg-[#EEF1FD]">
-              <tr className="text-left text-[11px] font-bold uppercase tracking-[0.08em] text-[#4361EE]">
-                <th className="px-6 py-3.5">Member</th>
-                <th className="px-3 py-3.5">Role &amp; Access</th>
-                <th className="w-[150px] px-3 py-3.5">Modules</th>
-                <th className="px-3 py-3.5 pl-6">Branch</th>
-                <th className="px-3 py-3.5">Status</th>
-                <th className="w-[80px] px-3 py-3.5 pr-6 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((t, i) => {
-                const role = getRoleById(t.roleId);
-                const isSelf = t.email === selfEmail;
-                const moduleCount = role?.workspaces.length ?? 0;
-                return (
-                  <motion.tr
-                    key={t.email}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.03 * i }}
-                    className="h-[84px] border-t border-zinc-500/60 align-middle transition-colors hover:bg-[#F7F8FE]"
-                  >
-                    <td className="px-6 py-5">
-                      <button
-                        type="button"
-                        onClick={() => setViewing(t)}
-                        title="View full user details"
-                        className="group flex w-full items-center gap-3 text-left"
-                      >
-                        <Avatar name={t.name} size={40} className="shrink-0 ring-2 ring-[#4361EE]/10" />
-                        <div className="min-w-0 space-y-1">
-                          <p className="truncate text-[15px] font-semibold leading-none text-[#2B3A9E] group-hover:underline">
-                            {t.name}
-                            {isSelf && <span className="ml-1.5 align-middle text-[11px] font-medium text-muted-foreground">(you)</span>}
-                          </p>
-                          <p className="flex items-center gap-1.5 truncate text-[12.5px] leading-none text-muted-foreground">
-                            <Mail className="h-3.5 w-3.5 shrink-0 opacity-70" /> {t.email}
-                          </p>
-                          {t.phone && (
-                            <p className="flex items-center gap-1.5 truncate text-[12.5px] leading-none text-muted-foreground">
-                              <Phone className="h-3.5 w-3.5 shrink-0 opacity-70" /> {t.phone}
-                            </p>
-                          )}
-                        </div>
-                      </button>
-                    </td>
-                    <td className="px-3 py-5">
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[14px] font-semibold leading-none text-foreground">{role?.label ?? t.roleId}</span>
-                        <span className="text-[12px] leading-none text-muted-foreground">
-                          {moduleCount === 0 ? "No modules" : `${moduleCount} module${moduleCount === 1 ? "" : "s"}`}
+      <RoxTableCard>
+        <colgroup>
+          <col className="w-[30%]" />
+          <col className="w-[19%]" />
+          <col className="w-[15%]" />
+          <col className="w-[15%]" />
+          <col className="w-[13%]" />
+          <col className="w-[8%]" />
+        </colgroup>
+        <RoxTableHead top={0}>
+          <RoxHeadRow>
+            <th className="px-5 py-4">Member</th>
+            <th className="px-3 py-4">Role &amp; Access</th>
+            <th className="px-3 py-4">Modules</th>
+            <th className="px-3 py-4">Store</th>
+            <th className="px-3 py-4">Status</th>
+            <th className="px-3 py-4 pr-5 text-right">Actions</th>
+          </RoxHeadRow>
+        </RoxTableHead>
+        <tbody>
+          {paged.length === 0 && (
+            <tr className="border-t border-zinc-500">
+              <td colSpan={6} className="px-5 py-12 text-center text-[13px] text-muted-foreground">
+                {team.length === 0 ? "No staff yet. Add your first staff member." : "No staff match this search."}
+              </td>
+            </tr>
+          )}
+          {paged.map((t) => {
+            const role = getRoleById(t.roleId);
+            const isSelf = t.email === selfEmail;
+            const moduleCount = role?.workspaces.length ?? 0;
+            return (
+              <RoxTableRow key={t.email} className="border-t border-zinc-500">
+                <RoxTableCell className="px-5">
+                  <button type="button" onClick={() => setViewing(t)} title="View full user details" className="group flex w-full min-w-0 items-center gap-3 text-left">
+                    <Avatar name={t.name} size={38} className="shrink-0 ring-2 ring-[#4361EE]/15" />
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-semibold text-[#2B3A9E] group-hover:underline">
+                        {t.name}
+                        {isSelf && <span className="ml-1.5 align-middle text-[11px] font-medium text-muted-foreground">(you)</span>}
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-muted-foreground" title={t.email}>
+                        <Mail className="h-3.5 w-3.5 shrink-0 opacity-70" /> <span className="truncate">{t.email}</span>
+                      </p>
+                      {t.phone && (
+                        <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
+                          <Phone className="h-3.5 w-3.5 shrink-0 opacity-70" /> {t.phone}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                </RoxTableCell>
+                <RoxTableCell>
+                  <p className="truncate text-[13.5px] font-semibold text-foreground" title={role?.label ?? t.roleId}>{role?.label ?? t.roleId}</p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground">{moduleCount === 0 ? "No modules" : `${moduleCount} module${moduleCount === 1 ? "" : "s"}`}</p>
+                </RoxTableCell>
+                <RoxTableCell>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {role?.workspaces.length ? role.workspaces.map((w) => {
+                      const wd = WORKSPACE_MAP[w as WorkspaceId];
+                      return (
+                        <span key={w} title={wd.label} className={cn("inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-inset ring-current/15", wd.bg, wd.color)}>
+                          {wd.short}
                         </span>
-                      </div>
-                    </td>
-                    <td className="w-[150px] px-3 py-5">
-                      <div className="flex flex-nowrap items-center gap-1.5">
-                        {role?.workspaces.length ? role.workspaces.map((w) => {
-                          const wd = WORKSPACE_MAP[w as WorkspaceId];
-                          return (
-                            <span
-                              key={w}
-                              title={wd.label}
-                              className={cn(
-                                "inline-flex shrink-0 items-center rounded-md px-2.5 py-1 text-[12px] font-semibold ring-1 ring-inset ring-current/15",
-                                wd.bg, wd.color
-                              )}
-                            >
-                              {wd.short}
-                            </span>
-                          );
-                        }) : <span className="text-[13px] text-muted-foreground">—</span>}
-                      </div>
-                    </td>
-                    <td className="px-3 py-5 pl-6 whitespace-nowrap text-[13.5px] font-medium text-foreground/80">{t.branch}</td>
-                    <td className="px-3 py-5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone={STATUS_TONE[t.status]} dot={t.status === "active"}>{STATUS_LABEL[t.status]}</Badge>
-                        {!t.loginEnabled && <Badge tone="neutral">No login</Badge>}
-                      </div>
-                    </td>
-                    <td className="px-3 py-5 pr-6 text-right">
-                      <Can permission="manage_users">
-                        <div className="flex justify-end">
-                          <Dropdown
-                            align="right"
-                            width="w-52"
-                            trigger={({ toggle }) => (
-                              <button
-                                onClick={toggle}
-                                aria-label="Manage staff member"
-                                className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-[#EEF1FD] hover:text-[#3347D6]"
-                              >
-                                <MoreHorizontal className="h-[18px] w-[18px]" />
-                              </button>
+                      );
+                    }) : <span className="text-[13px] text-zinc-400">—</span>}
+                  </div>
+                </RoxTableCell>
+                <RoxTableCell>
+                  <span className="block truncate text-[13px] font-semibold text-foreground" title={t.branch}>{t.branch || "—"}</span>
+                </RoxTableCell>
+                <RoxTableCell>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={STATUS_TONE[t.status]} dot={t.status === "active"}>{STATUS_LABEL[t.status]}</Badge>
+                    {!t.loginEnabled && <Badge tone="neutral">No login</Badge>}
+                  </div>
+                </RoxTableCell>
+                <RoxTableCell className="pr-5 text-right">
+                  <Can permission="manage_users">
+                    <div className="flex justify-end">
+                      <Dropdown
+                        align="right"
+                        width="w-52"
+                        trigger={({ toggle }) => (
+                          <button onClick={toggle} aria-label={`Manage ${t.name}`}
+                            className="grid h-9 w-9 place-items-center rounded-xl border border-input bg-card text-foreground/70 transition hover:border-[#4361EE]/50 hover:bg-[#EEF1FD] hover:text-[#3347D6]">
+                            <MoreHorizontal className="h-[18px] w-[18px]" />
+                          </button>
+                        )}
+                      >
+                        {(close) => (
+                          <>
+                            <MenuLabel>Manage access</MenuLabel>
+                            <MenuItem icon={CircleUser} onClick={() => { setViewing(t); close(); }}>View details</MenuItem>
+                            <MenuItem icon={ShieldCheck} onClick={() => { onEditAccess(t.id); close(); }}>Edit this person&apos;s access</MenuItem>
+                            <MenuItem icon={UserCog} onClick={() => { setEditing(t); close(); }}>Change role</MenuItem>
+                            <MenuItem icon={KeyRound} onClick={() => { setResettingMode("reset"); setResetting(t); close(); }}>Reset password</MenuItem>
+                            {t.loginEnabled ? (
+                              <MenuItem icon={Power} onClick={() => { toggleLogin(t.id, false); close(); }}>Disable login</MenuItem>
+                            ) : (
+                              <MenuItem icon={Power} onClick={() => { setResettingMode("enable"); setResetting(t); close(); }}>Enable login…</MenuItem>
                             )}
-                          >
-                            {(close) => (
+                            {t.status === "suspended" ? (
+                              <MenuItem icon={CheckCircle2} onClick={() => { setStaffStatus(t.id, "active"); close(); }}>Activate access</MenuItem>
+                            ) : (
+                              <MenuItem icon={Ban} onClick={() => { setSuspending(t); close(); }}>Suspend access</MenuItem>
+                            )}
+                            {!isSelf && (
                               <>
-                                <MenuLabel>Manage access</MenuLabel>
-                                <MenuItem icon={CircleUser} onClick={() => { setViewing(t); close(); }}>
-                                  View details
-                                </MenuItem>
-                                <MenuItem icon={ShieldCheck} onClick={() => { onEditAccess(t.id); close(); }}>
-                                  Edit this person&apos;s access
-                                </MenuItem>
-                                <MenuItem icon={UserCog} onClick={() => { setEditing(t); close(); }}>
-                                  Change role
-                                </MenuItem>
-                                <MenuItem icon={KeyRound} onClick={() => { setResettingMode("reset"); setResetting(t); close(); }}>
-                                  Reset password
-                                </MenuItem>
-                                {t.loginEnabled ? (
-                                  <MenuItem icon={Power} onClick={() => { toggleLogin(t.id, false); close(); }}>
-                                    Disable login
-                                  </MenuItem>
-                                ) : (
-                                  <MenuItem icon={Power} onClick={() => { setResettingMode("enable"); setResetting(t); close(); }}>
-                                    Enable login…
-                                  </MenuItem>
-                                )}
-                                {t.status === "suspended" ? (
-                                  <MenuItem icon={CheckCircle2} onClick={() => { setStaffStatus(t.id, "active"); close(); }}>
-                                    Activate access
-                                  </MenuItem>
-                                ) : (
-                                  <MenuItem icon={Ban} onClick={() => { setSuspending(t); close(); }}>
-                                    Suspend access
-                                  </MenuItem>
-                                )}
-                                {!isSelf && (
-                                  <>
-                                    <div className="my-1 h-px bg-border" />
-                                    <MenuItem icon={Trash2} danger onClick={() => { setRemoving(t); close(); }}>
-                                      Remove account
-                                    </MenuItem>
-                                  </>
-                                )}
+                                <div className="my-1 h-px bg-border" />
+                                <MenuItem icon={Trash2} danger onClick={() => { setRemoving(t); close(); }}>Remove account</MenuItem>
                               </>
                             )}
-                          </Dropdown>
-                        </div>
-                      </Can>
-                    </td>
-                  </motion.tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="flex items-center justify-between border-t border-zinc-500/60 px-6 py-3.5">
-          <p className="text-[13px] font-medium text-muted-foreground">
-            Showing <span className="font-semibold text-foreground">{rows.length}</span> of <span className="font-semibold text-foreground">{team.length}</span> staff members
-          </p>
-        </div>
-      </div>
-
+                          </>
+                        )}
+                      </Dropdown>
+                    </div>
+                  </Can>
+                </RoxTableCell>
+              </RoxTableRow>
+            );
+          })}
+        </tbody>
+      </RoxTableCard>
+      <Pagination
+        page={safePage}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        totalItems={rows.length}
+        pageSize={pageSize}
+        onPageSizeChange={(n) => { setPageSize(n); setPage(1); }}
+        itemLabel="staff member"
+      />
       <UserDetailsDrawer
         open={!!viewing}
         member={viewing}
@@ -624,74 +612,29 @@ function FeatureVisibilityTab({
   const comingSoonCount = Object.values(roleVisibility).filter((m) => m === "coming_soon").length;
   const visibleCount = totalFeatures - hiddenCount - comingSoonCount;
 
+  const pct = (n: number) => `${totalFeatures ? (n / totalFeatures) * 100 : 0}%`;
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-[13px] text-muted-foreground">
-            Control which features are visible, shown as &quot;Coming Soon&quot;, or completely hidden for each role.
-          </p>
-          <p className="mt-0.5 text-[11px] text-zinc-400">
-            Changes apply immediately to all users with the selected role.
-          </p>
-        </div>
+    <div className="space-y-5">
+      <SettingsNote>
+        Choose, for each role, which pages open normally, show a &quot;Coming Soon&quot; screen, or are hidden from the menu.
+        Changes apply at once to everyone with that role.
+      </SettingsNote>
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <SegmentedTabs size="sm" value={activeRoleId} onChange={setActiveRoleId}
+          options={allRoles.map((r) => ({ label: r.label, value: r.id }))} className="max-w-full" />
+        <TableSearch value={query} onChange={setQuery} placeholder="Search pages by name or link…" className="lg:w-[280px]" />
       </div>
 
-      {/* Saved confirmation */}
-      <motion.div
-        initial={false}
-        animate={{ opacity: justSaved ? 1 : 0, y: justSaved ? 0 : -6 }}
-        transition={{ duration: 0.2 }}
-        className={cn(
-          "flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[12.5px] font-medium text-emerald-700",
-          !justSaved && "pointer-events-none"
-        )}
-        style={{ display: justSaved ? "flex" : "none" }}
-      >
-        <CheckCircle2 className="h-4 w-4" />
-        Feature visibility updated. Changes are active immediately.
-      </motion.div>
+      {justSaved && (
+        <SettingsNote tone="success">Feature visibility updated. Changes are active immediately.</SettingsNote>
+      )}
 
-      {/* Role selector */}
-      <div className="overflow-x-auto pb-1">
-        <div className="inline-flex min-w-full items-center gap-1 rounded-full border border-border bg-muted p-1">
-          {allRoles.map((r) => (
-            <button
-              key={r.id}
-              onClick={() => setActiveRoleId(r.id)}
-              data-active={r.id === activeRoleId}
-              className={cn(
-                "rox-strip-tab whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold",
-                r.id === activeRoleId ? "bg-[#4361EE] text-white shadow-[0_6px_20px_-8px_rgba(67,97,238,0.5)]" : "text-foreground"
-              )}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_280px]">
-        {/* Feature visibility matrix */}
-        <div className="space-y-5">
-          {/* Search */}
-          <Input
-            iconLeft={<Search className="h-4 w-4" />}
-            placeholder="Search features..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-10 max-w-xs"
-          />
-
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-5">
           {isPlatformOwner && (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12.5px] font-medium text-amber-700">
-              <Info className="h-4 w-4 shrink-0" />
-              Platform Owner always has full access to every feature. Select another role to configure visibility.
-            </div>
+            <SettingsNote tone="warn">Platform Owner always has full access to every feature. Pick another role to change visibility.</SettingsNote>
           )}
-
-          {/* Workspace groups */}
           {(["shop", "leads", "operations"] as const).map((wsId) => {
             const features = filteredGrouped[wsId];
             if (features.length === 0) return null;
@@ -699,233 +642,126 @@ function FeatureVisibilityTab({
             const wsHidden = features.filter((f) => getMode(f.id) === "hidden").length;
             const wsComingSoon = features.filter((f) => getMode(f.id) === "coming_soon").length;
             const wsVisible = features.length - wsHidden - wsComingSoon;
-
             return (
-              <motion.div
+              <FormSectionCard
                 key={wsId}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25 }}
-                className="rounded-2xl border border-border bg-card shadow-card overflow-hidden"
-              >
-                {/* Workspace header */}
-                <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-                  <div className="flex items-center gap-3">
-                    <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[11px] font-bold", ws.bg, ws.color)}>
-                      {ws.short}
-                    </span>
-                    <div>
-                      <p className="text-[13.5px] font-semibold">{ws.label}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {features.length} features · {wsVisible} visible · {wsComingSoon} coming soon · {wsHidden} hidden
-                      </p>
-                    </div>
+                title={ws.label}
+                subtitle={`${features.length} pages · ${wsVisible} visible · ${wsComingSoon} coming soon · ${wsHidden} hidden`}
+                icon={LayoutGrid}
+                tone={wsId === "shop" ? "blue" : wsId === "leads" ? "violet" : "teal"}
+                uppercase={false}
+                bodyClassName="p-0"
+                action={!isPlatformOwner ? (
+                  <div className="hidden items-center gap-1 sm:flex">
+                    <span className="mr-1 text-[11px] font-semibold text-foreground/70">Set all:</span>
+                    {VISIBILITY_OPTIONS.map((opt) => (
+                      <button key={opt.mode} type="button" onClick={() => setAllInWorkspace(wsId, opt.mode)} title={`Set every page to ${opt.label}`}
+                        className={cn("inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-inset transition hover:brightness-95", opt.bg, opt.color)}>
+                        <span>{opt.emoji}</span>{opt.label}
+                      </button>
+                    ))}
                   </div>
-                  {!isPlatformOwner && (
-                    <div className="flex items-center gap-1.5">
-                      {VISIBILITY_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.mode}
-                          onClick={() => setAllInWorkspace(wsId, opt.mode)}
-                          title={`Set all to ${opt.label}`}
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold transition-colors hover:ring-1",
-                            opt.bg, opt.color
-                          )}
-                        >
-                          <span>{opt.emoji}</span>
-                          All
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Feature rows */}
-                <div className="divide-y divide-border">
-                  {features.map((feature, i) => {
+                ) : undefined}
+              >
+                <ul className="divide-y divide-border">
+                  {features.map((feature) => {
                     const mode = getMode(feature.id);
                     return (
-                      <motion.div
-                        key={feature.id}
-                        initial={{ opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.015 * i }}
-                        className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-muted/30"
-                      >
+                      <li key={feature.id} className="flex items-center justify-between gap-3 px-5 py-2.5 transition-colors hover:bg-[#F7F9FF]">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13px] font-medium text-zinc-800">{feature.label}</p>
-                          <p className="truncate text-[11px] text-muted-foreground">{feature.href}</p>
+                          <p className="truncate text-[13px] font-semibold text-foreground">{feature.label}</p>
+                          <p className="truncate font-mono text-[11px] text-muted-foreground">{feature.href}</p>
                         </div>
-                        {/* Visibility toggle buttons */}
-                        <div className="flex items-center gap-1">
+                        <div role="radiogroup" aria-label={`${feature.label} visibility`} className="inline-flex shrink-0 items-center rounded-full border border-[#4361EE]/60 bg-muted p-0.5">
                           {VISIBILITY_OPTIONS.map((opt) => {
                             const isActive = mode === opt.mode;
                             return (
-                              <button
-                                key={opt.mode}
-                                onClick={() => handleSetMode(feature.id, opt.mode)}
-                                disabled={isPlatformOwner}
+                              <button key={opt.mode} type="button" role="radio" aria-checked={isActive} data-active={isActive}
+                                onClick={() => handleSetMode(feature.id, opt.mode)} disabled={isPlatformOwner}
                                 className={cn(
-                                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-all",
+                                  "rox-strip-tab inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-50",
                                   isActive
-                                    ? cn(opt.bg, opt.color, "ring-1", opt.mode === "visible" ? "ring-emerald-300" : opt.mode === "coming_soon" ? "ring-amber-300" : "ring-zinc-300")
-                                    : "border-border bg-card text-zinc-400 hover:text-zinc-600 hover:border-zinc-300",
-                                  isPlatformOwner && "cursor-not-allowed opacity-50"
+                                    ? opt.mode === "visible" ? "bg-emerald-600 text-white" : opt.mode === "coming_soon" ? "bg-amber-500 text-white" : "bg-zinc-600 text-white"
+                                    : "text-foreground",
                                 )}
                               >
-                                <span className="text-[10px]">{opt.emoji}</span>
-                                {opt.label}
+                                <span className="text-[10px]">{opt.emoji}</span>{opt.label}
                               </button>
                             );
                           })}
                         </div>
-                      </motion.div>
+                      </li>
                     );
                   })}
-                </div>
-              </motion.div>
+                </ul>
+              </FormSectionCard>
             );
           })}
         </div>
 
-        {/* Summary sidebar */}
-        <div className="space-y-4 lg:sticky lg:top-[72px] lg:self-start">
-          {/* Role summary */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-lg brand-gradient text-white shadow-glow">
-                <Sparkles className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-sm font-bold leading-tight">{activeRole.label}</p>
-                <p className="text-[11px] text-muted-foreground">Feature visibility config</p>
-              </div>
+        <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+          <FormSectionCard title={activeRole.label} subtitle="Page visibility for this role" icon={Sparkles} uppercase={false}>
+            <div className="space-y-2">
+              {[
+                { label: "Visible", n: visibleCount, dot: "bg-emerald-500" },
+                { label: "Coming Soon", n: comingSoonCount, dot: "bg-amber-500" },
+                { label: "Hidden", n: hiddenCount, dot: "bg-zinc-400" },
+              ].map((r) => (
+                <div key={r.label} className="flex items-center justify-between text-[12.5px]">
+                  <span className="flex items-center gap-1.5 font-medium text-foreground/80"><span className={cn("h-2 w-2 rounded-full", r.dot)} />{r.label}</span>
+                  <span className="font-bold tabular-nums">{r.n}</span>
+                </div>
+              ))}
             </div>
-
-            {/* Stats */}
-            <div className="mt-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[12px] text-zinc-600">
-                  <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                  Visible
-                </span>
-                <span className="text-[12px] font-semibold text-zinc-800">{visibleCount}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[12px] text-zinc-600">
-                  <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
-                  Coming Soon
-                </span>
-                <span className="text-[12px] font-semibold text-zinc-800">{comingSoonCount}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[12px] text-zinc-600">
-                  <span className="inline-block h-2 w-2 rounded-full bg-zinc-400" />
-                  Hidden
-                </span>
-                <span className="text-[12px] font-semibold text-zinc-800">{hiddenCount}</span>
-              </div>
-            </div>
-
-            {/* Progress bar */}
             <div className="mt-4 flex h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div className="bg-emerald-500 transition-all duration-300" style={{ width: `${(visibleCount / totalFeatures) * 100}%` }} />
-              <div className="bg-amber-400 transition-all duration-300" style={{ width: `${(comingSoonCount / totalFeatures) * 100}%` }} />
-              <div className="bg-zinc-300 transition-all duration-300" style={{ width: `${(hiddenCount / totalFeatures) * 100}%` }} />
+              <div className="bg-emerald-500 transition-all duration-300" style={{ width: pct(visibleCount) }} />
+              <div className="bg-amber-400 transition-all duration-300" style={{ width: pct(comingSoonCount) }} />
+              <div className="bg-zinc-300 transition-all duration-300" style={{ width: pct(hiddenCount) }} />
             </div>
-            <p className="mt-2 text-[11px] text-muted-foreground">{totalFeatures} total features</p>
-          </div>
+            <p className="mt-2 text-[11px] text-muted-foreground">{totalFeatures} pages in total</p>
+          </FormSectionCard>
 
-          {/* Info panel */}
-          <div className="rounded-2xl border border-dashed border-[#B3BFF6] bg-[#EEF1FD] p-4">
-            <p className="text-[13px] font-semibold text-[#3347D6]">How it works</p>
-            <div className="mt-2 space-y-2 text-[11px] leading-relaxed text-[#3347D6]/70">
-              <p><span className="font-semibold">✓ Visible</span> — Feature opens normally.</p>
-              <p><span className="font-semibold">🚀 Coming Soon</span> — Sidebar shows the item, but clicking it shows a branded &quot;Coming Soon&quot; page.</p>
-              <p><span className="font-semibold">🔒 Hidden</span> — Completely removed from sidebar and navigation.</p>
-            </div>
-          </div>
+          <SettingsNote>
+            <p className="font-semibold">How it works</p>
+            <p className="mt-1">✓ Visible: the page opens normally.</p>
+            <p>🚀 Coming Soon: the menu shows it, but it opens a &quot;Coming Soon&quot; screen.</p>
+            <p>🔒 Hidden: removed from the menu and navigation.</p>
+          </SettingsNote>
 
-          {/* Use cases */}
-          <div className="rounded-2xl border border-dashed border-[#B3BFF6] bg-[#EEF1FD] p-4">
-            <p className="text-[13px] font-semibold text-[#3347D6]">Use cases</p>
-            <ul className="mt-2 space-y-1 text-[11px] leading-relaxed text-[#3347D6]/70">
-              <li>• Demo accounts — show what&apos;s coming</li>
-              <li>• Trial accounts — limit feature access</li>
-              <li>• Beta features — controlled rollout</li>
-              <li>• Subscription tiers — plan-based access</li>
-            </ul>
-          </div>
-
-          {/* Demo Workspace */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-lg bg-violet-100 text-violet-600">
-                <Eye className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-sm font-bold leading-tight">Demo Workspace</p>
-                <p className="text-[11px] text-muted-foreground">Sandbox for demo accounts</p>
-              </div>
-            </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">
-              Mark roles as &quot;Demo&quot; to give them full access with isolated data. Demo users share a sandbox that never touches production.
+          <FormSectionCard title="Demo Workspace" subtitle="Sandbox data for demo accounts" icon={Eye} tone="violet" uppercase={false}>
+            <p className="text-[12px] leading-relaxed text-muted-foreground">
+              A demo role gets full access with its own sample data that never touches your real records.
             </p>
-
-            {/* Visit count */}
             {visitCount !== null && visitCount > 0 && (
-              <div className="mt-3 flex items-center gap-2 rounded-lg bg-violet-50 px-3 py-2">
+              <div className="mt-3 flex items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 ring-1 ring-inset ring-violet-200">
                 <span className="text-[18px] font-bold text-violet-700">{visitCount}</span>
-                <span className="text-[11px] text-violet-600">unique device{visitCount !== 1 ? "s" : ""} visited demo</span>
+                <span className="text-[11.5px] font-medium text-violet-700">unique device{visitCount !== 1 ? "s" : ""} opened the demo</span>
               </div>
             )}
-
-            {/* Demo role toggles */}
-            <div className="mt-4 space-y-2">
+            <div className="mt-3 space-y-1.5">
               {allRoles.filter((r) => r.id !== "platform_owner").map((r) => {
                 const isDemo = demoRoleIds.includes(r.id);
                 return (
-                  <label
-                    key={r.id}
-                    className={cn(
-                      "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-[12px] font-medium transition",
-                      isDemo ? "border-violet-300 bg-violet-50 text-violet-700" : "border-border hover:bg-muted text-zinc-600"
-                    )}
-                  >
-                    <Checkbox
-                      checked={isDemo}
-                      onChange={(next) => toggleDemoRole(r.id, next)}
-                      aria-label={`Mark ${r.label} as demo role`}
-                    />
+                  <div key={r.id} role="button" tabIndex={0} onClick={() => toggleDemoRole(r.id, !isDemo)}
+                    onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleDemoRole(r.id, !isDemo); } }}
+                    className={cn("flex cursor-pointer items-center gap-2.5 rounded-xl border-[1.5px] px-3 py-2 text-[12.5px] font-semibold transition",
+                      isDemo ? "border-violet-300 bg-violet-50 text-violet-800" : "border-border text-foreground hover:border-violet-200")}>
+                    <Checkbox checked={isDemo} onChange={(next) => toggleDemoRole(r.id, next)} aria-label={`Mark ${r.label} as demo role`} />
                     <span className="flex-1 truncate">{r.label}</span>
-                    {isDemo && (
-                      <span className="inline-flex items-center rounded-full bg-violet-200 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-violet-700">
-                        Demo
-                      </span>
-                    )}
-                  </label>
+                    {isDemo && <span className="rounded-full bg-violet-200 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-violet-700">Demo</span>}
+                  </div>
                 );
               })}
             </div>
-
-            {/* Reset demo data */}
             {demoRoleIds.length > 0 && (
               <>
-                <p className="mt-3 flex items-center gap-1 text-[10px] font-medium text-emerald-600">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Demo roles saved automatically
-                </p>
-                <button
-                  onClick={resetDemo}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-[12px] font-semibold text-rose-700 transition hover:bg-rose-100"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Demo Data
-                </button>
+                <p className="mt-3 flex items-center gap-1 text-[11px] font-medium text-emerald-600"><CheckCircle2 className="h-3 w-3" /> Demo roles save automatically</p>
+                <Button variant="outline" size="sm" onClick={resetDemo} className="mt-2 w-full rounded-full border-rose-200 text-rose-700 hover:bg-rose-50">
+                  <RotateCcw className="h-3.5 w-3.5" /> Reset demo data
+                </Button>
               </>
             )}
-          </div>
+          </FormSectionCard>
         </div>
       </div>
     </div>

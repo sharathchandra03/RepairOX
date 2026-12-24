@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { GitBranch, Flag, Clock, Lock, ArrowRight } from "lucide-react";
-import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { GitBranch, Flag, ArrowRight } from "lucide-react";
+import { SettingsPage, SettingsSection, SettingsNote } from "@/components/settings/settings-page";
 import { Input } from "@/components/ui/input";
+import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/utils";
 import { useStoreSettings } from "@/lib/store-settings";
 import { usePermissions } from "@/lib/permissions-context";
@@ -65,75 +66,59 @@ export default function WorkflowSettingsPage() {
         { label: "Workflow" },
       ]}
       title="Workflow"
-      description="Configure how tickets move through their lifecycle. Changes apply to future tickets — existing tickets are never rewritten."
-      onSave={canManage ? handleSave : undefined}
+      description="Defaults and lifecycle for tickets."
+      onSave={handleSave}
       saving={saving}
+      canEdit={canManage}
     >
-      {/* Default status for new tickets */}
-      <SettingsSection
-        title="Default Status"
-        description="The status applied to newly created tickets. Existing tickets keep their current status."
-        icon={Flag}
-      >
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {DEFAULTABLE.map((s) => {
-            const active = defaultStatus === s;
-            const c = color(s);
-            return (
-              <button
-                key={s}
-                disabled={!canManage}
-                onClick={() => setDefaultStatus(s)}
-                className={cn(
-                  "flex items-center gap-2 rounded-xl border px-4 py-3 text-left transition disabled:cursor-not-allowed",
-                  active ? "border-[#4361EE] bg-indigo-50/50" : "border-border hover:border-zinc-300"
-                )}
-              >
-                <span className="h-2.5 w-2.5 rounded-full ring-1 ring-inset ring-black/10" style={{ backgroundColor: c }} />
-                <span className="text-sm font-medium">{STATUS_LABEL[s]}</span>
-                {active && <span className="ml-auto text-[10px] font-semibold text-[#4361EE]">Default</span>}
-              </button>
-            );
-          })}
-        </div>
-      </SettingsSection>
-
-      {/* Default resolution / SLA */}
-      <SettingsSection
-        title="Default Resolution Time"
-        description="Used to compute a ticket's due date when no custom resolution time is entered. Drives the overdue indicator in the ticket table."
-        icon={Clock}
-      >
-        <div className="flex items-end gap-3">
-          <div className="w-40 space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">Minutes</label>
-            <Input
-              type="number"
-              min={1}
-              value={resMinutes}
-              disabled={!canManage}
-              onChange={(e: any) => setResMinutes(e.target.value)}
-            />
+      <SettingsSection title="Defaults for New Tickets" description="Existing tickets are never rewritten" icon={Flag} tone="violet">
+        <div className="space-y-1.5">
+          <p className="text-[12.5px] font-medium text-muted-foreground">Default status</p>
+          <div className="flex flex-wrap gap-2">
+            {DEFAULTABLE.map((s) => {
+              const active = defaultStatus === s;
+              const c = color(s);
+              return (
+                <button
+                  key={s}
+                  disabled={!canManage}
+                  onClick={() => setDefaultStatus(s)}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-left transition disabled:cursor-not-allowed",
+                    active ? "border-[#4361EE] bg-indigo-50/50" : "border-border hover:border-zinc-300"
+                  )}
+                >
+                  <span className="h-2 w-2 rounded-full ring-1 ring-inset ring-black/10" style={{ backgroundColor: c }} />
+                  <span className="text-[12.5px] font-medium">{STATUS_LABEL[s]}</span>
+                  {active && <span className="text-[10px] font-semibold text-[#4361EE]">Default</span>}
+                </button>
+              );
+            })}
           </div>
-          <p className="pb-2 text-[12px] text-muted-foreground">
-            New tickets default to a due date {Number(resMinutes) || 59} minute(s) after creation unless a custom resolution date is set.
-          </p>
+        </div>
+        <div className="mt-3 w-40 space-y-1 border-t pt-3">
+          <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            Resolution time (min)
+            <InfoHint>Used to compute a ticket&apos;s due date when no custom resolution time is entered. Drives the overdue indicator in the ticket table. New tickets are due {Number(resMinutes) || 59} minute(s) after creation.</InfoHint>
+          </label>
+          <Input
+            type="number"
+            min={1}
+            value={resMinutes}
+            disabled={!canManage}
+            onChange={(e: any) => setResMinutes(e.target.value)}
+          />
         </div>
       </SettingsSection>
 
-      {/* Lifecycle visualization */}
-      <SettingsSection
-        title="Status Lifecycle"
-        description="The stages a ticket moves through. Statuses are part of the system and shared with linked invoices."
-        icon={GitBranch}
-      >
-        <div className="flex flex-wrap items-center gap-2">
+      <SettingsSection title="Status Lifecycle" description="System-controlled" icon={GitBranch} tone="indigo">
+        <div className="flex flex-wrap items-center gap-1.5">
           {LIFECYCLE_ORDER.map((s, i) => {
             const c = color(s);
             return (
-              <div key={s} className="flex items-center gap-2">
+              <div key={s} className="flex items-center gap-1.5">
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium ring-1 ring-inset"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium ring-1 ring-inset"
                   style={{ backgroundColor: `${c}15`, color: c, boxShadow: `inset 0 0 0 1px ${c}30` }}
                 >
                   <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: c }} />
@@ -144,43 +129,15 @@ export default function WorkflowSettingsPage() {
             );
           })}
         </div>
-        <p className="mt-3 text-[11px] text-muted-foreground">
-          On multi-device tickets the ticket status is derived from its devices (any Waiting for Parts → Waiting for Parts, any Repaired → Repaired, all Collected → Repaired &amp; Collected, and so on).
-        </p>
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          Status colours are managed in{" "}
+        <p className="mt-2.5 text-[11.5px] text-muted-foreground">
+          Multi-device tickets derive their status from their devices. Colours are managed in{" "}
           <Link href="/settings/tickets/general" className="font-medium text-[#4361EE] hover:underline">Ticket Settings</Link>.
         </p>
+        <SettingsNote tone="warn" className="mt-3">
+          <span className="font-semibold text-amber-900">Invoice required for “Repaired &amp; Collected”.</span>{" "}
+          A ticket can only move there after an invoice is generated for it. This is always enforced and cannot be bypassed from Settings.
+        </SettingsNote>
       </SettingsSection>
-
-      {/* Enforced business rule */}
-      <SettingsSection
-        title="Completion Rules"
-        description="Business rules that always apply, regardless of other configuration."
-        icon={Lock}
-      >
-        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700">
-              <Lock className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-amber-900">Invoice required for “Repaired &amp; Collected”</p>
-              <p className="mt-1 text-[12px] text-amber-800/90">
-                A ticket can only move to <span className="font-medium">Repaired &amp; Collected</span> after an invoice has been
-                generated for it. This is enforced at the data layer for single, bulk, and invoice-driven status changes, and
-                cannot be bypassed from Settings. Creating an invoice for a ticket sets its status automatically.
-              </p>
-            </div>
-          </div>
-        </div>
-      </SettingsSection>
-
-      {!canManage && (
-        <p className="text-center text-[12px] text-muted-foreground">
-          You have view-only access to Workflow settings. Ask an administrator to make changes.
-        </p>
-      )}
     </SettingsPage>
   );
 }

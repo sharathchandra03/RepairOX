@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useStoreSettings } from "@/lib/store-settings";
 import { Input, Label } from "@/components/ui/input";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { toast } from "@/components/ui/toaster";
@@ -27,8 +28,9 @@ export function PrintLabelsDialog({
 }) {
   const inStock = useMemo(() => units.filter((u) => u.status === "in_stock" && u.unitCode), [units]);
   const [scope, setScope] = useState<Scope>(selected && selected.length ? "selected" : inStock.length ? "units" : "sku");
-  const [size, setSize] = useState<LabelSize>("50x30");
-  const [layout, setLayout] = useState<LabelLayout>("roll");
+  const { settings } = useStoreSettings();
+  const [size, setSize] = useState<LabelSize>(settings.inventoryConfig.labels.size);
+  const [layout, setLayout] = useState<LabelLayout>(settings.inventoryConfig.labels.layout);
   const [copies, setCopies] = useState("1");
 
   const model = item.brandModel?.trim() || item.name;

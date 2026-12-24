@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/api-auth";
+import { hasCompanyKeys } from "@/lib/tenancy-server";
 import { orgIdForAuthUser } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +72,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     .maybeSingle();
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
   if (!row) return NextResponse.json({ ok: false, error: "Invoice not found." }, { status: 404 });
+  // Business ids repeat across companies (0158): every stock / cost RPC below
+  // runs as the service role, so it must be told which company it is for.
+  const perCompany = await hasCompanyKeys(admin);
+  const orgArg: { p_org?: string } = perCompany ? { p_org: orgId } : {};
 
   if (!hasBroadKey) {
     const { data: me } = await admin.from("staff").select("id").eq("auth_user_id", user.id).maybeSingle();
@@ -134,6 +139,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
           .from("inventory_item_costs")
           .select("standard_labour_cost, cost_configured")
           .eq("item_id", line.sku)
+          .eq("organization_id", orgId)
           .maybeSingle();
         if (c && (c as any).cost_configured) {
           labour = Number((c as any).standard_labour_cost ?? 0);
@@ -151,7 +157,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     let cost: number | null = null;
     let state = "not_configured";
     if (line.sku) {
-      const { data: wac } = await admin.rpc("inventory_weighted_avg_cost", { p_item_id: line.sku });
+      const { data: wac } = await admin.rpc("inventory_weighted_avg_cost", { p_item_id: line.sku, ...orgArg });
       if (wac != null) {
         cost = Number(wac);
         state = "resolved";
@@ -160,6 +166,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
           .from("inventory_item_costs")
           .select("cost_price, cost_configured")
           .eq("item_id", line.sku)
+          .eq("organization_id", orgId)
           .maybeSingle();
         if (c && (c as any).cost_configured) {
           cost = Number((c as any).cost_price ?? 0);
@@ -174,7 +181,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       if (hasTicket) {
         // Ticket owns consumption; record it so a later finalize won't re-deduct.
         const { error: mErr } = await admin.rpc("mark_ticket_line_consumed", {
-          p_invoice_id: id, p_line_id: lineId, p_item_id: line.sku, p_qty: qty,
+          p_invoice_id: id, p_line_id: lineId, p_item_id: line.sku, p_qty: qty, ...orgArg,
         });
         if (!mErr) marked += 1;
       } else {
@@ -187,13 +194,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         if (pickedUnit) {
           await admin.from("inventory_serials")
             .update({ status: "sold", ticket_id: id, used_at: new Date().toISOString(), used_ref_type: "invoice" })
-            .eq("item_id", line.sku).eq("unit_code", pickedUnit).eq("status", "in_stock");
+            .eq("organization_id", orgId).eq("item_id", line.sku).eq("unit_code", pickedUnit).eq("status", "in_stock");
         }
         const running = (unitTotals.get(line.sku) ?? 0) + qty;
         unitTotals.set(line.sku, running);
-        await admin.rpc("consume_units_fifo", { p_item_id: line.sku, p_qty: Math.round(running), p_status: "sold", p_ref: id, p_ref_type: "invoice" });
+        await admin.rpc("consume_units_fifo", { p_item_id: line.sku, p_qty: Math.round(running), p_status: "sold", p_ref: id, p_ref_type: "invoice", ...orgArg });
         const { data: didConsume, error: cErr } = await admin.rpc("consume_invoice_line_stock", {
-          p_invoice_id: id, p_line_id: lineId, p_item_id: line.sku, p_qty: qty,
+          p_invoice_id: id, p_line_id: lineId, p_item_id: line.sku, p_qty: qty, ...orgArg,
         });
         if (!cErr && didConsume === true) consumed += 1;
       }
@@ -205,7 +212,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     // parent invoice and rejects any mismatch. Immutable from the client.
     const { error: upErr } = await admin
       .from("invoice_line_costs")
-      .upsert(costRows, { onConflict: "invoice_id,line_id" });
+      .upsert(costRows.map((r) => ({ ...r, organization_id: orgId })), {
+        onConflict: perCompany ? "organization_id,invoice_id,line_id" : "invoice_id,line_id",
+      });
     if (upErr) return NextResponse.json({ ok: false, error: upErr.message }, { status: 400 });
   }
 
@@ -214,7 +223,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   let usageLogged = 0;
   {
     const { data: me } = await admin.from("staff").select("id").eq("auth_user_id", user.id).maybeSingle();
-    const { data: n, error: uErr } = await admin.rpc("inv_usage_log_invoice", { p_invoice_id: id, p_actor: (me as any)?.id ?? null });
+    const { data: n, error: uErr } = await admin.rpc("inv_usage_log_invoice", { p_invoice_id: id, p_actor: (me as any)?.id ?? null, ...orgArg });
     if (uErr) console.error("[finalize-costing] inv_usage_log_invoice failed:", uErr.message);
     else usageLogged = Number(n ?? 0);
   }

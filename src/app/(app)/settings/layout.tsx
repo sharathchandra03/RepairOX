@@ -15,6 +15,8 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   // forms (toggles, single-column inputs, etc.).
   const isWide =
     pathname.startsWith("/settings/roles-permissions") ||
+    // Billing & Plan shows four plan cards side by side.
+    pathname.startsWith("/settings/store/billing") ||
     pathname.startsWith("/settings/customers/manage") ||
     // Device Catalog (Price List) is a data-grid-heavy admin page — it needs the
     // full width so its 6-tab bar stays on one line and its tables/galleries
@@ -24,6 +26,13 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
     pathname.startsWith("/settings/system/trash") ||
     // Lead Form Options is a two-pane field/option editor.
     pathname.startsWith("/settings/leads/form-edit");
+  // List/editor pages that need a bit more room than a plain form.
+  const MEDIUM = [
+    "/settings/store/configuration", "/settings/store/billing", "/settings/categories", "/settings/tickets/qc",
+    "/settings/tickets/assigned", "/settings/tickets/general", "/settings/customers/groups", "/settings/inventory/lists",
+    "/settings/integrations/whatsapp", "/settings/notifications/alerts", "/settings/system/backup", "/settings/system/preferences",
+  ];
+  const isMedium = MEDIUM.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
   return (
     <div className="flex -mx-4 -mt-2 -mb-4 sm:-mx-6 lg:-mx-8" style={{ height: "calc(100vh - 56px)" }}>
@@ -63,7 +72,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
 
       {/* Right content area — scrolls independently */}
       <main className="flex-1 min-w-0 overflow-y-auto">
-        <div className={`${isWide ? "max-w-none" : "max-w-4xl"} mx-auto px-4 py-6 sm:px-6 lg:px-8`}>
+        <div className={`${isWide ? "max-w-none" : isMedium ? "max-w-5xl" : "max-w-[820px]"} mx-auto px-4 py-6 sm:px-6 lg:px-8`}>
           {/* Origin-aware "← Back to <Module>" — renders only when Settings was
               opened from another module (via ?from=). Reusable across modules. */}
           <Suspense fallback={null}>

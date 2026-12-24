@@ -35,7 +35,8 @@ export async function GET(req: Request, { params }: { params: { token: string } 
     return NextResponse.json({ ok: false, error: "This link is no longer active.", store }, { status: 404 });
   }
   const type = link.doc_type as ShareDocType;
-  const { data: row } = await admin.from(TABLE[type]).select("*").eq("id", link.doc_id).maybeSingle();
+  // Document ids repeat across companies (0158): look it up inside the link's company.
+  const { data: row } = await admin.from(TABLE[type]).select("*").eq("id", link.doc_id).eq("organization_id", link.organization_id).maybeSingle();
   if (!row || row.deleted_at || row.organization_id !== link.organization_id) {
     return NextResponse.json({ ok: false, error: "This document is no longer available.", store }, { status: 404 });
   }
@@ -44,7 +45,7 @@ export async function GET(req: Request, { params }: { params: { token: string } 
   }
   let ticketNo: string | null = null;
   if (type === "invoice" && row.ticket_id) {
-    const { data: t } = await admin.from("tickets").select("ticket_no").eq("id", row.ticket_id).maybeSingle();
+    const { data: t } = await admin.from("tickets").select("ticket_no").eq("id", row.ticket_id).eq("organization_id", link.organization_id).maybeSingle();
     ticketNo = (t?.ticket_no as string) ?? null;
   }
   // Fire-and-forget open tracking.

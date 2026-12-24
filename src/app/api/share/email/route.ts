@@ -50,11 +50,16 @@ export async function POST(req: Request) {
     }
   }
 
-  const { data: s } = await guard.admin.from("organization_settings").select("store_name, phone, mobile, email, logo")
+  const { data: s } = await guard.admin.from("organization_settings").select("store_name, phone, mobile, email, logo, email_config")
     .eq("organization_id", access.row.organization_id).maybeSingle();
   const storeName = (s?.store_name as string) || "Our store";
   const storePhone = (s?.phone as string) || (s?.mobile as string) || "";
   const storeEmail = (s?.email as string) || "";
+  // Settings → Integrations → Email.
+  const ec = (s?.email_config && typeof s.email_config === "object" ? s.email_config : {}) as { replyTo?: unknown; signature?: unknown; bccStore?: unknown };
+  const replyTo = typeof ec.replyTo === "string" && EMAIL_RE.test(ec.replyTo.trim()) ? ec.replyTo.trim() : storeEmail;
+  const signature = typeof ec.signature === "string" ? ec.signature.trim().slice(0, 600) : "";
+  const bcc = ec.bccStore === true && EMAIL_RE.test(replyTo) ? replyTo : undefined;
   const row = access.row;
   const ref = (row.quotation_no as string) || (row.ticket_no as string) || row.id;
   const customer = (row.customer as string) || (row.customer_name as string) || "";
@@ -68,7 +73,7 @@ export async function POST(req: Request) {
   ];
   const text = [
     ...lines, "", note, note ? "" : null, `View or download it here: ${url}`,
-    attachment ? "A PDF copy is attached." : null, "", `${storeName}${storePhone ? ` · ${storePhone}` : ""}`,
+    attachment ? "A PDF copy is attached." : null, "", signature || null, signature ? "" : null, `${storeName}${storePhone ? ` · ${storePhone}` : ""}`,
   ].filter((l) => l !== null).join("\n");
   const html = `<!doctype html><html><body style="margin:0;background:#F3F5FB;font-family:Arial,Helvetica,sans-serif;color:#1F2937">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
@@ -83,13 +88,14 @@ ${note ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.5;white-space:p
 <p style="margin:22px 0;text-align:center"><a href="${escapeHtml(url)}" style="display:inline-block;background:#4361EE;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 26px;border-radius:12px">View ${escapeHtml(noun)}</a></p>
 ${attachment ? `<p style="margin:0 0 8px;font-size:13px;color:#6B7280;text-align:center">A PDF copy is attached to this email.</p>` : ""}
 <p style="margin:0;font-size:12px;color:#9CA3AF;text-align:center;word-break:break-all">Or open: ${escapeHtml(url)}</p>
+${signature ? `<p style="margin:18px 0 0;font-size:13px;line-height:1.5;white-space:pre-line;color:#374151">${escapeHtml(signature)}</p>` : ""}
 </td></tr>
 <tr><td style="border-top:1px solid #E5E7EB;padding:14px 24px;font-size:12px;color:#6B7280">${escapeHtml(storeName)}${storePhone ? ` · ${escapeHtml(storePhone)}` : ""}${storeEmail ? ` · ${escapeHtml(storeEmail)}` : ""}</td></tr>
 </table></td></tr></table></body></html>`;
 
   const log = { organization_id: row.organization_id, doc_type: type, doc_id: row.id, link_id: link.id, to_email: to, sent_by: access.caller.staffId };
   try {
-    await sendMail({ to, subject, html, text, replyTo: storeEmail || undefined, fromName: storeName, attachments: attachment ? [attachment] : undefined });
+    await sendMail({ to, subject, html, text, replyTo: replyTo || undefined, bcc, fromName: storeName, attachments: attachment ? [attachment] : undefined });
   } catch (e: any) {
     const msg = String(e?.message ?? "Email could not be sent.").slice(0, 500);
     await guard.admin.from("document_share_emails").insert({ ...log, status: "failed", error: msg });

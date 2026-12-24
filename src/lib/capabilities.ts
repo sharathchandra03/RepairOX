@@ -160,6 +160,8 @@ export const CAP = {
     // System / preferences / backup / integrations (full tier)
     system: ["settings_system_manage", "system_administrator", "manage_settings"],
     integrations: ["manage_integrations", "manage_settings"],
+    // Settings → System → Backup & Export (full data export of the org).
+    backup: ["backup_restore", "system_administrator", "manage_settings"],
     // Notifications config
     notifications: ["manage_notifications", "manage_settings"],
     // Financial (currency/tax/accounting/expense categories)

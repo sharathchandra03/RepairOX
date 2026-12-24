@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Trash2, Upload, Save, RotateCcw, Image as ImageIcon, ChevronDown, ChevronUp, Loader2, Pencil, Archive, ArchiveRestore, Check, X, Search } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
+import { Plus, Trash2, Upload, Save, RotateCcw, Image as ImageIcon, ChevronDown, ChevronUp, Loader2, Pencil, Archive, ArchiveRestore, Check, X, Search, FolderPlus, LayoutGrid, Tag, List, Wrench, Layers } from "lucide-react";
+import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -104,17 +104,17 @@ export default function CategoriesSettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Settings"
-        title="Device Categories"
-        subtitle="Manage the device categories shown during ticket creation."
-      />
+    <SettingsPage
+      breadcrumbs={[{ label: "Tickets", href: "/settings/tickets/general" }, { label: "Device Categories" }]}
+      title="Device Categories"
+      description="Manage the device categories shown during ticket creation."
+      canEdit={canManageCategories}
+      lockControls={false}
+    >
 
       {/* Add New */}
       {canManageCategories && (
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">Add New Category</p>
+        <SettingsSection title="Add New Category" icon={FolderPlus}>
           <div className="flex items-end gap-3">
             <div className="flex-1 space-y-1">
               <Label>Category Name *</Label>
@@ -129,14 +129,11 @@ export default function CategoriesSettingsPage() {
               <Plus className="h-4 w-4" /> Add
             </Button>
           </div>
-        </div>
+        </SettingsSection>
       )}
 
       {/* Category Grid */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-4">
-          Categories ({categories.length})
-        </p>
+      <SettingsSection title={`Categories (${categories.length})`} icon={LayoutGrid}>
         {!loaded ? (
           <div className="flex items-center justify-center py-12 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
@@ -150,7 +147,7 @@ export default function CategoriesSettingsPage() {
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="group relative flex flex-col items-center rounded-xl border border-border p-4 transition hover:border-zinc-300"
+                  className="group relative flex flex-col items-center rounded-xl border-[1.5px] border-border p-4 transition hover:border-[#4361EE]/40"
                 >
                   {/* Image / Upload Area */}
                   <label className="relative grid h-16 w-16 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-zinc-200 bg-zinc-50 transition hover:border-[#4361EE]/40 hover:bg-indigo-50/30 overflow-hidden">
@@ -183,13 +180,13 @@ export default function CategoriesSettingsPage() {
 
                   {/* Label — click to rename (when permitted) */}
                   {editingCategoryId === cat.id ? (
-                    <input
+                    <Input
                       value={editingCategoryLabel}
                       autoFocus
-                      onChange={(e) => setEditingCategoryLabel(e.target.value)}
+                      onChange={(e: any) => setEditingCategoryLabel(e.target.value)}
                       onBlur={saveCategoryLabel}
-                      onKeyDown={(e) => { if (e.key === "Enter") saveCategoryLabel(); if (e.key === "Escape") setEditingCategoryId(null); }}
-                      className="mt-2.5 w-full rounded-md border border-[#4361EE] bg-white px-1.5 py-0.5 text-center text-[12px] font-semibold text-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#4361EE]/15"
+                      onKeyDown={(e: any) => { if (e.key === "Enter") saveCategoryLabel(); if (e.key === "Escape") setEditingCategoryId(null); }}
+                      className="mt-2.5 h-8 text-center text-[12px] font-semibold"
                     />
                   ) : canManageCategories ? (
                     <button
@@ -230,7 +227,7 @@ export default function CategoriesSettingsPage() {
             </AnimatePresence>
           </div>
         )}
-      </div>
+      </SettingsSection>
 
       {/* Actions */}
       {canManageCategories && (
@@ -250,7 +247,7 @@ export default function CategoriesSettingsPage() {
 
       {/* ─── Issue Library ─── */}
       <IssueLibrarySection />
-    </div>
+    </SettingsPage>
   );
 }
 
@@ -362,8 +359,7 @@ function BrandsModelsSection() {
       </div>
 
       {/* Category navigation — pick one category, manage ONLY its dataset */}
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">Select a category</p>
+      <SettingsSection title="Select a category" icon={Layers}>
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {categoryOptions.map((c) => {
@@ -403,14 +399,11 @@ function BrandsModelsSection() {
             {showArchived ? "Archived" : "Show archived"}
           </button>
         </div>
-      </div>
+      </SettingsSection>
 
       {/* Add New Brand under the selected category */}
       {!showArchived && (
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-            Add Brand{activeCategoryLabel ? ` to ${activeCategoryLabel}` : ""}
-          </p>
+        <SettingsSection title={`Add Brand${activeCategoryLabel ? ` to ${activeCategoryLabel}` : ""}`} icon={Tag}>
           <div className="flex items-end gap-3">
             <div className="flex-1 space-y-1">
               <Label>Brand Name *</Label>
@@ -426,18 +419,17 @@ function BrandsModelsSection() {
               <Plus className="h-4 w-4" /> Add
             </Button>
           </div>
-        </div>
+        </SettingsSection>
       )}
 
       {/* Brand List with expandable Models */}
-      <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
-        <div className="px-5 py-3 border-b border-border">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {showArchived
-              ? `Archived Brands (${scopedBrands.length})`
-              : `${activeCategoryLabel || "Category"} · Brands (${scopedBrands.length})`}
-          </p>
-        </div>
+      <SettingsSection
+        title={showArchived
+          ? `Archived Brands (${scopedBrands.length})`
+          : `${activeCategoryLabel || "Category"} · Brands (${scopedBrands.length})`}
+        icon={List}
+        bodyClassName="p-0"
+      >
         <div className="divide-y divide-border">
           {scopedBrands.sort((a, b) => a.name.localeCompare(b.name)).map((brand) => {
             const allModels = deviceModels.filter((m) => m.brandId === brand.id);
@@ -605,7 +597,7 @@ function BrandsModelsSection() {
             );
           })}
           {scopedBrands.length === 0 && (
-            <div className="px-5 py-8 text-center text-sm text-muted-foreground">
+            <div className="m-5 rounded-xl border border-dashed border-border py-8 text-center text-[13px] text-muted-foreground">
               {showArchived
                 ? "No archived brands."
                 : activeCategory
@@ -614,19 +606,18 @@ function BrandsModelsSection() {
             </div>
           )}
         </div>
-      </div>
+      </SettingsSection>
 
       {/* Reset */}
       {canManage && (
-        <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-card">
-          <div>
-            <p className="text-sm font-medium">Reset Brands &amp; Models</p>
-            <p className="text-[11px] text-muted-foreground">Restore to the default list. Changes reflect immediately in the ticket form.</p>
+        <SettingsSection title="Reset Brands & Models" icon={RotateCcw} tone="amber">
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-[12.5px] text-muted-foreground">Restore to the default list. Changes reflect immediately in the ticket form.</p>
+            <Button variant="outline" size="md" onClick={resetBrandsAndModels}>
+              <RotateCcw className="h-4 w-4" /> Reset Defaults
+            </Button>
           </div>
-          <Button variant="outline" size="md" onClick={resetBrandsAndModels}>
-            <RotateCcw className="h-4 w-4" /> Reset Defaults
-          </Button>
-        </div>
+        </SettingsSection>
       )}
     </>
   );
@@ -656,8 +647,7 @@ function IssueLibrarySection() {
       </div>
 
       {/* Add New Issue */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">Add New Issue</p>
+      <SettingsSection title="Add New Issue" icon={Wrench}>
         <div className="flex items-end gap-3">
           <div className="flex-1 space-y-1">
             <Label>Issue Name *</Label>
@@ -672,15 +662,10 @@ function IssueLibrarySection() {
             <Plus className="h-4 w-4" /> Add
           </Button>
         </div>
-      </div>
+      </SettingsSection>
 
       {/* Issue List */}
-      <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
-        <div className="px-5 py-3 border-b border-border">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Issues ({issueLibrary.length})
-          </p>
-        </div>
+      <SettingsSection title={`Issues (${issueLibrary.length})`} icon={List} bodyClassName="p-0">
         <div className="divide-y divide-border max-h-[400px] overflow-y-auto">
           {sortedIssues.map((issue) => (
             <div key={issue} className="flex items-center justify-between px-5 py-2.5 hover:bg-muted/30 transition">
@@ -702,10 +687,10 @@ function IssueLibrarySection() {
             </div>
           ))}
           {issueLibrary.length === 0 && (
-            <div className="px-5 py-8 text-center text-sm text-muted-foreground">No issues configured. Add one above.</div>
+            <div className="m-5 rounded-xl border border-dashed border-border py-8 text-center text-[13px] text-muted-foreground">No issues configured. Add one above.</div>
           )}
         </div>
-      </div>
+      </SettingsSection>
     </>
   );
 }

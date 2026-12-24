@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { Upload, X, Image as ImageIcon, Loader2, Images, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { getOrgId } from "@/lib/org-id";
 import { useCatalog } from "@/lib/catalog-context";
 import { ModalPortal } from "@/components/ui/modal-portal";
 import { collectMedia } from "./media-library";
@@ -50,7 +51,9 @@ export function ImageUpload({
   const uploadToStorage = async (blob: Blob, ext: string): Promise<string | null> => {
     if (!isSupabaseConfigured || !supabase) return null;
     try {
-      const fileName = `${folder}/${crypto.randomUUID()}.${ext}`;
+      // Files live under the company's own folder (storage policy, migration 0158).
+      const orgId = await getOrgId();
+      const fileName = `${orgId ? `${orgId}/` : ""}${folder}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage
         .from(BUCKET_NAME)
         .upload(fileName, blob, {

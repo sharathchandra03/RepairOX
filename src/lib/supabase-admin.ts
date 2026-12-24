@@ -21,5 +21,9 @@ export function createAdminClient(): SupabaseClient {
   }
   return createClient(url, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
+    // Next.js caches fetch() GETs in route handlers by default, which made
+    // server routes read stale rows (e.g. a trial end date that had already
+    // changed). Database reads must always be live.
+    global: { fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, cache: "no-store" }) },
   });
 }

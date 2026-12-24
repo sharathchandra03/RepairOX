@@ -4,8 +4,9 @@ import { useState, useEffect } from "react";
 import {
   HelpCircle, MoreHorizontal, ChevronDown, Menu,
   ShoppingBag, Check, LayoutGrid, LogOut, MessageCircle, UserCog,
-  Clock, Coffee, Play, BarChart3,
+  Clock, Coffee, Play, BarChart3, Building2,
 } from "lucide-react";
+import { useCompanyAccess } from "@/components/company/company-access";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { Avatar } from "@/components/ui/avatar";
 import { Dropdown, MenuItem, MenuLabel } from "@/components/ui/dropdown";
@@ -63,6 +64,8 @@ export function Topbar({
     return () => clearInterval(t);
   }, [chipHover]);
   const { allowedWorkspaces: allowed, role, isPreviewing, currentUser, logout } = usePermissions();
+  // RepairOX platform admins (not a company role) get the Platform Console.
+  const { access: companyAccess } = useCompanyAccess();
   const { status: workStatus, startBreak, endBreak, startWork, endWork } = useWorkSession();
   // Work Session is Sales-Agent-only this phase — the owner never sees the Work
   // Status / Start Work controls (Online ≠ Working; owner ≠ agent). endWork on
@@ -278,6 +281,11 @@ export function Topbar({
               <MenuItem icon={UserCog} onClick={() => { router.push("/account"); close(); }}>
                 My Account
               </MenuItem>
+              {companyAccess?.isPlatformAdmin && (
+                <MenuItem icon={Building2} onClick={() => { router.push("/platform"); close(); }}>
+                  Platform Console
+                </MenuItem>
+              )}
 
               {/* Work Status + context actions. Separate from Online presence
                   (the green roster dot) — this is the user's WORK status,

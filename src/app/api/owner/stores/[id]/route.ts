@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasCompanyKeys } from "@/lib/tenancy-server";
 import { requirePermission } from "@/lib/api-auth";
 import { orgIdForAuthUser } from "@/lib/tenant";
 
@@ -65,6 +66,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     .from("branches")
     .update(patch)
     .eq("id", params.id)
+    .eq("organization_id", orgId)
     .select("id, name, code, address, is_active, environment, created_at, manager_staff_id")
     .single();
   if (error || !updated) {
@@ -132,7 +134,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   if (grants.length > 0) {
     const missingIds = grants.map((g) => g.staff_id).filter((id) => !membersById.has(id));
     if (missingIds.length > 0) {
-      const { data: extra } = await admin.from("staff").select("*").in("id", missingIds);
+      const { data: extra } = await admin.from("staff").select("*").eq("organization_id", orgId).in("id", missingIds);
       for (const s of extra ?? []) {
         membersById.set(s.id, { row: s, isHome: s.branch_id === params.id, grantRoleId: null, createdByGrant: null, viaGrant: true });
       }
@@ -149,14 +151,16 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   )) as string[];
   const creatorNames = new Map<string, string>();
   if (creatorIds.length > 0) {
-    const { data: creators } = await admin.from("staff").select("id, name").in("id", creatorIds);
+    const { data: creators } = await admin.from("staff").select("id, name").eq("organization_id", orgId).in("id", creatorIds);
     for (const c of creators ?? []) creatorNames.set(c.id, c.name as string);
   }
 
   // Roles that carry store administration — used to label access origin.
-  const { data: mgrRoleRows } = await admin
+  let mgrQuery = admin
     .from("role_permissions").select("role_id, permission_key")
     .in("permission_key", ["manage_branches", "full_access", "*"]);
+  if (await hasCompanyKeys(admin)) mgrQuery = mgrQuery.eq("organization_id", orgId);
+  const { data: mgrRoleRows } = await mgrQuery;
   const managerRoleIds = new Set((mgrRoleRows ?? []).map((r) => r.role_id as string));
 
   const members = Array.from(membersById.values()).map(({ row, isHome, grantRoleId, createdByGrant, viaGrant }) => {
@@ -203,7 +207,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const m = members.find((x) => x.id === managerStaffId);
     if (m) manager = { id: m.id, name: m.name, email: m.email };
     else {
-      const { data: mr } = await admin.from("staff").select("id, name, email").eq("id", managerStaffId).maybeSingle();
+      const { data: mr } = await admin.from("staff").select("id, name, email").eq("id", managerStaffId).eq("organization_id", orgId).maybeSingle();
       if (mr) manager = { id: mr.id, name: mr.name as string, email: (mr.email as string) ?? "" };
     }
   }
@@ -294,7 +298,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
 
   // ── ARCHIVE (safe default): deactivate, preserve all data. ──
   if (mode !== "delete") {
-    const { error } = await admin.from("branches").update({ is_active: false }).eq("id", params.id);
+    const { error } = await admin.from("branches").update({ is_active: false }).eq("id", params.id).eq("organization_id", guard.orgId);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true, mode: "archived" });
   }
@@ -309,10 +313,17 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
   }
 
   let counts: Record<string, number> = {};
+  // If the data summary can't be read, refuse: never hard-delete a store
+  // whose contents are unknown.
   try {
-    const { data: summary } = await admin.rpc("store_data_summary", { p_branch_id: params.id });
-    counts = (summary as Record<string, number>) ?? {};
-  } catch { /* fall through — treat as unknown, refuse to be safe */ }
+    const { data: summary, error: sumErr } = await admin.rpc("store_data_summary", { p_branch_id: params.id });
+    if (sumErr || !summary) {
+      return NextResponse.json({ ok: false, reason: "unknown", error: "Couldn't check this store's records. Archive it instead, or try again." }, { status: 409 });
+    }
+    counts = summary as Record<string, number>;
+  } catch {
+    return NextResponse.json({ ok: false, reason: "unknown", error: "Couldn't check this store's records. Archive it instead, or try again." }, { status: 409 });
+  }
   const totalData = Object.values(counts).reduce((a, b) => a + (Number(b) || 0), 0);
   if (totalData > 0) {
     // Never destroy history. Force the caller to archive instead.
@@ -321,7 +332,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
 
   // Empty store — safe to hard delete. user_stores/branch_settings cascade or
   // are cleaned by FK on delete.
-  const { error } = await admin.from("branches").delete().eq("id", params.id);
+  const { error } = await admin.from("branches").delete().eq("id", params.id).eq("organization_id", guard.orgId);
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
   return NextResponse.json({ ok: true, mode: "deleted" });
 }

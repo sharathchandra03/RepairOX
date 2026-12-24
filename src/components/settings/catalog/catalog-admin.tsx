@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { LayoutGrid, Building2, Laptop, Wrench, ArrowLeftRight, Images } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SettingsBreadcrumb } from "@/components/settings/settings-breadcrumb";
+import { SettingsPage } from "@/components/settings/settings-page";
 import { useCatalog } from "@/lib/catalog-context";
 import { CatalogSelectionProvider, useCatalogSelection, type CatalogTabId } from "./catalog-selection";
 import { CategoriesTab } from "./categories-tab";
@@ -57,21 +57,16 @@ function CatalogAdminInner() {
   };
 
   return (
+    <SettingsPage
+      breadcrumbs={[{ label: "Price List", href: "/settings/inventory/price-lists" }, { label: "Device Catalog" }]}
+      title="Device Catalog"
+      description="The master source for categories, brands, models, images, parts and pricing across RepairOX."
+      lockControls={false}
+    >
     <div>
-      <SettingsBreadcrumb items={[{ label: "Inventory", href: "/settings/inventory/general" }, { label: "Price List" }]} />
-
-      <div className="mb-5 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-xl font-bold tracking-tight">Device Catalog</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            The master source for categories, brands, models, images, parts and pricing across RepairOX.
-          </p>
-        </div>
-      </div>
-
       {/* Tab bar — wraps to a second row on narrow widths so every tab
           (including Import / Export) stays reachable; never clips a tab. */}
-      <div className="mb-5 flex flex-wrap items-center gap-x-1 gap-y-0 border-b border-border">
+      <div className="mb-5 flex flex-wrap items-center gap-x-1 gap-y-0 rounded-2xl border-[1.5px] border-border bg-card px-2 shadow-[0_1px_2px_rgba(20,30,80,0.04)]">
         {TABS.map((t) => {
           const active = tab === t.id;
           return (
@@ -80,7 +75,7 @@ function CatalogAdminInner() {
               onClick={() => setTab(t.id)}
               className={cn(
                 "relative flex shrink-0 items-center gap-2 px-3.5 py-2.5 text-[13px] font-medium transition-colors",
-                active ? "text-brand-600" : "text-muted-foreground hover:text-foreground"
+                active ? "text-[#3347B8] font-semibold" : "text-foreground/75 hover:text-foreground"
               )}
             >
               <t.icon className="h-4 w-4" />
@@ -115,5 +110,6 @@ function CatalogAdminInner() {
         </>
       )}
     </div>
+    </SettingsPage>
   );
 }

@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Ticket as TicketIcon, FileText, Footprints, Users, Trash2, RotateCcw, RefreshCw,
 } from "lucide-react";
-import { SettingsBreadcrumb } from "@/components/settings/settings-breadcrumb";
+import { SettingsPage } from "@/components/settings/settings-page";
 import { RequireCapability } from "@/components/common/require-capability";
 import { TableSearch } from "@/components/common/table-utility-bar";
 import { DateRangePicker } from "@/components/filters/date-range-picker";
@@ -289,28 +289,17 @@ function TrashBinInner() {
   const colCount = 6 + (canRestore ? 2 : 0) + (showStoreCol ? 1 : 0);
 
   return (
-    <div className="space-y-5">
-      <SettingsBreadcrumb items={[{ label: "System" }, { label: "Trash Bin" }]} />
-
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
-            <Trash2 className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="font-display text-xl font-bold tracking-tight">Trash Bin</h1>
-            <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-              Everything deleted from Tickets, Invoices, Walk-Ins and Leads is kept here, with who created it and who
-              deleted it. {canRestore ? "Restore a record and it returns exactly as it was." : "You can view deleted records but not restore them."}
-            </p>
-          </div>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => { cacheRef.current.clear(); void load(); }} disabled={loading}>
+    <SettingsPage
+      breadcrumbs={[{ label: "System", href: "/settings/system/preferences" }, { label: "Trash Bin" }]}
+      title="Trash Bin"
+      icon={Trash2}
+      description={`Everything deleted from Tickets, Invoices, Walk-Ins and Leads is kept here, with who created it and who deleted it. ${canRestore ? "Restore a record and it returns exactly as it was." : "You can view deleted records but not restore them."}`}
+      actions={
+        <Button variant="outline" size="sm" className="rounded-full" onClick={() => { cacheRef.current.clear(); void load(); }} disabled={loading}>
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} /> Refresh
         </Button>
-      </div>
-
+      }
+    >
       {/* Type separation — each card is a tab */}
       <div role="tablist" aria-label="Deleted record type" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {TRASH_KINDS.map((k) => {
@@ -521,7 +510,7 @@ function TrashBinInner() {
         confirmLabel="Restore"
         danger={false}
       />
-    </div>
+    </SettingsPage>
   );
 }
 

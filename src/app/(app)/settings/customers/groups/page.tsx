@@ -4,7 +4,7 @@ import { requireFields } from "@/lib/form-validation";
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Edit2, Archive, ArchiveRestore, Trash2, X, ArrowUp, ArrowDown, Tag, Users } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
+import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { RSelect } from "@/components/ui/rselect";
@@ -96,31 +96,33 @@ export default function CustomerGroupsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Settings › Customers"
-        title="Customer Groups"
-        subtitle="Reusable segmentation labels (VIP, Wholesale, Corporate…). A customer can belong to many groups. Groups are separate from Customer Type and Source."
-        actions={
-          canManage ? (
-            <Button size="md" onClick={openNew}>
-              <Plus className="h-4 w-4" /> New Group
-            </Button>
-          ) : undefined
-        }
-      />
+    <SettingsPage
+      breadcrumbs={[{ label: "Customers", href: "/settings/customers/groups" }, { label: "Customer Groups" }]}
+      title="Customer Groups"
+      description="Reusable segmentation labels (VIP, Wholesale, Corporate…). A customer can belong to many groups. Groups are separate from Customer Type and Source."
+      canEdit={canManage}
+      lockControls={false}
+      actions={
+        <Button size="md" onClick={openNew}>
+          <Plus className="h-4 w-4" /> New Group
+        </Button>
+      }
+    >
 
       {/* Form */}
       <AnimatePresence>
         {showForm && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-              <div className="mb-4 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">{editingId ? "Edit Group" : "New Customer Group"}</h3>
-                <button onClick={resetForm} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted transition">
+            <SettingsSection
+              title={editingId ? "Edit Group" : "New Customer Group"}
+              icon={Tag}
+              tone="violet"
+              action={
+                <button onClick={resetForm} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted transition" aria-label="Close">
                   <X className="h-4 w-4" />
                 </button>
-              </div>
+              }
+            >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1 lg:col-span-1">
                   <Label>Group Name *</Label>
@@ -148,18 +150,13 @@ export default function CustomerGroupsPage() {
                   {editingId ? "Update Group" : "Create Group"}
                 </Button>
               </div>
-            </div>
+            </SettingsSection>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Active groups */}
-      <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border px-5 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Active Groups ({activeGroups.length})
-          </p>
-        </div>
+      <SettingsSection title={`Active Groups (${activeGroups.length})`} icon={Users} tone="violet" bodyClassName="p-0">
         {activeGroups.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-12 text-center">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-indigo-50 text-[#4361EE] ring-1 ring-inset ring-indigo-200">
@@ -190,16 +187,11 @@ export default function CustomerGroupsPage() {
             ))}
           </div>
         )}
-      </div>
+      </SettingsSection>
 
       {/* Archived groups */}
       {archivedGroups.length > 0 && (
-        <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
-          <div className="border-b border-border px-5 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Archived ({archivedGroups.length})
-            </p>
-          </div>
+        <SettingsSection title={`Archived (${archivedGroups.length})`} icon={Archive} tone="violet" bodyClassName="p-0">
           <div className="divide-y divide-border">
             {archivedGroups.map((g) => (
               <GroupRow
@@ -216,9 +208,9 @@ export default function CustomerGroupsPage() {
               />
             ))}
           </div>
-        </div>
+        </SettingsSection>
       )}
-    </div>
+    </SettingsPage>
   );
 }
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/account-security";
+import { requireActiveUser } from "@/lib/account-security";
 import { resolveStaff, loadSessionWithBreaks, type AdminLike } from "@/lib/work-session-server";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
    ────────────────────────────────────────────────────────────────────────── */
 
 export async function POST(req: Request) {
-  const guard = await requireUser(req);
+  const guard = await requireActiveUser(req);
   if (!guard.ok) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status });
   const admin = guard.admin as AdminLike;
 

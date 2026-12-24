@@ -5,6 +5,7 @@
    offers these lists plus any value already used by an existing item, so nothing in use ever disappears.
    Names are singular ("Camera", not "Cameras"). */
 import { CATEGORIES, UOMS } from "@/lib/inventory-data";
+import type { LabelLayout, LabelSize } from "@/lib/item-label";
 
 export const DEFAULT_GRADE_LIST = ["OEM", "Premium", "OLED", "Incell", "Aftermarket", "Refurbished", "Used / Pulled"];
 export const DEFAULT_COLOUR_LIST = ["Black", "White", "Silver", "Gold", "Graphite", "Blue", "Red", "Green", "Purple", "Pink", "Titanium"];
@@ -33,6 +34,8 @@ export type InventoryConfig = {
     /** Count stock on new parts (availability check + deduction when billing). */
     trackStock: boolean;
   };
+  /** Pre-selected in the Print labels dialogs (Settings → Inventory → Barcode & Labels). */
+  labels: { size: LabelSize; layout: LabelLayout };
 };
 
 export const DEFAULT_INVENTORY_CONFIG: InventoryConfig = {
@@ -43,6 +46,7 @@ export const DEFAULT_INVENTORY_CONFIG: InventoryConfig = {
   lossReasons: DEFAULT_LOSS_REASONS,
   damageReasons: DEFAULT_DAMAGE_REASONS,
   defaults: { unit: "Piece", gstRate: 0, minStock: null, maxStock: null, skuPrefix: "", trackStock: true },
+  labels: { size: "50x30", layout: "roll" },
 };
 
 export const INVENTORY_LIST_META: Record<InventoryListKey, { title: string; singular: string; hint: string; example: string }> = {
@@ -71,6 +75,7 @@ export function normalizeInventoryConfig(raw: unknown): InventoryConfig {
   let o: Record<string, unknown> = {};
   try { const p = typeof raw === "string" ? JSON.parse(raw) : raw; if (p && typeof p === "object" && !Array.isArray(p)) o = p as Record<string, unknown>; } catch { /* keep defaults */ }
   const df = (o.defaults && typeof o.defaults === "object" ? o.defaults : {}) as Record<string, unknown>;
+  const lb = (o.labels && typeof o.labels === "object" ? o.labels : {}) as Record<string, unknown>;
   const units = asList(o.units, d.units);
   const unit = typeof df.unit === "string" && units.includes(df.unit) ? df.unit : units.includes(d.defaults.unit) ? d.defaults.unit : units[0];
   return {
@@ -87,6 +92,10 @@ export function normalizeInventoryConfig(raw: unknown): InventoryConfig {
       maxStock: numOrNull(df.maxStock),
       skuPrefix: typeof df.skuPrefix === "string" ? df.skuPrefix.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) : "",
       trackStock: typeof df.trackStock === "boolean" ? df.trackStock : true,
+    },
+    labels: {
+      size: lb.size === "40x25" || lb.size === "60x40" || lb.size === "50x30" ? lb.size : d.labels.size,
+      layout: lb.layout === "sheet" || lb.layout === "roll" ? lb.layout : d.labels.layout,
     },
   };
 }

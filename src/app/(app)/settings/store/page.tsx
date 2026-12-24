@@ -1,22 +1,25 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Building2, Phone, MapPin, FileText, Upload, X, Target } from "lucide-react";
-import { Input, Label, Select } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { TimePicker } from "@/components/ui/time-picker";
-import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { Building2, MapPin, Upload, X } from "lucide-react";
+import { Input, Label } from "@/components/ui/input";
+import Link from "next/link";
+import { SettingsPage, SettingsSection, SettingsNote } from "@/components/settings/settings-page";
 import { useStoreSettings, type StoreSettings } from "@/lib/store-settings";
 import { StoreNumberingSection } from "@/components/settings/store-numbering-section";
-import { LeadStoreModeSection } from "@/components/leads/settings/lead-store-mode-card";
-import { LeadFirstResponseSlaSection } from "@/components/leads/settings/lead-sla-card";
+import { toast } from "@/components/ui/toaster";
 import { RequireCapability } from "@/components/common/require-capability";
 import { CAP } from "@/lib/capabilities";
 import { useCanEdit } from "@/lib/use-can-edit";
 
+const EDITABLE_KEYS: (keyof StoreSettings)[] = [
+  "logo", "storeName", "alternateName", "phone", "mobile", "email", "website",
+  "address", "city", "state", "postCode", "country",
+];
+
 function Field({ label, children, span }: { label: string; children: React.ReactNode; span?: boolean }) {
   return (
-    <div className={`space-y-1.5 ${span ? "md:col-span-2" : ""}`}>
+    <div className={`space-y-1.5 ${span ? "sm:col-span-2" : ""}`}>
       <Label>{label}</Label>
       {children}
     </div>
@@ -55,7 +58,12 @@ function StoreSettingsInner() {
   };
 
   const handleSave = () => {
-    updateSettings(draft);
+    // Write ONLY the fields this page edits. Saving the whole draft would
+    // overwrite settings changed elsewhere since this page loaded.
+    const patch: Partial<StoreSettings> = {};
+    for (const k of EDITABLE_KEYS) (patch as Record<string, unknown>)[k] = draft[k];
+    updateSettings(patch);
+    toast.success("Store information saved");
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -63,7 +71,7 @@ function StoreSettingsInner() {
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 500_000) { alert("Logo must be under 500KB"); return; }
+    if (file.size > 500_000) { toast.error("Logo must be under 500KB"); return; }
     const reader = new FileReader();
     reader.onloadend = () => set("logo", reader.result as string);
     reader.readAsDataURL(file);
@@ -78,132 +86,75 @@ function StoreSettingsInner() {
       saving={saved}
       canEdit={canEdit}
     >
-      {/* Basic Information */}
-      <SettingsSection title="Basic Information" description="Logo, business name and branding" icon={Building2}>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="md:col-span-2">
-            <Label>Store Logo</Label>
-            <div className="mt-1.5 flex items-center gap-4">
-              {draft.logo ? (
-                <div className="relative">
-                  <img src={draft.logo} alt="Logo" className="h-14 w-14 rounded-xl object-contain border border-border bg-muted p-1" />
-                  <button onClick={() => set("logo", "")} className="absolute -top-1.5 -right-1.5 grid h-5 w-5 place-items-center rounded-full bg-rose-500 text-white text-[10px]">
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ) : (
-                <div className="grid h-14 w-14 place-items-center rounded-xl border-2 border-dashed border-border bg-muted text-muted-foreground">
-                  <Upload className="h-5 w-5" />
-                </div>
-              )}
-              <div>
-                <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-                  <Upload className="h-3.5 w-3.5" /> Upload
-                </Button>
-                <p className="mt-1 text-[10px] text-muted-foreground">PNG, JPG under 500KB</p>
-              </div>
-              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
-            </div>
+      {/* Identity: logo beside the two names */}
+      <SettingsSection title="Business identity" description="Shown at the top of every printed document" icon={Building2}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <div className="flex shrink-0 flex-col items-center gap-1.5">
+            <button type="button" onClick={() => fileRef.current?.click()} title="Upload logo"
+              className="group relative grid h-[76px] w-[76px] place-items-center overflow-hidden rounded-2xl border-2 border-dashed border-[#B3BFF6] bg-[#F5F7FF] text-[#4361EE] transition hover:border-[#4361EE]">
+              {draft.logo
+                ? <img src={draft.logo} alt="Store logo" className="h-full w-full object-contain p-1.5" />
+                : <span className="flex flex-col items-center gap-0.5 text-[10.5px] font-semibold"><Upload className="h-4 w-4" />Logo</span>}
+            </button>
+            {draft.logo
+              ? <button type="button" onClick={() => set("logo", "")} className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-rose-600 hover:underline"><X className="h-3 w-3" />Remove</button>
+              : <span className="text-[10.5px] text-muted-foreground">PNG/JPG · 500KB</span>}
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
           </div>
-          <Field label="Store Name">
-            <Input value={draft.storeName} onChange={(e) => set("storeName", e.target.value)} placeholder="Your Store Name" />
-          </Field>
-          <Field label="Alternate Name">
-            <Input value={draft.alternateName} onChange={(e) => set("alternateName", e.target.value)} placeholder="DBA or trading name" />
-          </Field>
+          <div className="grid flex-1 grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+            <Field label="Store name">
+              <Input value={draft.storeName} onChange={(e) => set("storeName", e.target.value)} placeholder="Your store name" />
+            </Field>
+            <Field label="Alternate name">
+              <Input value={draft.alternateName} onChange={(e) => set("alternateName", e.target.value)} placeholder="Trading name (optional)" />
+            </Field>
+            <Field label="Website" span>
+              <Input value={draft.website} onChange={(e) => set("website", e.target.value)} placeholder="www.example.com" />
+            </Field>
+          </div>
         </div>
       </SettingsSection>
 
-      {/* Contact Information */}
-      <SettingsSection title="Contact Information" description="Phone, email and web presence" icon={Phone}>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* Contact + address in one card */}
+      <SettingsSection title="Contact & address" description="Printed on invoices, tickets and receipts" icon={MapPin} tone="violet">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3">
           <Field label="Phone">
-            <Input value={draft.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91 ..." />
+            <Input value={draft.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91 …" />
           </Field>
           <Field label="Mobile">
-            <Input value={draft.mobile} onChange={(e) => set("mobile", e.target.value)} placeholder="+91 ..." />
+            <Input value={draft.mobile} onChange={(e) => set("mobile", e.target.value)} placeholder="+91 …" />
           </Field>
           <Field label="Email">
             <Input value={draft.email} onChange={(e) => set("email", e.target.value)} placeholder="store@example.com" type="email" />
           </Field>
-          <Field label="Website">
-            <Input value={draft.website} onChange={(e) => set("website", e.target.value)} placeholder="www.example.com" />
-          </Field>
+          <div className="space-y-1.5 sm:col-span-3">
+            <Label>Street address</Label>
+            <Input value={draft.address} onChange={(e) => set("address", e.target.value)} placeholder="Building, street, area" />
+          </div>
         </div>
-      </SettingsSection>
-
-      {/* Store Location */}
-      <SettingsSection title="Store Location" description="Physical address for invoices and receipts" icon={MapPin}>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Field label="Address" span>
-            <Input value={draft.address} onChange={(e) => set("address", e.target.value)} placeholder="Street address" />
-          </Field>
+        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
           <Field label="City">
             <Input value={draft.city} onChange={(e) => set("city", e.target.value)} placeholder="City" />
           </Field>
           <Field label="State">
-            <Input value={draft.state} onChange={(e) => set("state", e.target.value)} placeholder="State / Province" />
+            <Input value={draft.state} onChange={(e) => set("state", e.target.value)} placeholder="State" />
           </Field>
-          <Field label="Post Code">
-            <Input value={draft.postCode} onChange={(e) => set("postCode", e.target.value)} placeholder="Pin code" />
+          <Field label="PIN code">
+            <Input value={draft.postCode} inputMode="numeric" onChange={(e) => set("postCode", e.target.value)} placeholder="560001" />
           </Field>
           <Field label="Country">
-            <Input value={draft.country} onChange={(e) => set("country", e.target.value)} placeholder="Country" />
+            <Input value={draft.country} onChange={(e) => set("country", e.target.value)} placeholder="India" />
           </Field>
         </div>
       </SettingsSection>
-
-      {/* Business Information */}
-      <SettingsSection title="Business Information" description="Registration, currency and timezone" icon={FileText}>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Field label="GSTIN / Registration Number" span>
-            <Input value={draft.registrationNumber} onChange={(e) => set("registrationNumber", e.target.value)} placeholder="29AABCU9603R1ZP" />
-          </Field>
-          <Field label="Currency">
-            <Select value={draft.defaultCurrency} onChange={(e) => set("defaultCurrency", e.target.value)} options={[
-              { label: "INR (₹)", value: "INR" }, { label: "USD ($)", value: "USD" }, { label: "GBP (£)", value: "GBP" }, { label: "EUR (€)", value: "EUR" }, { label: "AED (د.إ)", value: "AED" },
-            ]} />
-          </Field>
-          <Field label="Language">
-            <Select value={draft.language} onChange={(e) => set("language", e.target.value)} options={[
-              { label: "English", value: "English" }, { label: "Hindi", value: "Hindi" }, { label: "Tamil", value: "Tamil" }, { label: "Kannada", value: "Kannada" },
-            ]} />
-          </Field>
-          <Field label="Time Zone">
-            <Select value={draft.timeZone} onChange={(e) => set("timeZone", e.target.value)} options={[
-              { label: "Asia/Kolkata (IST)", value: "Asia/Kolkata" }, { label: "Asia/Dubai (GST)", value: "Asia/Dubai" }, { label: "America/New_York (EST)", value: "America/New_York" }, { label: "Europe/London (GMT)", value: "Europe/London" },
-            ]} />
-          </Field>
-          <Field label="Time Format">
-            <Select value={draft.timeFormat} onChange={(e) => set("timeFormat", e.target.value as "12h" | "24h")} options={[
-              { label: "12-hour (5:40 PM)", value: "12h" }, { label: "24-hour (17:40)", value: "24h" },
-            ]} />
-          </Field>
-          <Field label="Start Time">
-            <TimePicker value={draft.startTime} onChange={(v) => set("startTime", v)} />
-          </Field>
-          <Field label="End Time">
-            <TimePicker value={draft.endTime} onChange={(v) => set("endTime", v)} />
-          </Field>
-        </div>
-      </SettingsSection>
-
+      <SettingsNote>
+        GSTIN and HSN code are in <Link href="/settings/financial/tax" className="font-semibold underline">Financial → Tax &amp; GST</Link>.
+        Time zone and clock format are in <Link href="/settings/system/timezone" className="font-semibold underline">System → Date &amp; Time</Link>.
+      </SettingsNote>
       {/* Store-specific document numbering prefixes (KOR-T-0001, KOR-INV001…).
           Only shown when operating inside a specific store; saves to that
           store's branch_settings independently of the fields above. */}
       <StoreNumberingSection />
-
-      {/* ── Lead Management — store mode (Single / Multi) ─────────────────
-          Controls whether Lead Management operates from ONE store (a central
-          sales desk) or across the org's stores. Independent of Shop Management
-          — a 3-shop business can keep All Shops for tickets/invoices while
-          running leads from a single store. */}
-      <SettingsSection title="Lead Management" description="Choose how Lead Management assigns stores to new leads. Saves instantly — independent of the Save Changes button above." icon={Target}>
-        <LeadStoreModeSection canEdit={canEdit} />
-        <div className="mt-4">
-          <LeadFirstResponseSlaSection canEdit={canEdit} />
-        </div>
-      </SettingsSection>
 
       {/* Printing configuration lives under Store → Printing (a single place for
           Store, Ticket and Invoice print terms). */}

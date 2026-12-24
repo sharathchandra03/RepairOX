@@ -11,6 +11,7 @@ import { NinjaProvider, useNinja, useNinjaGeo } from "@/lib/ninja/ninja-context"
 import { inProgress, isNew, ago } from "@/lib/ninja/model";
 import { Sheet } from "@/components/ninja/ui";
 import { useShiftHeartbeat } from "@/components/ninja/shift";
+import { CompanyAccessProvider, CompanyLockScreen, isCompanyLocked, useCompanyAccess } from "@/components/company/company-access";
 
 const TABS = [
   { href: "/ninja", label: "Home", icon: Home },
@@ -227,5 +228,18 @@ export default function NinjaLayout({ children }: { children: React.ReactNode })
       </div>
     );
   }
-  return <NinjaProvider><Shell>{children}</Shell></NinjaProvider>;
+  return (
+    <CompanyAccessProvider>
+      <NinjaCompanyGate>
+        <NinjaProvider><Shell>{children}</Shell></NinjaProvider>
+      </NinjaCompanyGate>
+    </CompanyAccessProvider>
+  );
+}
+
+/** A company whose trial ended (or that is suspended) can't run field jobs. */
+function NinjaCompanyGate({ children }: { children: React.ReactNode }) {
+  const { access } = useCompanyAccess();
+  if (isCompanyLocked(access)) return <CompanyLockScreen />;
+  return <>{children}</>;
 }

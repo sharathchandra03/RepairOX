@@ -2,6 +2,8 @@ import "server-only";
 import { createHash, randomBytes } from "crypto";
 import { createAdminClient } from "@/lib/supabase-admin";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { companyAccessState } from "@/lib/tenancy-server";
+import { companyAccessMessage } from "@/lib/company-access";
 
 /* ──────────────────────────────────────────────────────────────────────────
    RepairOX — Account & Security server helpers (SERVER ONLY).
@@ -38,6 +40,19 @@ export async function requireUser(req: Request): Promise<UserGuard> {
   if (error || !data.user) return { ok: false, status: 401, error: "Invalid session." };
 
   return { ok: true, admin, user: data.user };
+}
+
+/** requireUser + the caller's company must still be active (trial not ended,
+ *  not suspended). Use for routes that WRITE company data; account / sign-out
+ *  routes keep using requireUser so a locked company can still sign out. */
+export async function requireActiveUser(req: Request): Promise<UserGuard> {
+  const guard = await requireUser(req);
+  if (!guard.ok) return guard;
+  const { data: staff } = await guard.admin
+    .from("staff").select("organization_id").eq("auth_user_id", guard.user.id).maybeSingle();
+  const state = await companyAccessState(guard.admin, (staff?.organization_id as string) ?? null);
+  if (state !== "ok") return { ok: false, status: 403, error: companyAccessMessage(state) };
+  return guard;
 }
 
 /* ── Access PIN (salted SHA-256) ────────────────────────────────────────────

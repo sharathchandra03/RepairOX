@@ -1,5 +1,24 @@
 import { NextResponse } from "next/server";
-import { requirePermission, keysBeyondAuthority } from "@/lib/api-auth";
+import { requirePermission, keysBeyondAuthority, callerCanDelegateAll } from "@/lib/api-auth";
+import { hasCompanyKeys, withOrg } from "@/lib/tenancy-server";
+import { ROLES } from "@/lib/permissions";
+
+/* Owner-level roles: nobody below an owner may move people onto them. */
+const ORG_ADMIN_ROLES = new Set(["master_shop_owner", "platform_owner", "developer_admin"]);
+/* Platform-only keys a client company's role can never carry. */
+const PLATFORM_ONLY_KEYS = new Set(["*", "platform_admin"]);
+/* Built-in role ids that may be written as is_custom:false rows. */
+const BUILTIN_ROLE_IDS = new Set(ROLES.map((r) => r.id));
+
+async function companyIsInternal(admin: import("@supabase/supabase-js").SupabaseClient, orgId: string): Promise<boolean> {
+  const { data, error } = await admin.from("organizations").select("is_internal").eq("id", orgId).maybeSingle();
+  // Before the billing columns existed every install was the single original company.
+  if (error) return true;
+  return !!data?.is_internal;
+}
+
+/* Built-in roles a company can never delete (its owner role). */
+const UNDELETABLE_ROLES = new Set(["platform_owner", "master_shop_owner"]);
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +29,11 @@ export const dynamic = "force-dynamic";
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const guard = await requirePermission(req, "manage_roles");
   if (!guard.ok) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status });
-  const { admin, user, roleId: callerRoleId, permissions: callerPerms } = guard;
+  const { admin, user, roleId: callerRoleId, permissions: callerPerms, orgId } = guard;
+  // Every read/write below is limited to the caller's own company.
+  const perCompany = await hasCompanyKeys(admin);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const own = (q: any) => (perCompany ? q.eq("organization_id", orgId) : q);
 
   const body = await req.json();
   const { permissions, workspaces, label, summary } = body ?? {};
@@ -40,23 +63,31 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (Array.isArray(workspaces)) meta.workspaces = workspaces;
 
     // Does the row already exist?
-    const { data: existing } = await admin
-      .from("roles").select("id").eq("id", params.id).maybeSingle();
+    const { data: existing } = await own(admin
+      .from("roles").select("id").eq("id", params.id)).maybeSingle();
 
     if (existing) {
-      const { error } = await admin.from("roles").update(meta).eq("id", params.id);
+      const { error } = await own(admin.from("roles").update(meta).eq("id", params.id));
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
     } else {
+      // Only a real built-in role may be created this way (custom roles go
+      // through POST /api/roles), and platform roles only in RepairOX's own company.
+      if (!BUILTIN_ROLE_IDS.has(params.id)) {
+        return NextResponse.json({ ok: false, error: "Role not found." }, { status: 404 });
+      }
+      if ((params.id === "platform_owner" || params.id === "developer_admin") && !(await companyIsInternal(admin, orgId))) {
+        return NextResponse.json({ ok: false, error: "Role not found." }, { status: 404 });
+      }
       // Insert the role row (built-in override that was never persisted). Mark
       // it is_custom:false so it keeps its built-in identity — only its
       // label/summary/workspaces override the hardcoded defaults.
-      const { error } = await admin.from("roles").insert({
+      const { error } = await admin.from("roles").insert(withOrg({
         id: params.id,
         label: (meta.label as string) ?? params.id,
         summary: (meta.summary as string | null) ?? null,
         workspaces: Array.isArray(workspaces) ? workspaces : [],
         is_custom: false,
-      });
+      }, orgId, perCompany));
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
     }
     return NextResponse.json({ ok: true });
@@ -64,7 +95,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
   // Workspaces-only update (no permission grant change).
   if (permissions === undefined && Array.isArray(workspaces)) {
-    const { error } = await admin.from("roles").update({ workspaces }).eq("id", params.id);
+    const { error } = await own(admin.from("roles").update({ workspaces }).eq("id", params.id));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }
@@ -82,28 +113,31 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       { status: 403 }
     );
   }
-
+  // Platform-wide keys belong to RepairOX's own company only.
+  if (keys.some((k) => PLATFORM_ONLY_KEYS.has(k)) && !(await companyIsInternal(admin, orgId))) {
+    return NextResponse.json({ ok: false, reason: "escalation", error: "That permission is reserved for the RepairOX platform." }, { status: 403 });
+  }
   // Snapshot the previous grants for the audit trail.
-  const { data: beforeRows } = await admin
+  const { data: beforeRows } = await own(admin
     .from("role_permissions")
     .select("permission_key")
-    .eq("role_id", params.id);
-  const before = (beforeRows ?? []).map((r) => r.permission_key as string).sort();
+    .eq("role_id", params.id));
+  const before = ((beforeRows ?? []) as { permission_key: string }[]).map((r) => r.permission_key).sort();
 
-  const { error: delErr } = await admin.from("role_permissions").delete().eq("role_id", params.id);
+  const { error: delErr } = await own(admin.from("role_permissions").delete().eq("role_id", params.id));
   if (delErr) return NextResponse.json({ ok: false, error: delErr.message }, { status: 400 });
   if (keys.length > 0) {
     const { error } = await admin
       .from("role_permissions")
-      .insert(keys.map((k) => ({ role_id: params.id, permission_key: k })));
+      .insert(keys.map((k) => withOrg({ role_id: params.id, permission_key: k }, orgId, perCompany)));
     if (error) {
       // Never leave the role with no permissions: put the previous grants back.
-      if (before.length) await admin.from("role_permissions").insert(before.map((k) => ({ role_id: params.id, permission_key: k })));
+      if (before.length) await admin.from("role_permissions").insert(before.map((k) => withOrg({ role_id: params.id, permission_key: k }, orgId, perCompany)));
       return NextResponse.json({ ok: false, error: `Could not save permissions: ${error.message}` }, { status: 400 });
     }
   }
   // Confirm what actually landed so the client never shows "Saved" for a partial write.
-  const { count } = await admin.from("role_permissions").select("permission_key", { count: "exact", head: true }).eq("role_id", params.id);
+  const { count } = await own(admin.from("role_permissions").select("permission_key", { count: "exact", head: true }).eq("role_id", params.id));
   if ((count ?? 0) !== keys.length) {
     return NextResponse.json({ ok: false, error: `Saved ${count ?? 0} of ${keys.length} permissions. Please try again.` }, { status: 500 });
   }
@@ -111,6 +145,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   // ── Audit log: record the change so administrators can see who altered a
   //    role's permissions and how. Best-effort — never fail the save on it. ──
   await writePermissionAudit(admin, {
+    orgId,
     authUserId: user.id,
     roleId: params.id,
     before,
@@ -127,24 +162,42 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
   const guard = await requirePermission(req, ["roles_delete", "manage_roles"]);
   if (!guard.ok) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status });
-  const { admin } = guard;
+  const { admin, orgId, roleId: callerRoleId, permissions: callerPerms } = guard;
+  const perCompany = await hasCompanyKeys(admin);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const own = (q: any) => (perCompany ? q.eq("organization_id", orgId) : q);
 
-  if (params.id === "platform_owner") {
-    return NextResponse.json({ ok: false, error: "Platform Owner can't be deleted." }, { status: 400 });
+  if (UNDELETABLE_ROLES.has(params.id)) {
+    return NextResponse.json({ ok: false, error: "The owner role can't be deleted." }, { status: 400 });
   }
 
   const { searchParams } = new URL(req.url);
   const reassignTo = searchParams.get("reassignTo");
 
-  const { data: assigned } = await admin.from("staff").select("id").eq("role_id", params.id);
+  const { data: assigned } = await admin.from("staff").select("id").eq("role_id", params.id).eq("organization_id", orgId);
   if (assigned && assigned.length > 0) {
     if (!reassignTo) {
       return NextResponse.json({ ok: false, reason: "in_use", count: assigned.length }, { status: 409 });
     }
-    await admin.from("staff").update({ role_id: reassignTo }).eq("role_id", params.id);
+    // The target role must exist in this company, and the caller must be
+    // allowed to give it: moving people is the same as assigning the role.
+    const { data: target } = await own(admin.from("roles").select("id").eq("id", reassignTo)).maybeSingle();
+    if (!target) return NextResponse.json({ ok: false, error: "The role to move people to was not found." }, { status: 400 });
+    if (ORG_ADMIN_ROLES.has(reassignTo) && !ORG_ADMIN_ROLES.has(callerRoleId)) {
+      return NextResponse.json({ ok: false, reason: "forbidden_role", error: "Only an owner can move people onto an owner role." }, { status: 403 });
+    }
+    if (!callerCanDelegateAll(callerRoleId, callerPerms)) {
+      const { data: grantRows } = await own(admin.from("role_permissions").select("permission_key").eq("role_id", reassignTo));
+      const beyondTarget = keysBeyondAuthority(((grantRows ?? []) as { permission_key: string }[]).map((r) => r.permission_key), callerRoleId, callerPerms);
+      if (beyondTarget.length > 0) {
+        return NextResponse.json({ ok: false, reason: "forbidden_role", error: "You can't move people onto a role with more access than yours." }, { status: 403 });
+      }
+    }
+    const { error: moveErr } = await admin.from("staff").update({ role_id: reassignTo }).eq("role_id", params.id).eq("organization_id", orgId);
+    if (moveErr) return NextResponse.json({ ok: false, error: moveErr.message }, { status: 400 });
   }
 
-  const { error } = await admin.from("roles").delete().eq("id", params.id);
+  const { error } = await own(admin.from("roles").delete().eq("id", params.id));
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
   return NextResponse.json({ ok: true });
 }
@@ -155,13 +208,14 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
    swallowed so an audit hiccup never blocks a legitimate save. */
 async function writePermissionAudit(
   admin: import("@supabase/supabase-js").SupabaseClient,
-  args: { authUserId: string; roleId: string; before: string[]; after: string[] }
+  args: { orgId: string; authUserId: string; roleId: string; before: string[]; after: string[] }
 ) {
   try {
     const { data: actor } = await admin
       .from("staff")
       .select("id, name, organization_id")
       .eq("auth_user_id", args.authUserId)
+      .eq("organization_id", args.orgId)
       .maybeSingle();
 
     const added = args.after.filter((k) => !args.before.includes(k));
@@ -169,7 +223,7 @@ async function writePermissionAudit(
     if (added.length === 0 && removed.length === 0) return;
 
     await admin.from("audit_log").insert({
-      organization_id: actor?.organization_id ?? null,
+      organization_id: args.orgId,
       module: "roles_permissions",
       entity_type: "role",
       record_id: args.roleId,

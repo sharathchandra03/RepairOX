@@ -11,8 +11,8 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useEffect, useState } from "react";
-import { Timer } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useStoreSettings } from "@/lib/store-settings";
@@ -39,40 +39,29 @@ export function LeadFirstResponseSlaSection({ canEdit = true }: { canEdit?: bool
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
-          <Timer className="h-4 w-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-foreground">First-response SLA</p>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-            Minutes a newly assigned lead may wait for its first meaningful action before it is flagged
-            <span className="font-semibold"> Overdue</span> in Assigned Leads. Leave empty for no SLA. Leads are only
-            flagged, never removed from the inbox.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <div className="w-40">
-              <Input
-                type="number"
-                min={1}
-                inputMode="numeric"
-                value={value}
-                disabled={!canEdit}
-                invalid={invalid}
-                placeholder="e.g. 30"
-                aria-label="First-response SLA in minutes"
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
-              />
-            </div>
-            <span className="text-[12px] text-muted-foreground">minutes</span>
-            <Button size="sm" className="rounded-full" disabled={!canEdit || invalid || !dirty} onClick={save}>
-              Save
-            </Button>
-          </div>
-          {invalid && <p className="mt-1.5 text-[12px] text-rose-600">Enter a whole number of minutes (1 or more).</p>}
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13px] font-semibold text-foreground">First-response SLA</span>
+        <InfoHint>Minutes a newly assigned lead may wait for its first action before it is flagged Overdue in Assigned Leads. Leave empty for no SLA. Leads are only flagged, never removed from the inbox.</InfoHint>
+        <div className="w-28">
+          <Input
+            type="number"
+            min={1}
+            inputMode="numeric"
+            value={value}
+            disabled={!canEdit}
+            invalid={invalid}
+            placeholder="e.g. 30"
+            aria-label="First-response SLA in minutes"
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
+          />
         </div>
+        <span className="text-[12px] text-muted-foreground">minutes</span>
+        <Button size="sm" className="rounded-full" disabled={!canEdit || invalid || !dirty} onClick={save}>
+          Save
+        </Button>
       </div>
+      {invalid && <p className="mt-1.5 text-[12px] text-rose-600">Enter a whole number of minutes (1 or more).</p>}
     </div>
   );
 }

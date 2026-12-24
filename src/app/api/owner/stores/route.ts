@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/api-auth";
-import { orgIdForAuthUser, ensureOrganization } from "@/lib/tenant";
+import { orgIdForAuthUser } from "@/lib/tenant";
+import { hasCompanyKeys } from "@/lib/tenancy-server";
+import { checkPlanLimit, planLimitFromDbError } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 
@@ -40,17 +42,21 @@ export async function GET(req: Request) {
   // role name: any role that grants store administration (`manage_branches`)
   // or full/wildcard authority qualifies. This works for custom roles too and
   // stays consistent with the "no hardcoded role names" standard.
-  const { data: mgrRoleRows } = await admin
+  // Roles are per company (0158): only this company's role grants count.
+  let mgrQuery = admin
     .from("role_permissions")
     .select("role_id, permission_key")
     .in("permission_key", ["manage_branches", "full_access", "*"]);
+  if (await hasCompanyKeys(admin)) mgrQuery = mgrQuery.eq("organization_id", orgId);
+  const { data: mgrRoleRows } = await mgrQuery;
   const MANAGER_ROLES = Array.from(new Set((mgrRoleRows ?? []).map((r) => r.role_id as string)));
   const stores = await Promise.all((branches ?? []).map(async (b) => {
     const [{ count: staffCount }, { count: ticketCount }, { data: mgr }] = await Promise.all([
-      admin.from("staff").select("*", { count: "exact", head: true }).eq("branch_id", b.id).eq("status", "active"),
+      admin.from("staff").select("*", { count: "exact", head: true }).eq("organization_id", orgId).eq("branch_id", b.id).eq("status", "active"),
       admin.from("tickets").select("*", { count: "exact", head: true }).eq("branch_id", b.id).is("deleted_at", null),
       admin.from("staff")
         .select("name, role_id")
+        .eq("organization_id", orgId)
         .eq("branch_id", b.id)
         .eq("status", "active")
         .in("role_id", MANAGER_ROLES)
@@ -90,9 +96,12 @@ export async function POST(req: Request) {
 
   if (!name) return NextResponse.json({ ok: false, reason: "missing_name" }, { status: 400 });
 
-  let orgId = await orgIdForAuthUser(admin, user.id);
-  if (!orgId) orgId = await ensureOrganization(admin);
+  // Always the caller's own company — never a default/first company.
+  const orgId = guard.orgId;
 
+  // Plan limit: the free plan caps active stores (DB trigger 0154 is the final guard).
+  const limit = await checkPlanLimit(admin, orgId, "stores");
+  if (!limit.ok) return NextResponse.json(limit.body, { status: limit.status });
   // Uniqueness within the org (the branches table enforces this too).
   const { data: existing } = await admin
     .from("branches")
@@ -119,6 +128,8 @@ export async function POST(req: Request) {
     .select("id, name, code, address, is_active, environment, created_at, manager_staff_id")
     .single();
   if (error || !created) {
+    const planErr = planLimitFromDbError(error?.message);
+    if (planErr) return NextResponse.json(planErr, { status: 402 });
     return NextResponse.json({ ok: false, error: error?.message ?? "Create failed." }, { status: 400 });
   }
 

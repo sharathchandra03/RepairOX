@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Trash2, Save, RotateCcw, Loader2, Pencil, Check, X } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
+import { Plus, Trash2, Save, RotateCcw, Loader2, Pencil, Check, X, List } from "lucide-react";
+import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { usePermissions } from "@/lib/permissions-context";
@@ -92,68 +92,61 @@ export default function ColoursSettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Settings"
-        title="Device Colours"
-        subtitle="Manage the device colours shown during ticket creation. Pick a colour to display beside each name."
-      />
-
-      {/* Add New */}
-      {canManage && (
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">Add New Colour</p>
-          <div className="flex items-end gap-3">
-            {/* Colour picker — sets the swatch shown left of the name */}
-            <div className="space-y-1">
-              <Label>Colour</Label>
-              <label
-                className="flex h-[38px] w-[52px] cursor-pointer items-center justify-center rounded-xl border border-border transition hover:border-[#4361EE]/40"
-                title="Pick a colour"
-              >
-                <span
-                  className="h-5 w-5 rounded-full ring-1 ring-inset ring-black/15"
-                  style={{ backgroundColor: newSwatch }}
-                />
-                <input
-                  type="color"
-                  value={newSwatch}
-                  onChange={(e) => setNewSwatch(e.target.value)}
-                  className="absolute h-0 w-0 opacity-0"
-                />
-              </label>
-            </div>
-            <div className="flex-1 space-y-1">
-              <Label>Colour Name *</Label>
-              <Input
-                value={newLabel}
-                onChange={(e: any) => setNewLabel(e.target.value)}
-                placeholder="e.g. Space Grey"
-                onKeyDown={(e: any) => e.key === "Enter" && addColour()}
-              />
-            </div>
-            <Button size="md" onClick={addColour} disabled={!newLabel.trim()}>
-              <Plus className="h-4 w-4" /> Add
-            </Button>
-          </div>
-        </div>
-      )}
+    <SettingsPage
+      breadcrumbs={[{ label: "Tickets", href: "/settings/tickets/general" }, { label: "Device Colours" }]}
+      title="Device Colours"
+      description="Colours offered when creating a ticket."
+      canEdit={canManage}
+      lockControls={false}
+    >
 
       {/* Colour List */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-4">
-          Colours ({colours.length})
-        </p>
+      <SettingsSection title={`Colours (${colours.length})`} description="Offered when creating a ticket." icon={List}>
+        {canManage && (
+        <div className="mb-3 flex items-end gap-3 border-b border-border pb-3">
+          {/* Colour picker — sets the swatch shown left of the name */}
+          <div className="space-y-1">
+            <Label>Colour</Label>
+            <label
+              className="flex h-[38px] w-[52px] cursor-pointer items-center justify-center rounded-xl border border-border transition hover:border-[#4361EE]/40"
+              title="Pick a colour"
+            >
+              <span
+                className="h-5 w-5 rounded-full ring-1 ring-inset ring-black/15"
+                style={{ backgroundColor: newSwatch }}
+              />
+              <input
+                type="color"
+                value={newSwatch}
+                onChange={(e) => setNewSwatch(e.target.value)}
+                className="absolute h-0 w-0 opacity-0"
+              />
+            </label>
+          </div>
+          <div className="flex-1 space-y-1">
+            <Label>New colour name *</Label>
+            <Input
+              value={newLabel}
+              onChange={(e: any) => setNewLabel(e.target.value)}
+              placeholder="e.g. Space Grey"
+              onKeyDown={(e: any) => e.key === "Enter" && addColour()}
+            />
+          </div>
+          <Button size="md" onClick={addColour} disabled={!newLabel.trim()}>
+            <Plus className="h-4 w-4" /> Add
+          </Button>
+        </div>
+        )}
         {!loaded ? (
-          <div className="flex items-center justify-center py-12 text-muted-foreground">
+          <div className="flex items-center justify-center py-6 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
           </div>
         ) : colours.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-muted-foreground">
-            No colours yet. {canManage ? "Add one above." : ""}
+          <p className="rounded-xl border border-dashed border-border py-4 text-center text-[13px] text-muted-foreground">
+            No colours yet.
           </p>
         ) : (
-          <div className="divide-y divide-border">
+          <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
             <AnimatePresence>
               {colours.map((c) => (
                 <motion.div
@@ -161,7 +154,7 @@ export default function ColoursSettingsPage() {
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
-                  className="group flex items-center gap-3 py-2.5"
+                  className="group flex items-center gap-3 border-b border-border py-1.5"
                 >
                   {/* Swatch — click to change colour (colour picker) */}
                   {canManage ? (
@@ -227,7 +220,7 @@ export default function ColoursSettingsPage() {
             </AnimatePresence>
           </div>
         )}
-      </div>
+      </SettingsSection>
 
       {/* Actions */}
       {canManage && (
@@ -241,6 +234,6 @@ export default function ColoursSettingsPage() {
           </Button>
         </div>
       )}
-    </div>
+    </SettingsPage>
   );
 }

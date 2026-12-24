@@ -3,17 +3,19 @@
    Same pattern as expenses (expense-accounting-emitter.ts). The Daily Ledger keeps its entries in this browser,
    so a line appears on the device that recorded the payment; the payment itself is stored in the database and
    is the real record. Posting is best-effort and never blocks or fails a payment. */
+import { ledgerAccountFor } from "@/lib/payment-routing";
 import { getTransactionByReference, recordTransaction, removeTransaction, type PaymentMode } from "@/lib/daily-ledger-service";
 import type { FinanceAccount, PayMode, SupplierPayment, SupplierRefund } from "@/lib/supplier-payables";
 
 function map(mode: PayMode, account?: FinanceAccount): { paymentMode: PaymentMode; cashOrBank: "Cash" | "Bank" } {
   if (account?.kind === "cash") return { paymentMode: "Cash", cashOrBank: "Cash" };
   switch (mode) {
-    case "cash": return { paymentMode: "Cash", cashOrBank: "Cash" };
-    case "upi": return { paymentMode: "UPI", cashOrBank: "Bank" };
-    case "card": return { paymentMode: "Card", cashOrBank: "Bank" };
-    case "cheque": return { paymentMode: "Cheque", cashOrBank: "Bank" };
-    default: return { paymentMode: "Bank", cashOrBank: "Bank" };
+    // A named bank/cash account wins (above); otherwise Settings → Financial → Accounting decides.
+    case "cash": return { paymentMode: "Cash", cashOrBank: ledgerAccountFor(mode) };
+    case "upi": return { paymentMode: "UPI", cashOrBank: ledgerAccountFor(mode) };
+    case "card": return { paymentMode: "Card", cashOrBank: ledgerAccountFor(mode) };
+    case "cheque": return { paymentMode: "Cheque", cashOrBank: ledgerAccountFor(mode) };
+    default: return { paymentMode: "Bank", cashOrBank: account?.kind === "bank" ? "Bank" : ledgerAccountFor(mode) };
   }
 }
 const day = (iso: string) => (iso || new Date().toISOString()).slice(0, 10);

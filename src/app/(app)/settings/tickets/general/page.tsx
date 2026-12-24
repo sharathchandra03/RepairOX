@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useMemo } from "react";
 import { Palette, Columns3 } from "lucide-react";
-import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { SettingsPage, SettingsSection, SettingsNote } from "@/components/settings/settings-page";
 import { useStoreSettings } from "@/lib/store-settings";
 import { usePermissions } from "@/lib/permissions-context";
 import { useStore } from "@/lib/store";
@@ -107,6 +107,7 @@ export default function TicketSettingsPage() {
         title="Statuses & Categories"
         description="Group statuses into categories, add your own statuses and pick their colours. Tickets and Warranty records each have their own layout, and their status dropdowns follow it."
         icon={Palette}
+        tone="violet"
       >
         <div className="mb-4">
           <SegmentedTabs
@@ -133,6 +134,7 @@ export default function TicketSettingsPage() {
         title="Column Settings"
         description="Choose which columns appear in the ticket table, reorder them, and set defaults. Applies to the Tickets table for everyone in your workspace."
         icon={Columns3}
+        tone="indigo"
       >
         {canManage ? (
           <ColumnSettingsPanel
@@ -145,9 +147,9 @@ export default function TicketSettingsPage() {
             onReset={handleColumnsReset}
           />
         ) : (
-          <p className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-[13px] text-muted-foreground">
+          <SettingsNote tone="warn">
             You don&apos;t have permission to change ticket column settings.
-          </p>
+          </SettingsNote>
         )}
       </SettingsSection>
     </SettingsPage>

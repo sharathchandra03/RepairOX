@@ -67,7 +67,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
   // Universal authority (owner roles / '*' / full_access) satisfies every tier.
   const isSuper =
-    permissions.has("*") || permissions.has("full_access") || roleId === "platform_owner" || roleId === "master_shop_owner" || roleId === "developer" || roleId === "admin";
+    permissions.has("*") || permissions.has("full_access") || roleId === "platform_owner" || roleId === "master_shop_owner" || roleId === "developer_admin";
   const hasAny = (keys: string[]) => isSuper || keys.some((k) => permissions.has(k));
 
   const canViewInvoice = hasAny(INVOICE_VIEW_KEYS);
@@ -113,7 +113,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   // admin role set (platform_owner / master_shop_owner / developer / admin). '*'
   // / full_access are action-wide but store-scoped (0039) and do NOT, on their
   // own, cross branches — so they are deliberately NOT in this test.
-  const IS_ADMIN_ROLES = ["platform_owner", "master_shop_owner", "developer", "admin"];
+  const IS_ADMIN_ROLES = ["platform_owner", "master_shop_owner", "developer_admin"];
   const canCrossBranch = IS_ADMIN_ROLES.includes(roleId) || permissions.has("multi_store_access");
 
   if (!canCrossBranch && row.branch_id != null) {

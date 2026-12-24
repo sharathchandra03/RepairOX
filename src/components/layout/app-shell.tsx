@@ -15,6 +15,7 @@ import { navGroups } from "@/lib/mock-data";
 import { expandableNavGroups } from "@/lib/mock-data";
 import { type WorkspaceId } from "@/lib/permissions";
 import { usePermissions } from "@/lib/permissions-context";
+import { CompanyLockScreen, LockedBanner, TrialBanner, isCompanyLocked, lockAllowsPath, useCompanyAccess } from "@/components/company/company-access";
 import { PreviewBanner } from "@/components/common/preview-banner";
 import { DemoBanner } from "@/components/common/demo-banner";
 import { InternalChat } from "@/components/common/internal-chat";
@@ -110,7 +111,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>(allowed[0]?.id ?? "shop");
   const pathname = usePathname();
   const router = useRouter();
-
+  // Company access (trial / suspension). The server blocks writes on its own;
+  // this shows the lock screen so nobody keeps working in a locked company.
+  const { access: companyAccess } = useCompanyAccess();
   // Record this device as a real, revocable session (Settings → Active Sessions)
   // and heartbeat its last-activity while the app is open. Also enforces
   // single-device login: if this device's session was revoked because the
@@ -207,6 +210,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!authReady || !currentUser) {
     return <div className="h-screen bg-[hsl(var(--background))]" />;
   }
+  // Trial ended or company suspended: everything except the personal account
+  // pages shows the lock screen (data is kept; RepairOX can reactivate it).
+  if (isCompanyLocked(companyAccess) && !lockAllowsPath(pathname)) {
+    return <CompanyLockScreen />;
+  }
 
   return (
     <ReportContextProvider
@@ -238,6 +246,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto [overscroll-behavior:none]">
         <div className="sticky top-0 z-[35]">
+          <LockedBanner />
+          <TrialBanner />
           <PreviewBanner />
           <DemoBanner />
           <Topbar

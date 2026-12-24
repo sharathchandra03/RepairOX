@@ -35,6 +35,7 @@ export async function POST(req: Request) {
     .from("work_sessions")
     .select("*")
     .eq("id", sessionId)
+    .eq("organization_id", actor.organization_id)
     .maybeSingle();
   if (!current) return NextResponse.json({ ok: false, error: "Session not found." }, { status: 404 });
 
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
     .from("work_sessions")
     .update(patch)
     .eq("id", sessionId)
+    .eq("organization_id", actor.organization_id)
     .select("*")
     .maybeSingle();
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });

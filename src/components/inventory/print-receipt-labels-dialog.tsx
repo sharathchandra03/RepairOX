@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useStoreSettings } from "@/lib/store-settings";
 import { Label } from "@/components/ui/input";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { toast } from "@/components/ui/toaster";
@@ -34,8 +35,9 @@ export function useReceiptUnits(docIds: string | string[] | null | undefined) {
 
 export function PrintReceiptLabelsDialog({ open, onClose, docIds, title = "Print labels" }: { open: boolean; onClose: () => void; docIds: string | string[]; title?: string }) {
   const { labels, items, units } = useReceiptUnits(docIds);
-  const [size, setSize] = useState<LabelSize>("50x30");
-  const [layout, setLayout] = useState<LabelLayout>("roll");
+  const { settings } = useStoreSettings();
+  const [size, setSize] = useState<LabelSize>(settings.inventoryConfig.labels.size);
+  const [layout, setLayout] = useState<LabelLayout>(settings.inventoryConfig.labels.layout);
   const css = useMemo(() => labelCss(size, ".rox-prev .rox-lbl"), [size]);
   const sz = LABEL_SIZES.find((s) => s.value === size)!;
   function print() {

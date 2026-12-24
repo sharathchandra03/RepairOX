@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { ROLES } from "@/lib/permissions";
 import { DEFAULT_SEED_PASSWORD, normalizeEmail } from "@/lib/auth";
 import { ensureOrganization, ensureBranches, HQ_BRANCH } from "@/lib/tenant";
+import { hasCompanyKeys, withOrg } from "@/lib/tenancy-server";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +13,10 @@ export const dynamic = "force-dynamic";
    and creates the demo staff + their login accounts. Idempotent — skips any
    staff that already exists. Run once after applying supabase/schema.sql. */
 export async function POST(req: Request) {
-  const secret = req.headers.get("x-setup-secret");
-  if (!secret || secret !== process.env.SETUP_SECRET) {
+  const secret = req.headers.get("x-setup-secret") ?? "";
+  const expected = process.env.SETUP_SECRET ?? "";
+  const a = Buffer.from(secret), b = Buffer.from(expected);
+  if (!expected || a.length !== b.length || !timingSafeEqual(a, b)) {
     return NextResponse.json({ ok: false, error: "Bad or missing setup secret." }, { status: 401 });
   }
 
@@ -22,6 +26,15 @@ export async function POST(req: Request) {
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: e?.message ?? "Admin client failed." }, { status: 500 });
   }
+  // First-install bootstrap only. Once anyone works in RepairOX, re-running it
+  // would overwrite the roles every company has customised. New client
+  // companies are created from the platform console / signup instead.
+  {
+    const { count: staffCount } = await admin.from("staff").select("id", { count: "exact", head: true });
+    if ((staffCount ?? 0) > 0) {
+      return NextResponse.json({ ok: false, reason: "already_set_up", error: "RepairOX is already set up. Use the Platform Console to add companies." }, { status: 409 });
+    }
+  }
 
   const log: string[] = [];
 
@@ -29,26 +42,10 @@ export async function POST(req: Request) {
   const ownerEmailOverride = process.env.OWNER_EMAIL ? normalizeEmail(process.env.OWNER_EMAIL) : null;
   const ownerPassword = process.env.OWNER_PASSWORD || DEFAULT_SEED_PASSWORD;
 
-  // 1) Roles + permission grants
-  for (const r of ROLES) {
-    const { error: rErr } = await admin.from("roles").upsert(
-      { id: r.id, label: r.label, summary: r.summary, workspaces: r.workspaces, is_custom: false },
-      { onConflict: "id" }
-    );
-    if (rErr) return NextResponse.json({ ok: false, error: `roles: ${rErr.message}` }, { status: 400 });
-
-    const keys = r.permissions === "all" ? ["*"] : r.permissions;
-    await admin.from("role_permissions").delete().eq("role_id", r.id);
-    if (keys.length > 0) {
-      const { error: pErr } = await admin
-        .from("role_permissions")
-        .insert(keys.map((k) => ({ role_id: r.id, permission_key: k })));
-      if (pErr) return NextResponse.json({ ok: false, error: `grants: ${pErr.message}` }, { status: 400 });
-    }
-  }
-  log.push(`Seeded ${ROLES.length} roles + grants.`);
-
-  // 1b) Tenancy: default organization + branches (all staff belong here).
+  // 1) Tenancy first: the original company + branches. Roles belong to a
+  //    company (0158), so they are seeded INTO this company only. New client
+  //    companies are created through the platform console / signup instead
+  //    (create_organization), never through this bootstrap.
   let orgId: string;
   let branchMap: Map<string, string>;
   try {
@@ -57,6 +54,30 @@ export async function POST(req: Request) {
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: e?.message ?? "Tenant bootstrap failed." }, { status: 400 });
   }
+  const perCompany = await hasCompanyKeys(admin);
+
+  // 1b) Roles + permission grants
+  for (const r of ROLES) {
+    const { error: rErr } = await admin.from("roles").upsert(
+      withOrg({ id: r.id, label: r.label, summary: r.summary, workspaces: r.workspaces, is_custom: false }, orgId, perCompany),
+      { onConflict: perCompany ? "organization_id,id" : "id" }
+    );
+    if (rErr) return NextResponse.json({ ok: false, error: `roles: ${rErr.message}` }, { status: 400 });
+
+    const keys = r.permissions === "all" ? ["*"] : r.permissions;
+    let clear = admin.from("role_permissions").delete().eq("role_id", r.id);
+    if (perCompany) clear = clear.eq("organization_id", orgId);
+    await clear;
+    if (keys.length > 0) {
+      const { error: pErr } = await admin
+        .from("role_permissions")
+        .insert(keys.map((k) => withOrg({ role_id: r.id, permission_key: k }, orgId, perCompany)));
+      if (pErr) return NextResponse.json({ ok: false, error: `grants: ${pErr.message}` }, { status: 400 });
+    }
+  }
+  log.push(`Seeded ${ROLES.length} roles + grants.`);
+
+  // (tenancy was bootstrapped in step 1)
   const branchIdFor = (name?: string | null) =>
     branchMap.get(name ?? "") ?? branchMap.get(HQ_BRANCH) ?? null;
   log.push(`Organization ready + ${branchMap.size} branches.`);

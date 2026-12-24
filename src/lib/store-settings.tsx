@@ -28,6 +28,8 @@ import {
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { usePermissions } from "@/lib/permissions-context";
 import { setTimeFormat } from "@/lib/time-format";
+import { setMoneyFormat, setDefaultDialCode } from "@/lib/utils";
+import { setPaymentRouting } from "@/lib/payment-routing";
 import { normalizeChoice, type ChromeChoice } from "@/lib/chrome-themes";
 import { DEFAULT_TICKET_STATUS_CONFIG, DEFAULT_WARRANTY_STATUS_CONFIG, normalizeStatusConfig, type TicketStatusConfig } from "@/lib/ticket-status-config";
 import { DEFAULT_ORDER as TICKET_DEFAULT_ORDER, DEFAULT_VISIBLE as TICKET_DEFAULT_VISIBLE } from "@/lib/ticket-columns";
@@ -90,6 +92,25 @@ type InvoiceDefaults = {
   backdateLimitDays: number;
 };
 
+export type CurrencyCode = "INR" | "USD" | "AED" | "GBP" | "EUR";
+export type MessageTemplates = {
+  /** Digits added in front of a 10-digit local number (India = 91). */
+  dialCode: string;
+  invoice: string;
+  ticket: string;
+  quotation: string;
+  review: string;
+};
+export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
+  dialCode: "91",
+  invoice: "Hi {customer}, your invoice {number}{amount} from {store} is ready.\n\nView / download: {link}",
+  ticket: "Hi {customer}, your service ticket {number} from {store} is ready.\n\nView / download: {link}",
+  quotation: "Hi {customer}, your quotation {number}{amount} from {store} is ready.\n\nView / download: {link}",
+  review: "Hi {customer}, thank you for choosing {store}. Could you take 10 seconds to rate your experience? {link}",
+};
+export const DEFAULT_PAYMENT_ROUTING: Record<string, "Cash" | "Bank"> = {
+  cash: "Cash", upi: "Bank", bank_transfer: "Bank", card: "Bank", cheque: "Bank", wallet: "Bank", other: "Bank",
+};
 export type StoreSettings = {
   /* Basic Information */
   logo: string;
@@ -269,6 +290,25 @@ export type StoreSettings = {
   };
   /** Inventory lists + new-item defaults (Settings → Inventory). */
   inventoryConfig: InventoryConfig;
+  /** Walk-In module master data (Settings → Walk-In). Shared by the whole
+   *  organisation — it used to live in each browser's localStorage, so every
+   *  employee saw a different source list. */
+  /** Money display (Settings → Financial → Currency & Format). */
+  currencyConfig: { code: CurrencyCode; decimals: 0 | 2 };
+  /** Which Daily Ledger account each payment mode lands in (Settings → Financial → Accounting). */
+  paymentRouting: Record<string, "Cash" | "Bank">;
+  /** WhatsApp message templates (Settings → Integrations → WhatsApp). */
+  messageTemplates: MessageTemplates;
+  /** Customer email options (Settings → Integrations → Email). */
+  emailConfig: { replyTo: string; signature: string; bccStore: boolean };
+  /** Google Business (Settings → Integrations → Google). */
+  googleConfig: { reviewUrl: string; minRating: number };
+  walkInConfig: {
+    /** Sources offered on a walk-in. Removing one only hides it from NEW walk-ins. */
+    sources: string[];
+    /** A Type = Sales walk-in cannot be saved without a sales person. */
+    requireSalesPerson: boolean;
+  };
 };
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -461,6 +501,15 @@ CLAIM PROCEDURE:
     restockDefault: "inspection_required",
   },
   inventoryConfig: DEFAULT_INVENTORY_CONFIG,
+  currencyConfig: { code: "INR", decimals: 0 },
+  paymentRouting: DEFAULT_PAYMENT_ROUTING,
+  messageTemplates: DEFAULT_MESSAGE_TEMPLATES,
+  emailConfig: { replyTo: "", signature: "", bccStore: false },
+  googleConfig: { reviewUrl: "", minRating: 4 },
+  walkInConfig: {
+    sources: ["Google", "Meta", "GMB", "YouTube", "Organic", "Reference"],
+    requireSalesPerson: false,
+  },
 };
 
 /* ─── DB ↔ Client field mapping ──────────────────────────────────────── */
@@ -553,9 +602,61 @@ export function dbRowToSettings(row: Record<string, unknown>): StoreSettings {
     loyaltyConfig: parseJsonColumn(row.loyalty_config, DEFAULT_STORE_SETTINGS.loyaltyConfig),
     refundConfig: parseJsonColumn(row.refund_config, DEFAULT_STORE_SETTINGS.refundConfig),
     inventoryConfig: normalizeInventoryConfig(row.inventory_config),
+    walkInConfig: normalizeWalkInConfig(row.walk_in_config),
+    currencyConfig: normalizeCurrency(row.currency_config),
+    paymentRouting: normalizeRouting(row.payment_routing),
+    messageTemplates: normalizeTemplates(row.message_templates),
+    emailConfig: (() => {
+      const o = parseJsonColumn<Record<string, unknown>>(row.email_config, {});
+      return {
+        replyTo: typeof o.replyTo === "string" ? o.replyTo : "",
+        signature: typeof o.signature === "string" ? o.signature : "",
+        bccStore: o.bccStore === true,
+      };
+    })(),
+    googleConfig: (() => {
+      const o = parseJsonColumn<Record<string, unknown>>(row.google_config, {});
+      const min = Number(o.minRating);
+      return {
+        reviewUrl: typeof o.reviewUrl === "string" ? o.reviewUrl : "",
+        minRating: Number.isInteger(min) && min >= 1 && min <= 5 ? min : 4,
+      };
+    })(),
   };
 }
 
+const CURRENCIES: CurrencyCode[] = ["INR", "USD", "AED", "GBP", "EUR"];
+function normalizeCurrency(raw: unknown): StoreSettings["currencyConfig"] {
+  const o = parseJsonColumn<Record<string, unknown>>(raw, {});
+  return {
+    code: CURRENCIES.includes(o.code as CurrencyCode) ? (o.code as CurrencyCode) : "INR",
+    decimals: o.decimals === 2 ? 2 : 0,
+  };
+}
+function normalizeRouting(raw: unknown): Record<string, "Cash" | "Bank"> {
+  const o = parseJsonColumn<Record<string, unknown>>(raw, {});
+  const out: Record<string, "Cash" | "Bank"> = { ...DEFAULT_PAYMENT_ROUTING };
+  for (const [k, v] of Object.entries(o)) if (v === "Cash" || v === "Bank") out[k] = v;
+  return out;
+}
+function normalizeTemplates(raw: unknown): MessageTemplates {
+  const o = parseJsonColumn<Record<string, unknown>>(raw, {});
+  const pick = (k: keyof MessageTemplates) => (typeof o[k] === "string" && (o[k] as string).trim() ? (o[k] as string) : DEFAULT_MESSAGE_TEMPLATES[k]);
+  const dial = typeof o.dialCode === "string" ? o.dialCode.replace(/\D/g, "").slice(0, 4) : "";
+  return { dialCode: dial || DEFAULT_MESSAGE_TEMPLATES.dialCode, invoice: pick("invoice"), ticket: pick("ticket"), quotation: pick("quotation"), review: pick("review") };
+}
+function normalizeWalkInConfig(raw: unknown): StoreSettings["walkInConfig"] {
+  const d = DEFAULT_STORE_SETTINGS.walkInConfig;
+  const o = parseJsonColumn<Record<string, unknown>>(raw, {});
+  const list = Array.isArray(o.sources)
+    ? (o.sources as unknown[]).map((x) => (typeof x === "string" ? x.trim() : "")).filter(Boolean)
+    : [];
+  const sources = list.filter((x, i) => list.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
+  return {
+    sources: Array.isArray(o.sources) ? sources : [...d.sources],
+    requireSalesPerson: typeof o.requireSalesPerson === "boolean" ? o.requireSalesPerson : d.requireSalesPerson,
+  };
+}
 /** Parse a JSON column that may arrive as a string, an object, or be absent.
  *  Falls back to the provided default so missing columns never break hydration.
  *  Arrays are used as-is; plain objects are shallow-merged over the fallback so
@@ -657,6 +758,12 @@ function settingsToDbPayload(updates: Partial<StoreSettings>): Record<string, un
     loyaltyConfig: "loyalty_config",
     refundConfig: "refund_config",
     inventoryConfig: "inventory_config",
+    walkInConfig: "walk_in_config",
+    currencyConfig: "currency_config",
+    paymentRouting: "payment_routing",
+    messageTemplates: "message_templates",
+    emailConfig: "email_config",
+    googleConfig: "google_config",
   };
   const payload: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(updates)) {
@@ -744,6 +851,9 @@ export function StoreSettingsProvider({ children }: { children: ReactNode }) {
   // Publish the org time-format preference to the shared formatter during render
   // so every child renders its clock times in the chosen 12h/24h format.
   setTimeFormat(settings.timeFormat);
+  setMoneyFormat(settings.currencyConfig.code, settings.currencyConfig.decimals);
+  setPaymentRouting(settings.paymentRouting);
+  setDefaultDialCode(settings.messageTemplates.dialCode);
 
   // ── Load settings based on mode (waits for auth to be ready) ──
   useEffect(() => {

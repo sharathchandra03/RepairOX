@@ -4,16 +4,16 @@ import { BackPill } from "@/components/common/back-pill";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
-  Building2, Power, Pencil, Users,
+  Building2, Power,
   Ticket, FileText, Footprints, Truck, BookUser,
-  Package, IndianRupee, UserCog, Hash, CheckCircle2, AlertTriangle,
+  Package, IndianRupee, UserCog, Hash,
   Trash2, Home, Loader2, Crown, ArrowRight, BarChart3, UserPlus, UserMinus,
 } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { Select } from "@/components/ui/input";
+import { DetailHero, DetailSection, DetailField, SummaryCard, SectionEditButton } from "@/components/common/detail-page";
 import { PinnedRail } from "@/components/common/pinned-rail";
 import { RequireCapability } from "@/components/common/require-capability";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -220,13 +220,13 @@ function ViewStoreInner() {
   const s = detail.store;
   const data = detail.data ?? {};
 
-  const summaryCards: { label: string; value: string | number; icon: React.ComponentType<{ className?: string }> }[] = [
-    { label: "People", value: detail.summary.total, icon: Users },
-    { label: "Active", value: detail.summary.active, icon: CheckCircle2 },
-    { label: "Pending", value: detail.summary.pending, icon: AlertTriangle },
-    { label: "Tickets", value: data.tickets ?? 0, icon: Ticket },
-    { label: "Invoices", value: data.invoices ?? 0, icon: FileText },
-    { label: "Walk-Ins", value: data.walkins ?? 0, icon: Footprints },
+  const summaryCards: { label: string; value: string | number }[] = [
+    { label: "People", value: detail.summary.total },
+    { label: "Active", value: detail.summary.active },
+    { label: "Pending", value: detail.summary.pending },
+    { label: "Tickets", value: data.tickets ?? 0 },
+    { label: "Invoices", value: data.invoices ?? 0 },
+    { label: "Walk-Ins", value: data.walkins ?? 0 },
   ];
 
   const dataRows: { label: string; value: number; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -244,60 +244,48 @@ function ViewStoreInner() {
   return (
     <div className="space-y-5">
       {/* ── Header ── */}
-      <PageHeader
-        eyebrow="Settings / Store / Store Configuration"
-        title={s.name}
-        subtitle="Store administration — identity, access, credentials and data."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <BackPill href="/settings/store/configuration" />
+      <BackPill href="/settings/store/configuration" />
+      <DetailHero>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#2B3FA8] to-[#4361EE] text-[13px] font-bold text-white shadow-[0_8px_18px_-8px_rgba(67,97,238,0.8)]">
+                {(s.code || s.name).slice(0, 2).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5B6BB5]">Settings / Store / Store Configuration</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-xl font-bold leading-tight tracking-tight">{s.name}</h1>
+                  {s.isActive ? <Badge tone="success" dot>Active</Badge> : <Badge tone="warning" dot>Inactive</Badge>}
+                  {s.environment === "demo" && <Badge tone="warning">Demo</Badge>}
+                  {s.code && <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">{s.code}</span>}
+                </div>
+                <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <UserCog className="h-3.5 w-3.5" />
+                  {detail.manager ? <>Manager: <span className="font-medium text-foreground">{detail.manager.name}</span></> : <span>No manager assigned</span>}
+                </p>
+              </div>
+            </div>
             {canDeactivate && (
               <Button variant="outline" size="md" className="gap-1.5 rounded-full" onClick={toggleStoreActive}>
                 <Power className="h-4 w-4" /> {s.isActive ? "Deactivate" : "Activate"}
               </Button>
             )}
           </div>
-        }
-      />
-
-      {/* Identity strip */}
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-card">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#EEF1FD] text-[13px] font-bold text-[#4361EE]">
-          {(s.code || s.name).slice(0, 2).toUpperCase()}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[16px] font-bold leading-tight">{s.name}</p>
-            {s.isActive ? <Badge tone="success" dot>Active</Badge> : <Badge tone="warning" dot>Inactive</Badge>}
-            {s.environment === "demo" && <Badge tone="warning">Demo</Badge>}
-            {s.code && <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">{s.code}</span>}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {summaryCards.map((c) => (
+              <SummaryCard key={c.label} label={c.label} value={c.value} />
+            ))}
           </div>
-          <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-            <UserCog className="h-3.5 w-3.5" />
-            {detail.manager ? <>Manager: <span className="font-medium text-foreground">{detail.manager.name}</span></> : <span>No manager assigned</span>}
-          </p>
         </div>
-      </div>
-
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {summaryCards.map((c) => (
-          <div key={c.label} className="rounded-xl border border-border/70 bg-card/80 p-3">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-              <c.icon className="h-3.5 w-3.5" /> {c.label}
-            </div>
-            <p className="mt-1 text-[18px] font-bold tabular-nums">{c.value}</p>
-          </div>
-        ))}
-      </div>
-
+      </DetailHero>
       {/* ── Main grid ── */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left column */}
         <div className="space-y-6 lg:col-span-2">
           {/* Store Information */}
-          <DetailSection icon={Building2} title="Store Information" action={
-            canEdit ? <SectionLink onClick={() => router.push("/settings/store/configuration")}>Edit</SectionLink> : undefined
+          <DetailSection icon={Building2} accent="blue" title="Store Information" action={
+            canEdit ? <SectionEditButton onClick={() => router.push("/settings/store/configuration")} /> : undefined
           }>
             <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
               <DetailField label="Store Name" value={s.name} />
@@ -311,8 +299,8 @@ function ViewStoreInner() {
           </DetailSection>
 
           {/* Manager / Access */}
-          <DetailSection icon={Crown} title="Manager & Access" action={
-            canEdit ? <SectionLink onClick={() => setChangingMgr((v) => !v)}>{changingMgr ? "Close" : "Change Manager"}</SectionLink> : undefined
+          <DetailSection icon={Crown} accent="violet" title="Manager & Access" action={
+            canEdit ? <SectionEditButton onClick={() => setChangingMgr((v) => !v)} label={changingMgr ? "Close" : "Change Manager"} /> : undefined
           }>
             {detail.manager ? (
               <div className="flex items-center gap-2.5">
@@ -346,8 +334,8 @@ function ViewStoreInner() {
           </DetailSection>
 
           {/* Store Data Summary */}
-          <DetailSection icon={BarChart3} title="Store Data" action={
-            canReports ? <SectionLink onClick={() => router.push("/reports")}>View Reports</SectionLink> : undefined
+          <DetailSection icon={BarChart3} accent="emerald" title="Store Data" action={
+            canReports ? <SectionEditButton onClick={() => router.push("/reports")} label="View Reports" /> : undefined
           }>
             <p className="mb-3 text-[12px] text-muted-foreground">
               This is <span className="font-medium text-foreground">{s.name}</span>&apos;s own operational data — not combined organization data.
@@ -365,7 +353,7 @@ function ViewStoreInner() {
           </DetailSection>
 
           {/* Numbering prefixes */}
-          <DetailSection icon={Hash} title="Document Prefixes">
+          <DetailSection icon={Hash} accent="amber" title="Document Prefixes">
             <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
               <DetailField label="Ticket Prefix" value={detail.prefixes.ticket ?? "—"} />
               <DetailField label="Invoice Prefix" value={detail.prefixes.invoice ?? "—"} />
@@ -537,46 +525,10 @@ function accessOriginLabel(m: StoreMember): string {
   return "Home store member";
 }
 
-/* ── Shared detail sub-components (per view-detail-pages steering) ── */
-function DetailSection({
-  icon: Icon, title, action, children,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string; action?: React.ReactNode; children: React.ReactNode;
-}) {
-  return (
-    <section className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
-      <div className="mb-5 flex items-center justify-between gap-2.5 border-b border-border/70 pb-4">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
-            <Icon className="h-4 w-4" />
-          </span>
-          <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">{title}</h2>
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-function SectionLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button onClick={onClick} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline">
-      <Pencil className="h-3 w-3" /> {children}
-    </button>
-  );
-}
-function DetailField({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-sm font-medium text-foreground">{value}</p>
-    </div>
-  );
-}
+/* ── Rail sub-components ── */
 function RailCard({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+    <div className="rounded-2xl border-[1.5px] border-border bg-card p-5 shadow-card">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
         {action}

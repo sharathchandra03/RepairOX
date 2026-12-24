@@ -28,6 +28,7 @@ import { useStore } from "@/lib/store";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { useStoreSettings } from "@/lib/store-settings";
+import { useStoreContext } from "@/lib/store-context";
 import { formatINR, cn } from "@/lib/utils";
 import {
   STATUS_LABEL, PRIORITY_LABEL, PRIORITY_TONE,
@@ -209,6 +210,9 @@ export default function TicketDetailPage() {
   useEffect(() => { loadDeviceCategories().catch(() => {}); }, []);
 
   const ticket = useMemo(() => tickets.find((t) => t.id === ticketId), [tickets, ticketId]);
+  // The ticket's own store (company-scoped store list), never a hardcoded name.
+  const { getStore } = useStoreContext();
+  const ticketStoreName = getStore(ticket?.branchId ?? null)?.name ?? "—";
   // Every invoice created from this ticket (a ticket may have several — one per
   // device or device group — while staying ONE ticket).
   const linkedInvoices = useMemo(
@@ -913,7 +917,7 @@ export default function TicketDetailPage() {
           >
             <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
               <DetailField label="Technician" value={ticket.technician} />
-              <DetailField label="Branch" value="BTM Layout (HQ)" />
+              <DetailField label="Store" value={ticketStoreName} />
             </div>
           </DetailSection>
 

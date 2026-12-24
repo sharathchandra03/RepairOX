@@ -1,4 +1,5 @@
 import type { StoreSettings } from "@/lib/store-settings";
+import { formatMoney } from "@/lib/utils";
 import type { Ticket, Invoice, InvoiceRefund, InvoiceRefundAllocation, RefundStatus } from "@/lib/mock-data";
 import { getTicketDevices, getInvoiceDevices, formatDeviceColour, getRecordType } from "@/lib/mock-data";
 import { identifierDisplayLabel } from "@/lib/identifier-detection";
@@ -727,11 +728,7 @@ export function formatPrintDateTime(iso: string): string {
 }
 
 export function formatPrintCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return formatMoney(amount);
 }
 
 /* ─── Print URL Builders ─────────────────────────────────────────────── */

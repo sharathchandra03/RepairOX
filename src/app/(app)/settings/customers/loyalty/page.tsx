@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Save, ArrowRight, RotateCcw, Award } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
+import { Save, ArrowRight, RotateCcw, Award, Gift } from "lucide-react";
+import { SettingsPage, SettingsSection, SettingsFields, SettingsSwitchRow } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
+import { InfoHint } from "@/components/ui/info-hint";
 import { usePermissions } from "@/lib/permissions-context";
 import { useStoreSettings } from "@/lib/store-settings";
 import {
@@ -108,36 +108,27 @@ export default function LoyaltySettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Settings › Customers"
-        title="Loyalty Program"
-        subtitle="Configure customer loyalty system, points earning, and tier definitions."
-      />
+    <SettingsPage
+      breadcrumbs={[{ label: "Customers", href: "/settings/customers/groups" }, { label: "Loyalty Program" }]}
+      title="Loyalty Program"
+      description="Points earning and tier definitions."
+      canEdit={canManage}
+      lockControls={false}
+    >
 
-      {/* Loyalty configuration — one card, two sections, one Save. */}
-      <div className="rounded-2xl border border-border bg-card shadow-card">
-        {/* ── Section 1: Program Configuration ── */}
-        <section className="p-6">
-          <h3 className="text-sm font-semibold mb-4">Program Configuration</h3>
-
-          {/* Enable/Disable */}
-          <div className="mb-6 flex items-center justify-between p-4 rounded-lg border border-border bg-muted/30">
-            <div>
-              <p className="text-sm font-medium">Loyalty Program</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Enable or disable the entire program</p>
-            </div>
-            <Checkbox
-              checked={enabled}
-              onChange={(next) => setEnabled(next)}
-              disabled={!canManage}
-              aria-label="Enable loyalty program"
-            />
-          </div>
-
-          {/* Points Earning Rule */}
-          <div className="space-y-2">
-            <Label>Points Earning Rate</Label>
+      {/* ── Program Configuration ── */}
+      <SettingsSection title="Program Configuration" description="On/off and earning rate." icon={Gift} tone="emerald">
+        <SettingsFields>
+          <SettingsSwitchRow
+            title="Loyalty Program"
+            description="Turn the whole program on or off"
+            checked={enabled}
+            onChange={(next) => setEnabled(next)}
+            disabled={!canManage}
+            icon={Gift}
+          />
+          <div className="space-y-1.5">
+            <Label>Points Earning Rate <InfoHint>Points are earned when a customer&apos;s invoice is finalized (not from estimates or drafts). Customers move to higher tiers automatically, every transaction is recorded in the customer&apos;s loyalty ledger, and staff can adjust points or change tiers with &quot;Award Points&quot; or &quot;Change Tier&quot;.</InfoHint></Label>
             <div className="flex items-center gap-2">
               <span className="text-sm text-muted-foreground">₹</span>
               <Input
@@ -145,49 +136,46 @@ export default function LoyaltySettingsPage() {
                 value={pointsPerRupee}
                 onChange={(e) => setPointsPerRupee(Number(e.target.value) || 100)}
                 disabled={!canManage || !enabled}
-                className="max-w-[120px]"
+                className="w-24"
                 min="1"
               />
               <span className="text-sm text-muted-foreground">spent = 1 point</span>
             </div>
-            <p className="text-xs text-muted-foreground mt-2">
+            <p className="text-xs text-muted-foreground">
               {enabled
                 ? `Example: ₹${pointsPerRupee} purchase = 1 point earned`
                 : "Program is disabled — no points will be earned"
               }
             </p>
           </div>
-        </section>
+        </SettingsFields>
+      </SettingsSection>
 
-        {/* ── Section 2: Loyalty Tiers ── */}
-        <section className="border-t border-border p-6">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold flex items-center gap-2">
-                <Award className="h-4 w-4 text-[#4361EE]" />
-                Loyalty Tiers
-              </h3>
-              <p className="text-xs text-muted-foreground mt-1">
-                Rename each tier and set the points needed to reach it. Customers move up
-                automatically as they earn points from finalized invoices.
-              </p>
-            </div>
-            {canManage && (
-              <Button variant="outline" size="sm" onClick={resetTiers} type="button">
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset
-              </Button>
-            )}
-          </div>
+      {/* ── Loyalty Tiers ── */}
+      <SettingsSection
+        title="Loyalty Tiers"
+        description="Rename tiers and set points to reach each."
+        icon={Award}
+        tone="emerald"
+        action={
+          canManage ? (
+            <Button variant="outline" size="sm" onClick={resetTiers} type="button">
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </Button>
+          ) : undefined
+        }
+      >
+        <div>
 
           {/* Column headings */}
-          <div className="hidden sm:grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)] gap-3 px-1 pb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="hidden sm:grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)] gap-3 px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <span>Tier name</span>
             <span>Points to reach</span>
             <span>Range</span>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {sorted.map((tier, i) => {
               const isBase = i === 0;
               const nextTier = sorted[i + 1];
@@ -198,7 +186,7 @@ export default function LoyaltySettingsPage() {
               return (
                 <div
                   key={tier.key}
-                  className={`grid grid-cols-1 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-3 rounded-xl border border-border p-3 ring-1 ${TIER_RING[tier.key]} transition hover:bg-muted/30`}
+                  className={`grid grid-cols-1 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-3 rounded-xl border-[1.5px] border-border px-3 py-1.5 ring-1 ${TIER_RING[tier.key]} transition hover:border-[#4361EE]/40`}
                 >
                   {/* Tier name (editable) with colour badge */}
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -226,7 +214,7 @@ export default function LoyaltySettingsPage() {
                       }
                       disabled={!canManage || isBase}
                       min="0"
-                      className="max-w-[130px]"
+                      className="w-28"
                     />
                     <span className="text-xs text-muted-foreground">pts</span>
                   </div>
@@ -247,15 +235,14 @@ export default function LoyaltySettingsPage() {
             })}
           </div>
 
-          <p className="mt-3 text-[11px] text-muted-foreground">
-            The lowest tier always starts at 0 points. Tier identity is preserved across
-            renames, so existing customers keep their standing.
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            The lowest tier always starts at 0 points. Renaming keeps customers&apos; standing.
           </p>
-        </section>
+        </div>
 
         {/* ── Single Save footer for the whole card ── */}
         {canManage && (
-          <div className="flex items-center justify-end gap-3 border-t border-border px-6 py-4">
+          <div className="mt-3 flex items-center justify-end gap-3 border-t border-border pt-3">
             {orderWarning ? (
               <span className="text-xs font-medium text-red-600">
                 Each tier's points must be higher than the one below it.
@@ -269,42 +256,8 @@ export default function LoyaltySettingsPage() {
             </Button>
           </div>
         )}
-      </div>
+      </SettingsSection>
 
-      {/* How It Works */}
-      <div className="rounded-2xl border border-border bg-blue-50 p-6 ring-1 ring-blue-200">
-        <h3 className="text-sm font-semibold text-blue-900 mb-3">How Loyalty Works</h3>
-        <ul className="space-y-2 text-sm text-blue-800">
-          <li className="flex items-start gap-2">
-            <span className="text-blue-600 font-bold mt-0.5">1.</span>
-            <span>Points are earned when a customer's invoice is finalized (not from estimates or drafts).</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-blue-600 font-bold mt-0.5">2.</span>
-            <span>Points are calculated using the earning rate: ₹{pointsPerRupee} spent = 1 point.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-blue-600 font-bold mt-0.5">3.</span>
-            <span>Customers automatically move to higher tiers as their cumulative points increase.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-blue-600 font-bold mt-0.5">4.</span>
-            <span>All loyalty transactions are recorded in the customer's loyalty ledger for transparency.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-blue-600 font-bold mt-0.5">5.</span>
-            <span>Staff can manually adjust points or change tiers using the "Award Points" or "Change Tier" actions.</span>
-          </li>
-        </ul>
-      </div>
-
-      {/* Future: Redemption Rules */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-card">
-        <h3 className="text-sm font-semibold mb-2">Redemption (Future)</h3>
-        <p className="text-xs text-muted-foreground">
-          Redemption rules are planned for a future release. Customers will be able to redeem points for discounts or products.
-        </p>
-      </div>
-    </div>
+    </SettingsPage>
   );
 }

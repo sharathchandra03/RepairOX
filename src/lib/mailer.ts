@@ -32,6 +32,7 @@ export interface OutgoingMail {
   html: string;
   text: string;
   replyTo?: string;
+  bcc?: string;
   fromName?: string;
   attachments?: { filename: string; content: Buffer; contentType: string }[];
 }
@@ -42,8 +43,13 @@ export async function sendMail(mail: OutgoingMail): Promise<void> {
   const from = mail.fromName && !/</.test(fromAddr) ? `"${mail.fromName.replace(/"/g, "")}" <${fromAddr}>` : fromAddr;
   await transporter().sendMail({
     from, to: mail.to, subject: mail.subject, html: mail.html, text: mail.text,
-    replyTo: mail.replyTo || undefined, attachments: mail.attachments,
+    replyTo: mail.replyTo || undefined, bcc: mail.bcc || undefined, attachments: mail.attachments,
   });
+}
+
+/** Sender address the server sends from (no secrets). "" when not configured. */
+export function mailerFromAddress(): string {
+  return process.env.SMTP_FROM || process.env.SMTP_USER || "";
 }
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;

@@ -21,9 +21,11 @@ export const FORM_TONES: Record<FormTone, { box: string; head: string; chip: str
 };
 
 export function FormSectionCard({
-  title, icon: Icon, tone = "blue", action, children, className, bodyClassName, id, uppercase = true, hint,
+  title, icon: Icon, tone = "blue", action, children, className, bodyClassName, id, uppercase = true, hint, subtitle,
 }: {
   title: string;
+  /** Optional one-line description under the title. */
+  subtitle?: string;
   icon: React.ComponentType<{ className?: string }>;
   tone?: FormTone;
   action?: React.ReactNode;
@@ -42,8 +44,13 @@ export function FormSectionCard({
       <div className={cn("flex items-center justify-between gap-2.5 border-b bg-gradient-to-r px-5 py-3", t.head)}>
         <div className="flex min-w-0 items-center gap-2.5">
           <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm", t.chip)}><Icon className="h-4 w-4" /></span>
-          <h2 className={cn("truncate text-foreground", uppercase ? "text-[12.5px] font-bold uppercase tracking-wider" : "font-display text-[14px] font-bold tracking-tight")}>{title}</h2>
-          {hint}
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <h2 className={cn("truncate text-foreground", uppercase ? "text-[12.5px] font-bold uppercase tracking-wider" : "font-display text-[14px] font-bold tracking-tight")}>{title}</h2>
+              {hint}
+            </div>
+            {subtitle && <p className="mt-0.5 text-[11.5px] font-normal leading-snug text-muted-foreground">{subtitle}</p>}
+          </div>
         </div>
         {action}
       </div>

@@ -3,7 +3,7 @@
 import { GstRateSelect } from "@/components/inventory/gst-rate-select";
 import { useState, useCallback } from "react";
 import { Palette, SlidersHorizontal, RotateCcw } from "lucide-react";
-import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { SettingsPage, SettingsSection, SettingsFields } from "@/components/settings/settings-page";
 import { Input, Label, Select } from "@/components/ui/input";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useStoreSettings, DEFAULT_STORE_SETTINGS } from "@/lib/store-settings";
@@ -63,7 +63,7 @@ export default function InvoiceGeneralSettingsPage() {
         { label: "Invoice Settings" },
       ]}
       title="Invoice Settings"
-      description="Defaults applied to new invoices and the colours used for invoice statuses. Existing invoices keep the values they were saved with."
+      description="Defaults for new invoices and status colours."
       onSave={handleSave}
       saving={saving}
       canEdit={canEdit}
@@ -71,12 +71,13 @@ export default function InvoiceGeneralSettingsPage() {
       {/* ── General / Invoice Defaults ── */}
       <SettingsSection
         title="Invoice Defaults"
-        description="Pre-selected values when a new invoice is created. These never change existing invoices."
+        description="Never changes existing invoices"
         icon={SlidersHorizontal}
+        tone="emerald"
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <SettingsFields cols={3}>
           <div className="space-y-1.5">
-            <Label className="flex min-h-[2.1em] items-end">Default Invoice Type</Label>
+            <Label>Invoice type</Label>
             <Select
               value={defaults.invoiceType}
               onChange={(e) => setDefaults((d) => ({ ...d, invoiceType: e.target.value as "retail" | "business" }))}
@@ -88,7 +89,7 @@ export default function InvoiceGeneralSettingsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="flex min-h-[2.1em] items-end">Default Category</Label>
+            <Label>Category</Label>
             <Select
               value={defaults.serviceCategory}
               onChange={(e) => setDefaults((d) => ({ ...d, serviceCategory: e.target.value as "service" | "accessories" }))}
@@ -100,7 +101,7 @@ export default function InvoiceGeneralSettingsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="flex min-h-[2.1em] items-end">Default Status</Label>
+            <Label>Status</Label>
             <Select
               value={defaults.status}
               onChange={(e) => setDefaults((d) => ({ ...d, status: e.target.value }))}
@@ -109,7 +110,7 @@ export default function InvoiceGeneralSettingsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="flex min-h-[2.1em] items-end">Default Payment Mode</Label>
+            <Label>Payment mode</Label>
             <Select
               value={defaults.paymentMode}
               onChange={(e) => setDefaults((d) => ({ ...d, paymentMode: e.target.value }))}
@@ -118,19 +119,19 @@ export default function InvoiceGeneralSettingsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="flex min-h-[2.1em] items-end">Default Due Date (days from creation)</Label>
+            <Label>Due in (days)</Label>
             <Input
               type="number"
               min={0}
               max={365}
               value={defaults.dueDateDays}
               onChange={(e) => setDefaults((d) => ({ ...d, dueDateDays: Math.max(0, Math.min(365, parseInt(e.target.value) || 0)) }))}
-              className="h-11 text-sm"
+             
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="flex min-h-[2.1em] items-end gap-1.5">
+            <Label >
               Creation Date Back-dating Limit (days)
               <InfoHint label="About the back-dating limit">
                 How far back staff may set an invoice&apos;s Creation Date. New invoices default
@@ -144,45 +145,41 @@ export default function InvoiceGeneralSettingsPage() {
               max={365}
               value={defaults.backdateLimitDays ?? 30}
               onChange={(e) => setDefaults((d) => ({ ...d, backdateLimitDays: Math.max(0, Math.min(365, parseInt(e.target.value) || 0)) }))}
-              className="h-11 text-sm"
+             
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="flex min-h-[2.1em] items-end">Default GST Rate (%)</Label>
+            <Label>GST rate <InfoHint>Split evenly into SGST + CGST at billing time. Configure rates in Settings → Financial → Tax &amp; GST.</InfoHint></Label>
             <GstRateSelect value={defaults.gstRate} onChange={(r) => setDefaults((d) => ({ ...d, gstRate: r }))} />
-            <p className="text-[11px] text-muted-foreground">
-              Split evenly into SGST + CGST at billing time. Configure rates in{" "}
-              <a href="/settings/invoice/tax" className="text-[#4361EE] hover:underline">Tax</a>.
-            </p>
           </div>
-        </div>
+        </SettingsFields>
       </SettingsSection>
 
       {/* ── Status Colours ── */}
       <SettingsSection
         title="Status Colours"
-        description="Colour applied to invoice status pills across the invoice table, dashboard, view and edit screens."
+        description="Used on invoice status pills"
         icon={Palette}
+        tone="emerald"
       >
-        <div className="space-y-3">
+        <div className="divide-y divide-border rounded-lg border border-border">
           {ALL_INVOICE_STATUSES.map((status) => {
             const color = colors[status] || "#71717A";
             const isActive = activeStatus === status;
             return (
-              <div key={status} className="space-y-2">
-                <div className="flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition hover:bg-muted/30">
+              <div key={status}>
+                <div className="flex items-center gap-3 px-3 py-2 transition hover:bg-muted/30">
                   <button
                     onClick={() => setActiveStatus(isActive ? null : status)}
-                    className="relative h-8 w-8 shrink-0 rounded-lg ring-2 ring-inset ring-black/10 transition hover:scale-110 focus:outline-none focus:ring-[#4361EE]"
+                    className="relative h-6 w-6 shrink-0 rounded-md ring-2 ring-inset ring-black/10 transition hover:scale-110 focus:outline-none focus:ring-[#4361EE]"
                     style={{ backgroundColor: color }}
                     title="Click to pick colour"
                     aria-label={`Pick colour for ${INVOICE_STATUS_LABEL[status]}`}
                   />
 
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium">{INVOICE_STATUS_LABEL[status]}</p>
-                    <p className="text-[11px] text-muted-foreground font-mono">{color}</p>
+                    <p className="text-[13px] font-medium">{INVOICE_STATUS_LABEL[status]}</p>
                   </div>
 
                   <span
@@ -208,7 +205,7 @@ export default function InvoiceGeneralSettingsPage() {
                     type="color"
                     value={color}
                     onChange={(e) => handleColorChange(status, e.target.value)}
-                    className="h-8 w-8 cursor-pointer rounded-md border border-border p-0.5"
+                    className="h-7 w-7 cursor-pointer rounded-md border border-border p-0.5"
                     title="Open color picker"
                   />
 
@@ -222,7 +219,7 @@ export default function InvoiceGeneralSettingsPage() {
                 </div>
 
                 {isActive && (
-                  <div className="ml-11 flex flex-wrap gap-1.5 rounded-lg border border-border bg-muted/30 p-3">
+                  <div className="mx-3 mb-2 flex flex-wrap gap-1.5 rounded-lg border border-border bg-muted/30 p-2">
                     {PRESET_COLORS.map((pc) => (
                       <button
                         key={pc}

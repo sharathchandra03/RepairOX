@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/api-auth";
+import { hasCompanyKeys } from "@/lib/tenancy-server";
 import { resolveStaff, rowToRecord, type AdminLike } from "@/lib/work-session-server";
 
 export const dynamic = "force-dynamic";
@@ -88,11 +89,14 @@ export async function POST(req: Request) {
   const roleIds = Array.from(new Set(activeStaff.map((s: any) => s.role_id).filter(Boolean)));
   let salesAgentRoleIds = new Set<string>();
   if (roleIds.length) {
-    const { data: perms } = await admin
+    // Roles are per company (0158): only this company's grants count.
+    let permQuery = admin
       .from("role_permissions")
       .select("role_id")
       .in("role_id", roleIds)
       .eq("permission_key", "leads_sales_agent");
+    if (await hasCompanyKeys(admin)) permQuery = permQuery.eq("organization_id", callerOrgId);
+    const { data: perms } = await permQuery;
     salesAgentRoleIds = new Set((perms ?? []).map((r: any) => r.role_id));
   }
   const eligibleAgents = activeStaff.filter((s: any) => salesAgentRoleIds.has(s.role_id));

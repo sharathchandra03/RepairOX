@@ -17,6 +17,7 @@
  * Accounting Service and Activity Log.
  */
 
+import { ledgerAccountFor } from "@/lib/payment-routing";
 import type { Expense, PaymentMode } from "./expense-store";
 import { linkLedgerEntry } from "./expense-store";
 import { logActivity } from "./activity-log";
@@ -226,13 +227,14 @@ export function emitExpenseCancelled(
 /** Expense payment mode → Daily Ledger payment mode + which balance it hits. */
 function toLedgerPayment(mode: PaymentMode): { paymentMode: LedgerPaymentMode; cashOrBank: "Cash" | "Bank" } {
   switch (mode) {
-    case "cash": return { paymentMode: "Cash", cashOrBank: "Cash" };
-    case "upi": return { paymentMode: "UPI", cashOrBank: "Bank" };
-    case "bank_transfer": return { paymentMode: "Bank", cashOrBank: "Bank" };
-    case "card": return { paymentMode: "Card", cashOrBank: "Bank" };
-    case "cheque": return { paymentMode: "Cheque", cashOrBank: "Bank" };
-    case "wallet": return { paymentMode: "UPI", cashOrBank: "Bank" };
-    default: return { paymentMode: "Cash", cashOrBank: "Cash" };
+    // Cash vs Bank follows Settings → Financial → Accounting.
+    case "cash": return { paymentMode: "Cash", cashOrBank: ledgerAccountFor(mode) };
+    case "upi": return { paymentMode: "UPI", cashOrBank: ledgerAccountFor(mode) };
+    case "bank_transfer": return { paymentMode: "Bank", cashOrBank: ledgerAccountFor(mode) };
+    case "card": return { paymentMode: "Card", cashOrBank: ledgerAccountFor(mode) };
+    case "cheque": return { paymentMode: "Cheque", cashOrBank: ledgerAccountFor(mode) };
+    case "wallet": return { paymentMode: "UPI", cashOrBank: ledgerAccountFor(mode) };
+    default: return { paymentMode: "Cash", cashOrBank: ledgerAccountFor(mode) };
   }
 }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requirePermission, keysBeyondAuthority } from "@/lib/api-auth";
+import { hasCompanyKeys, withOrg } from "@/lib/tenancy-server";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,8 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const guard = await requirePermission(req, "manage_roles");
   if (!guard.ok) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status });
-  const { admin, roleId: callerRoleId, permissions: callerPerms } = guard;
+  const { admin, roleId: callerRoleId, permissions: callerPerms, orgId } = guard;
+  const perCompany = await hasCompanyKeys(admin);
 
   const { id, label, summary, workspaces, permissions } = await req.json();
   if (!id || !label) return NextResponse.json({ ok: false, error: "Missing role id/label." }, { status: 400 });
@@ -28,15 +30,23 @@ export async function POST(req: Request) {
     );
   }
 
-  const { error: roleErr } = await admin.from("roles").insert({
+  // Roles belong to the caller's company (the same id may exist in another company).
+  // Platform-wide keys belong to RepairOX's own company only.
+  if (keys.some((k) => k === "*" || k === "platform_admin")) {
+    const { data: org, error: orgErr } = await admin.from("organizations").select("is_internal").eq("id", orgId).maybeSingle();
+    if (!orgErr && !org?.is_internal) {
+      return NextResponse.json({ ok: false, reason: "escalation", error: "That permission is reserved for the RepairOX platform." }, { status: 403 });
+    }
+  }
+  const { error: roleErr } = await admin.from("roles").insert(withOrg({
     id, label, summary: summary ?? null, workspaces: workspaces ?? [], is_custom: true,
-  });
+  }, orgId, perCompany));
   if (roleErr) return NextResponse.json({ ok: false, error: roleErr.message }, { status: 400 });
 
   if (keys.length > 0) {
     const { error: pErr } = await admin
       .from("role_permissions")
-      .insert(keys.map((k) => ({ role_id: id, permission_key: k })));
+      .insert(keys.map((k) => withOrg({ role_id: id, permission_key: k }, orgId, perCompany)));
     if (pErr) return NextResponse.json({ ok: false, error: pErr.message }, { status: 400 });
   }
   return NextResponse.json({ ok: true });

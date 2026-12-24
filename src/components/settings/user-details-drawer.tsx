@@ -241,7 +241,7 @@ export function UserDetailsDrawer({
       ) : (
         <div className="space-y-5">
           {/* ── Identity header ── */}
-          <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
+          <div className="flex items-start gap-3 rounded-2xl border-2 border-[#DCE3FB] bg-card p-4">
             <Avatar name={d.name} size={48} />
             <div className="min-w-0 flex-1">
               {editingIdentity ? (
@@ -538,7 +538,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+    <section className="space-y-3 rounded-2xl border-2 border-[#DCE3FB] bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
@@ -555,9 +555,9 @@ function Section({
 
 function FieldRow({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-[13px] font-medium text-foreground">{value}</p>
+    <div className="rounded-xl border border-border bg-card/60 px-3.5 py-2.5">
+      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-sm font-medium text-foreground">{value && value !== "—" ? value : <span className="text-zinc-300">—</span>}</p>
     </div>
   );
 }
@@ -571,8 +571,8 @@ function StatusField({
   icon: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    <div>
-      <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+    <div className="rounded-xl border border-border bg-card/60 px-3.5 py-2.5">
+      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
       <p className={cn(
         "mt-0.5 inline-flex items-center gap-1.5 text-[13px] font-semibold",
         tone === "ok" ? "text-emerald-600" : "text-muted-foreground"

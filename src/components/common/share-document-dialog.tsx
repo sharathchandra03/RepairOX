@@ -19,10 +19,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { SegmentedTabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toaster";
 import { usePermissions } from "@/lib/permissions-context";
+import { fillTemplate } from "@/lib/message-templates";
 import { useStore } from "@/lib/store";
 import { useStoreSettings } from "@/lib/store-settings";
 import { useQuotations } from "@/lib/quotations-context";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, formatINR, normalizeWhatsAppNumber } from "@/lib/utils";
 import { buildInvoicePrintData, buildTicketPrintData, buildQuotationPrintData, buildStoreInfo, type PrintDocumentData } from "@/lib/print-utils";
 import { buildQuotationMessage, warrantyLabel, formatIssueList, DEFAULT_QUOTATION_POLICY, getQuotationPdfFilename } from "@/lib/quotation-data";
 import { generatePdfFromData, getInvoicePdfFilename, getTicketPdfFilename } from "@/lib/pdf-generator";
@@ -33,11 +34,8 @@ type Format = "a4" | "thermal";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-function waNumber(raw: string): string {
-  let d = raw.replace(/\D/g, "");
-  if (d.length === 10) d = `91${d}`;
-  return d;
-}
+/* Digits for wa.me — a bare 10-digit number gets the org dial code (Settings → WhatsApp). */
+const waNumber = (raw: string): string => normalizeWhatsAppNumber(raw);
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -137,8 +135,13 @@ export function ShareDocumentDialog({ open, onClose, type, id, initialChannel = 
 
   const storeName = settings.storeName || "our store";
   const amountText = doc && Number(doc.amount) > 0 ? ` (${formatINR(Number(doc.amount))})` : "";
-  const waText = (url: string) =>
-    `Hi${doc?.customer ? ` ${doc.customer}` : ""}, your ${doc?.noun} ${doc?.ref}${amountText} from ${storeName} is ready.${note.trim() ? `\n\n${note.trim()}` : ""}\n\nView / download: ${url}`;
+  // Message text comes from Settings → Integrations → WhatsApp.
+  const waText = (url: string) => {
+    const tpl = settings.messageTemplates[type] ?? settings.messageTemplates.invoice;
+    const body = fillTemplate(tpl, { customer: doc?.customer ?? "", number: doc?.ref ?? "", amount: amountText, store: storeName, link: url, note: note.trim() });
+    // Staff notes always reach the customer, even if the template has no {note}.
+    return note.trim() && !tpl.includes("{note}") ? `${body}\n\n${note.trim()}` : body;
+  };
 
   const ensureLink = async () => {
     if (link) return link;
@@ -150,7 +153,7 @@ export function ShareDocumentDialog({ open, onClose, type, id, initialChannel = 
   const sendWhatsApp = async () => {
     setTried(true);
     const num = waNumber(phone);
-    if (num && num.length < 12) { toast.error("Enter a valid 10-digit WhatsApp number."); return; }
+    if (num && num.length < 11) { toast.error("Enter a valid 10-digit WhatsApp number."); return; }
     // Open the tab inside the click so pop-up blockers allow it; point it at WhatsApp once the link exists.
     const win = window.open("about:blank", "_blank");
     setBusy(true);
@@ -256,7 +259,7 @@ export function ShareDocumentDialog({ open, onClose, type, id, initialChannel = 
             <div className="space-y-1.5">
               <Label>WhatsApp number</Label>
               <Input value={phone} onChange={(e: any) => setPhone(e.target.value)} placeholder="+91 98456 12345"
-                invalid={tried && !!phone && waNumber(phone).length < 12} />
+                invalid={tried && !!phone && waNumber(phone).length < 11} />
             </div>
           )}
           {channel === "email" && (

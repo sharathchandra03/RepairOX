@@ -7,7 +7,9 @@ import {
   Mail, Phone, ShieldCheck, Building2, UserPlus, Check,
   Lock, Eye, EyeOff, KeyRound, Wallet, AlertCircle, MapPin,
 } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
+import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { InfoHint } from "@/components/ui/info-hint";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, NumericInput } from "@/components/ui/input";
 import { WORKSPACE_MAP, type PermissionKey } from "@/lib/permissions";
@@ -158,7 +160,8 @@ function AddStaffInner() {
 
     if (!result.ok) {
       setLoading(false);
-      if (result.reason === "duplicate_email") setError("A staff member with this email already exists.");
+      if (result.reason === "plan_limit") setError("Your plan's user limit is reached. Upgrade in Settings > Store > Billing & Plan to add more users.");
+      else if (result.reason === "duplicate_email") setError("A staff member with this email already exists.");
       else if (result.reason === "missing_password") setError("A password is required for login access.");
       else if (result.reason === "missing_email") setError("Email is required to create a login account.");
       else setError("Something went wrong creating the staff member. Please try again.");
@@ -169,24 +172,20 @@ function AddStaffInner() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Administration / Roles & Permissions"
-        title="Add staff member"
-        subtitle="Create the employee's profile and their RepairOX login in one step. You choose their role — they never choose it themselves."
-        actions={
-          <BackPill href="/settings/roles-permissions" />
-        }
-      />
-
+    <SettingsPage
+      breadcrumbs={[{ label: "Roles & Permissions", href: "/settings/roles-permissions" }, { label: "Add User" }]}
+      title="Add staff member"
+      description="Create the employee's profile and their RepairOX login in one step. You choose their role — they never choose it themselves."
+      icon={UserPlus}
+      actions={<BackPill href="/settings/roles-permissions" />}
+    >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-        <form onSubmit={onSubmit} className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-card sm:p-7">
+        <form onSubmit={onSubmit} className="space-y-5">
           {/* ── Profile ── */}
-          <section className="space-y-4">
-            <SectionTitle icon={UserPlus} title="Profile" />
+          <SettingsSection title="Personal details" icon={UserPlus} tone="blue" bodyClassName="space-y-4 p-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="name">Full name</Label>
+                <Label htmlFor="name">Full name *</Label>
                 <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Priya Menon" />
               </div>
               <div className="space-y-1.5">
@@ -195,17 +194,24 @@ function AddStaffInner() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="email">Email address {hasLogin && <span className="rox-req text-rose-500">*</span>}</Label>
+              <Label htmlFor="email" className="flex items-center gap-1">
+                Email address {hasLogin && <span className="rox-req text-rose-500">*</span>}
+                {hasLogin && <InfoHint>This email becomes their login username.</InfoHint>}
+              </Label>
               <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" iconLeft={<Mail className="h-4 w-4" />} />
-              {hasLogin && <p className="text-[11px] text-muted-foreground">This email becomes their login username.</p>}
             </div>
-          </section>
-
+          </SettingsSection>
           {/* ── Login credentials ── */}
-          <section className="space-y-4">
-            <SectionTitle icon={KeyRound} title="Login access" />
+          <SettingsSection title="Login access" icon={KeyRound} tone="indigo" bodyClassName="space-y-4 p-5">
             <div className="space-y-1.5">
-              <Label>Staff member need login credentials?</Label>
+              <Label className="flex items-center gap-1">
+                Staff member need login credentials?
+                <InfoHint>
+                  {hasLogin
+                    ? "A real login account will be created. They can sign in with the email and password below."
+                    : "Only a staff profile is created — no login account, no dashboard access."}
+                </InfoHint>
+              </Label>
               <div className="ml-[3px] inline-flex items-center gap-1 rounded-full border border-border bg-muted p-1">
                 {[
                   { v: true, label: "Yes" },
@@ -225,17 +231,11 @@ function AddStaffInner() {
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                {hasLogin
-                  ? "A real login account will be created. They can sign in with the email and password below."
-                  : "Only a staff profile is created — no login account, no dashboard access."}
-              </p>
             </div>
-
             {hasLogin && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="password">Login password</Label>
+                  <Label htmlFor="password">Login password *</Label>
                   <Input
                     id="password"
                     type={showPw ? "text" : "password"}
@@ -251,7 +251,7 @@ function AddStaffInner() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="confirm">Confirm password</Label>
+                  <Label htmlFor="confirm">Confirm password *</Label>
                   <Input
                     id="confirm"
                     type={showPw ? "text" : "password"}
@@ -263,67 +263,66 @@ function AddStaffInner() {
                 </div>
               </div>
             )}
-          </section>
-
-          {/* ── Role & branch ── */}
-          <section className="space-y-4">
-            <SectionTitle icon={ShieldCheck} title="Role & branch" />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="role">Assign role</Label>
-                <Select
-                  id="role"
-                  value={roleId}
-                  onChange={(e) => setRoleId(e.target.value)}
-                  options={assignableRoles.map((r) => ({ label: r.label, value: r.id }))}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="branch">Home store</Label>
-                <Select
-                  id="branch"
-                  value={branch}
-                  onChange={(e) => setBranch(e.target.value)}
-                  options={storeOptions}
-                />
-                {canAssignMultipleStores && (
-                  <p className="text-[11px] text-muted-foreground">Their primary store. Grant access to more stores below.</p>
-                )}
-              </div>
+          </SettingsSection>
+          {/* ── Role & access ── */}
+          <SettingsSection title="Role & access" icon={ShieldCheck} tone="violet" bodyClassName="space-y-4 p-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="role">Assign role</Label>
+              <Select
+                id="role"
+                value={roleId}
+                onChange={(e) => setRoleId(e.target.value)}
+                options={assignableRoles.map((r) => ({ label: r.label, value: r.id }))}
+              />
             </div>
-
+          </SettingsSection>
+          {/* ── Store assignment ── */}
+          <SettingsSection title="Store assignment" icon={Building2} tone="teal" bodyClassName="space-y-4 p-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="branch" className="flex items-center gap-1">
+                Home store
+                {canAssignMultipleStores && <InfoHint>Their primary store. Grant access to more stores below.</InfoHint>}
+              </Label>
+              <Select
+                id="branch"
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+                options={storeOptions}
+              />
+            </div>
             {/* Additional store access (multi-store) — only when the org has
                 more than one store and the creator can assign across stores. */}
             {canAssignMultipleStores && (
               <div className="space-y-2">
-                <Label>Additional store access</Label>
-                <p className="text-[11px] text-muted-foreground">
-                  Let this user work records (including leads in Multi-Store mode) in these stores too. Their home store is always included.
-                </p>
+                <Label className="flex items-center gap-1">
+                  Additional store access
+                  <InfoHint>
+                    Let this user work records (including leads in Multi-Store mode) in these stores too. Their home store is always included.
+                  </InfoHint>
+                </Label>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {stores.map((s) => {
                     const isHome = s.name === branch;
                     const checked = isHome || additionalStoreIds.includes(s.id);
                     return (
-                      <label
+                      <div
                         key={s.id}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] transition",
+                          "flex items-center gap-2.5 rounded-xl border-[1.5px] px-3 py-2.5 text-[13px] transition",
                           isHome
-                            ? "cursor-default border-[#4361EE]/30 bg-[#EEF1FD]/50"
+                            ? "cursor-default border-[#4361EE] bg-[#F5F7FF]"
                             : checked
-                            ? "cursor-pointer border-[#4361EE]/40 bg-[#EEF1FD]/30"
-                            : "cursor-pointer border-border bg-card hover:border-[#4361EE]/30",
+                            ? "cursor-pointer border-[#4361EE] bg-[#F5F7FF]"
+                            : "cursor-pointer border-border bg-card hover:border-[#4361EE]/40",
                         )}
                       >
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4 shrink-0 accent-[#4361EE]"
+                        <Checkbox
                           checked={checked}
                           disabled={isHome}
-                          onChange={(e) => {
+                          aria-label={`Allow access to ${s.name}`}
+                          onChange={(next) => {
                             setAdditionalStoreIds((prev) =>
-                              e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id),
+                              next ? [...prev, s.id] : prev.filter((id) => id !== s.id),
                             );
                           }}
                         />
@@ -334,7 +333,7 @@ function AddStaffInner() {
                         {!s.isActive && !isHome && (
                           <span className="shrink-0 text-[10px] text-amber-600">Inactive</span>
                         )}
-                      </label>
+                      </div>
                     );
                   })}
                 </div>
@@ -344,11 +343,9 @@ function AddStaffInner() {
                 </p>
               </div>
             )}
-          </section>
-
+          </SettingsSection>
           {/* ── Salary ── */}
-          <section className="space-y-4">
-            <SectionTitle icon={Wallet} title="Salary" />
+          <SettingsSection title="Salary" icon={Wallet} tone="emerald" bodyClassName="space-y-4 p-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="salary-type">Salary type</Label>
@@ -360,34 +357,29 @@ function AddStaffInner() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="salary-amount">
+                <Label htmlFor="salary-amount" className="flex items-center gap-1">
                   {salaryType === "monthly" ? "Monthly salary amount" : "Salary amount"} (₹)
+                  <InfoHint>Saved to the staff profile and made available to Payroll &amp; Accounts.</InfoHint>
                 </Label>
                 <NumericInput id="salary-amount" value={salaryAmount} onChange={setSalaryAmount} min={0} placeholder="0" />
               </div>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Saved to the staff profile and made available to Payroll &amp; Accounts.
-            </p>
-          </section>
-
+          </SettingsSection>
           {error && (
             <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12.5px] font-medium text-rose-700">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               {error}
             </div>
           )}
-
-          <div className="flex items-center gap-2 pt-1">
-            <Button type="submit" size="lg" loading={loading} className="gap-1.5 rounded-full">
-              <Check className="h-4 w-4" /> Create staff member
-            </Button>
+          <div className="flex items-center justify-end gap-2 rounded-2xl border border-border bg-[#EEF1FD]/60 px-5 py-3">
             <Button type="button" variant="outline" size="lg" className="rounded-full" onClick={() => router.push("/settings/roles-permissions")}>
               Cancel
             </Button>
+            <Button type="submit" size="lg" loading={loading} className="gap-1.5 rounded-full">
+              <Check className="h-4 w-4" /> Create staff member
+            </Button>
           </div>
         </form>
-
         {/* Live role preview */}
         <div className="space-y-4">
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
@@ -430,17 +422,6 @@ function AddStaffInner() {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function SectionTitle({ icon: Icon, title }: { icon: React.ComponentType<{ className?: string }>; title: string }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
-        <Icon className="h-4 w-4" />
-      </span>
-      <h3 className="text-[13px] font-semibold tracking-tight">{title}</h3>
-    </div>
+    </SettingsPage>
   );
 }

@@ -24,6 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
+import { SettingsPage } from "@/components/settings/settings-page";
+import { useCanEdit } from "@/lib/use-can-edit";
 import { usePermissions } from "@/lib/permissions-context";
 import { useLeads } from "@/lib/leads-context";
 import { OptionStylePicker, STYLED_OPTION_FIELDS } from "@/components/leads/settings/option-style-picker";
@@ -31,33 +33,21 @@ import { LEAD_DROPDOWN_FIELDS, type LeadFieldDef, type LeadOption } from "@/lib/
 import { cn } from "@/lib/utils";
 
 export default function FormEditPage() {
-  const { can } = usePermissions();
-  const canManage = can("manage_settings");
+  // Lead option writes are guarded by manage_settings in RLS, so the UI gate matches it.
+  const canManage = useCanEdit(["manage_settings"]);
 
   const [activeKey, setActiveKey] = useState(LEAD_DROPDOWN_FIELDS[0]?.key ?? "source");
   const activeField = LEAD_DROPDOWN_FIELDS.find((f) => f.key === activeKey) ?? LEAD_DROPDOWN_FIELDS[0];
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium text-muted-foreground">Settings › Leads</p>
-          <h1 className="font-display text-lg font-bold tracking-tight text-foreground">Form Edit</h1>
-        </div>
-      </div>
-
-      <p className="text-[13px] text-muted-foreground">
-        Manage the dropdown values your sales agents choose from when capturing a lead. Pick a field on the left, then add, reorder, rename or archive its options.
-      </p>
-
-      {!canManage && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
-          <Lock className="h-4 w-4 shrink-0" />
-          <p className="text-[13px]">You can view lead field options, but only Admin/Owner roles can change them.</p>
-        </div>
-      )}
-
+    <SettingsPage
+      breadcrumbs={[{ label: "Leads", href: "/settings/leads/form-edit" }, { label: "Lead Form Options" }]}
+      title="Lead Form Options"
+      description="Manage the dropdown values your sales agents choose from when capturing a lead. Pick a field on the left, then add, reorder, rename or archive its options."
+      canEdit={canManage}
+      lockControls={false}
+      readOnlyNote="You can view lead field options, but only roles with lead settings access can change them."
+    >
       {/* Sidebar + Editor panel */}
       <div className="flex gap-5">
         {/* ── Left rail: field list ── */}
@@ -83,7 +73,7 @@ export default function FormEditPage() {
           <OptionEditor field={activeField} canManage={canManage} />
         </div>
       </div>
-    </div>
+    </SettingsPage>
   );
 }
 

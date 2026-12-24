@@ -25,12 +25,14 @@ import { Dropdown, MenuItem } from "@/components/ui/dropdown";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
-import { RoxTableCard, RoxTableHead, RoxHeadRow, RoxTableRow, RoxTableCell } from "@/components/ui/rox-table";
+import { SegmentedTabs } from "@/components/ui/tabs";
+import { TableSearch } from "@/components/common/table-utility-bar";
+import { Avatar } from "@/components/ui/avatar";
 import { AddRoleDrawer } from "@/components/settings/add-role-drawer";
 import { DeleteRoleDialog } from "@/components/settings/delete-role-dialog";
 import { Can } from "@/components/common/can";
 import { CAP, allow } from "@/lib/capabilities";
-import { PERMISSION_GROUPS, WORKSPACES, type PermissionKey, type RoleDef, type WorkspaceId } from "@/lib/permissions";
+import { PERMISSION_GROUPS, WORKSPACES, WORKSPACE_MAP, type PermissionKey, type RoleDef, type WorkspaceId } from "@/lib/permissions";
 import { usePermissions, resolveGrantedKeys } from "@/lib/permissions-context";
 import { PERMISSION_MODULES, allModuleKeys, type ModuleDef } from "@/lib/permission-levels";
 import { cn } from "@/lib/utils";
@@ -110,11 +112,15 @@ export function RolesListTab({
     setTimeout(() => setToast(null), 2400);
   }
 
+  const [kind, setKind] = useState<"all" | "builtin" | "custom">("all");
+  const customCount = allRoles.filter((r) => isCustomRole(r.id)).length;
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? allRoles.filter((r) => r.label.toLowerCase().includes(q)) : allRoles;
-  }, [allRoles, query]);
-  useEffect(() => { setPage(1); }, [query, pageSize]);
+    return allRoles.filter((r) =>
+      (!q || r.label.toLowerCase().includes(q) || r.summary.toLowerCase().includes(q)) &&
+      (kind === "all" || (kind === "custom") === isCustomRole(r.id)));
+  }, [allRoles, query, kind, isCustomRole]);
+  useEffect(() => { setPage(1); }, [query, pageSize, kind]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
@@ -126,94 +132,119 @@ export function RolesListTab({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Input
-          iconLeft={<Search className="h-4 w-4" />}
-          placeholder="Search role name"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="h-10 w-full sm:w-80"
-        />
-        <Can permission={CAP.admin.manageRoles}>
-          <Button size="md" className="gap-1.5 rounded-full" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" /> Create Role
-          </Button>
-        </Can>
+      <div className="flex flex-col gap-3 rounded-2xl border-[1.5px] border-border bg-card p-2.5 shadow-[0_1px_2px_rgba(20,30,80,0.04)] lg:flex-row lg:items-center">
+        <SegmentedTabs size="sm" value={kind} onChange={(v) => setKind(v as typeof kind)}
+          options={[
+            { label: `All roles (${allRoles.length})`, value: "all" },
+            { label: `Built-in (${allRoles.length - customCount})`, value: "builtin" },
+            { label: `Custom (${customCount})`, value: "custom" },
+          ]} />
+        <div className="flex flex-1 items-center gap-2 lg:justify-end">
+          <TableSearch value={query} onChange={setQuery} placeholder="Search roles by name or description…" className="w-full lg:w-[300px]" />
+          <Can permission={CAP.admin.manageRoles}>
+            <Button size="sm" className="h-[34px] shrink-0 gap-1.5 rounded-full px-4" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" /> Create role
+            </Button>
+          </Can>
+        </div>
       </div>
-
-      <RoxTableCard>
-        <colgroup>
-          <col />
-          <col className="w-[140px]" />
-          <col className="w-[150px]" />
-        </colgroup>
-        <RoxTableHead top={0}>
-          <RoxHeadRow>
-            <th className="px-4 py-4">Role</th>
-            <th className="px-3 py-4">Users</th>
-            <th className="px-3 py-4 text-right">Actions</th>
-          </RoxHeadRow>
-        </RoxTableHead>
-        <tbody>
-          {paged.map((r) => {
-            const members = membersInRole(r.id);
-            const sup = isSuperuser(resolveGrantedKeys(grants, r.id));
-            return (
-              <RoxTableRow key={r.id} className="cursor-pointer" onClick={() => onEditPermissions(r.id)}>
-                <RoxTableCell className="px-4">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-[14px] font-semibold" title={r.label}>{r.label}</span>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {paged.map((r) => {
+          const members = membersInRole(r.id);
+          const sup = isSuperuser(resolveGrantedKeys(grants, r.id));
+          const custom = isCustomRole(r.id);
+          return (
+            <div
+              key={r.id}
+              onClick={() => onEditPermissions(r.id)}
+              className="group relative flex cursor-pointer flex-col gap-3.5 overflow-hidden rounded-2xl border-2 border-border bg-card p-4 pt-5 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_12px_28px_-18px_rgba(20,30,80,0.3)] transition hover:-translate-y-0.5 hover:border-[#B3BFF6] hover:shadow-[0_2px_4px_rgba(20,30,80,0.06),0_18px_38px_-20px_rgba(67,97,238,0.45)]"
+            >
+              <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1", sup ? "bg-gradient-to-r from-amber-400 to-orange-500" : custom ? "bg-gradient-to-r from-violet-500 to-fuchsia-500" : "bg-gradient-to-r from-[#2B3FA8] to-[#4361EE]")} />
+              <div className="flex items-start gap-3">
+                <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-sm",
+                  sup ? "bg-gradient-to-br from-amber-400 to-orange-500" : custom ? "bg-gradient-to-br from-violet-500 to-violet-700" : "bg-gradient-to-br from-[#4361EE] to-[#2B3FA8]")}>
+                  {sup ? <Crown className="h-5 w-5" /> : custom ? <Pencil className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-[15.5px] font-bold leading-tight" title={r.label}>{r.label}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className={cn("rounded-full px-2 py-0.5 text-[10.5px] font-semibold ring-1 ring-inset", custom ? "bg-violet-50 text-violet-700 ring-violet-200" : "bg-[#EEF1FD] text-[#3A4DBB] ring-[#4361EE]/25")}>
+                      {custom ? "Custom" : "Built-in"}
+                    </span>
                     {sup && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
-                        <Crown className="h-3 w-3" /> Superuser
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+                        <Crown className="h-3 w-3" /> Full access
                       </span>
                     )}
-                    {!isCustomRole(r.id) && (
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Built-in</span>
+                  </div>
+                </div>
+              </div>
+              <p className="line-clamp-2 min-h-[2.6em] text-[12.5px] leading-snug text-foreground/70" title={r.summary}>{r.summary || "No description yet."}</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {r.workspaces.length ? r.workspaces.map((w) => {
+                  const wd = WORKSPACE_MAP[w as WorkspaceId];
+                  return (
+                    <span key={w} title={wd.label} className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-inset ring-current/15", wd.bg, wd.color)}>
+                      {wd.label}
+                    </span>
+                  );
+                }) : <span className="text-[12px] text-zinc-400">No modules</span>}
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F5F7FF] px-3 py-2">
+                <div className="flex -space-x-2">
+                  {members.slice(0, 4).map((m) => (
+                    <Avatar key={m.email} name={m.name} size={26} className="ring-2 ring-white" />
+                  ))}
+                  {members.length === 0 && <span className="text-[12px] text-muted-foreground">Nobody yet</span>}
+                  {members.length > 4 && (
+                    <span className="grid h-[26px] min-w-[26px] place-items-center rounded-full bg-[#4361EE] px-1 text-[10px] font-bold text-white ring-2 ring-white">+{members.length - 4}</span>
+                  )}
+                </div>
+                <span className="inline-flex items-center gap-1 text-[12px] font-semibold tabular-nums text-[#3347B8]">
+                  <Users className="h-3.5 w-3.5" /> {members.length} {members.length === 1 ? "person" : "people"}
+                </span>
+              </div>
+              <div className="mt-auto flex items-center gap-2 border-t border-border pt-3" onClick={(e) => e.stopPropagation()}>
+                <Button size="sm" className="gap-1.5 rounded-full" onClick={() => onEditPermissions(r.id)}>
+                  <Pencil className="h-3.5 w-3.5" /> Edit permissions
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1.5 rounded-full" onClick={onOpenUsers}>
+                  <Users className="h-3.5 w-3.5" /> Users
+                </Button>
+                <div className="ml-auto flex items-center gap-1">
+                  <Can permission={CAP.admin.manageRoles}>
+                    <IconBtn label="Duplicate role" onClick={() => duplicate(r)}><Copy className="h-4 w-4" /></IconBtn>
+                  </Can>
+                  <Dropdown
+                    width="w-52"
+                    trigger={({ toggle }) => (
+                      <IconBtn label="More actions" onClick={toggle}><MoreHorizontal className="h-4 w-4" /></IconBtn>
                     )}
-                  </div>
-                  <p className="mt-0.5 truncate text-[12px] text-muted-foreground" title={r.summary}>{r.summary}</p>
-                </RoxTableCell>
-                <RoxTableCell className="px-3 text-[13px] tabular-nums">
-                  {members.length} {members.length === 1 ? "user" : "users"}
-                </RoxTableCell>
-                <RoxTableCell className="px-3" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center justify-end gap-1">
-                    <IconBtn label="Edit permissions" onClick={() => onEditPermissions(r.id)}><Pencil className="h-4 w-4" /></IconBtn>
-                    <Can permission={CAP.admin.manageRoles}>
-                      <IconBtn label="Duplicate role" onClick={() => duplicate(r)}><Copy className="h-4 w-4" /></IconBtn>
-                    </Can>
-                    <Dropdown
-                      width="w-52"
-                      trigger={({ toggle }) => (
-                        <IconBtn label="More actions" onClick={toggle}><MoreHorizontal className="h-4 w-4" /></IconBtn>
-                      )}
-                    >
-                      {(close) => (
-                        <div className="p-1">
-                          {r.id !== "platform_owner" && (
-                            <MenuItem icon={Pencil} onClick={() => { close(); setRenameDraft({ label: r.label, summary: r.summary }); setRenaming(r); }}>Rename</MenuItem>
-                          )}
-                          <MenuItem icon={Users} onClick={() => { close(); onOpenUsers(); }}>View users</MenuItem>
-                          {allow(can, ["roles_preview", "manage_roles"]) && (
-                            <MenuItem icon={Eye} onClick={() => { close(); enterPreview(r.id); }}>Preview as this role</MenuItem>
-                          )}
-                          {canDeleteRole(r.id) && allow(can, CAP.admin.deleteRole) && (
-                            <MenuItem icon={Trash2} danger onClick={() => { close(); setDeleting(r); }}>Delete role</MenuItem>
-                          )}
-                        </div>
-                      )}
-                    </Dropdown>
-                  </div>
-                </RoxTableCell>
-              </RoxTableRow>
-            );
-          })}
-          {paged.length === 0 && (
-            <tr><td colSpan={3} className="px-4 py-12 text-center text-[13px] text-muted-foreground">No roles match &ldquo;{query}&rdquo;.</td></tr>
-          )}
-        </tbody>
-      </RoxTableCard>
+                  >
+                    {(close) => (
+                      <div className="p-1">
+                        {r.id !== "platform_owner" && (
+                          <MenuItem icon={Pencil} onClick={() => { close(); setRenameDraft({ label: r.label, summary: r.summary }); setRenaming(r); }}>Rename</MenuItem>
+                        )}
+                        <MenuItem icon={Users} onClick={() => { close(); onOpenUsers(); }}>View users</MenuItem>
+                        {allow(can, ["roles_preview", "manage_roles"]) && (
+                          <MenuItem icon={Eye} onClick={() => { close(); enterPreview(r.id); }}>Preview as this role</MenuItem>
+                        )}
+                        {canDeleteRole(r.id) && allow(can, CAP.admin.deleteRole) && (
+                          <MenuItem icon={Trash2} danger onClick={() => { close(); setDeleting(r); }}>Delete role</MenuItem>
+                        )}
+                      </div>
+                    )}
+                  </Dropdown>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        {paged.length === 0 && (
+          <div className="col-span-full rounded-2xl border-2 border-dashed border-border px-4 py-12 text-center text-[13px] text-muted-foreground">No roles match this search.</div>
+        )}
+      </div>
 
       <Pagination
         page={page}
@@ -298,7 +329,7 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
       title={label}
       aria-label={label}
       onClick={onClick}
-      className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-[#EEF1FD] hover:text-[#4361EE]"
+      className="grid h-8 w-8 place-items-center rounded-lg text-foreground/70 transition hover:bg-[#EEF1FD] hover:text-[#4361EE]"
     >
       {children}
     </button>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/account-security";
+import { requireActiveUser } from "@/lib/account-security";
 import { isShortMapsLink, nextHop, isAllowedMapsHost } from "@/lib/maps-resolve";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
    redirects ONLY across Google map hosts over HTTPS (max 5 hops, 6s total, no
    body read). Returns the final URL; nothing else from the remote is exposed. */
 export async function POST(req: Request) {
-  const guard = await requireUser(req);
+  const guard = await requireActiveUser(req);
   if (!guard.ok) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status });
 
   let body: { url?: unknown };

@@ -1,6 +1,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase-admin";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { companyAccessState, hasCompanyKeys } from "@/lib/tenancy-server";
+import { COMPANY_ACCESS_ENDED, companyAccessMessage } from "@/lib/company-access";
 
 /* Server-side authorization guard for privileged API routes.
 
@@ -21,8 +23,14 @@ export const ADMIN_ROLES = [
 
 
 export type PermissionGuard =
-  | { ok: true; admin: SupabaseClient; user: User; roleId: string; permissions: Set<string>; staffId: string }
-  | { ok: false; status: number; error: string };
+  | { ok: true; admin: SupabaseClient; user: User; roleId: string; permissions: Set<string>; staffId: string; orgId: string }
+  | { ok: false; status: number; error: string; reason?: string };
+
+export type GuardOptions = {
+  /** Let the request through even when the company's trial has ended or it is
+   *  suspended (billing, sign-out, reading your own profile). Default false. */
+  allowInactiveCompany?: boolean;
+};
 
 /* Central permission-based server guard.
 
@@ -34,7 +42,8 @@ export type PermissionGuard =
    every protected server operation. */
 export async function requirePermission(
   req: Request,
-  anyOf: string | string[]
+  anyOf: string | string[],
+  opts: GuardOptions = {}
 ): Promise<PermissionGuard> {
   const header = req.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7) : "";
@@ -51,13 +60,29 @@ export async function requirePermission(
 
   const { data: staff } = await admin
     .from("staff")
-    .select("id, role_id")
+    .select("id, role_id, organization_id, status, login_enabled")
     .eq("auth_user_id", data.user.id)
     .maybeSingle();
-  if (!staff?.role_id) return { ok: false, status: 403, error: "You don't have permission to do that." };
+  if (!staff?.role_id || !staff.organization_id) return { ok: false, status: 403, error: "You don't have permission to do that." };
+  // A suspended / login-disabled person loses API access at once, not only
+  // when their session token runs out.
+  if (staff.status === "suspended" || staff.login_enabled === false) {
+    return { ok: false, status: 403, error: "This account is disabled. Contact your administrator." };
+  }
+  const orgId = staff.organization_id as string;
 
+  // A company whose trial has ended (or that is suspended) is read-only.
+  if (!opts.allowInactiveCompany) {
+    const state = await companyAccessState(admin, orgId);
+    if (state !== "ok") return { ok: false, status: 403, error: companyAccessMessage(state), reason: COMPANY_ACCESS_ENDED };
+  }
+
+  // Roles are per company (0158): the same role id exists once per company.
+  const perCompany = await hasCompanyKeys(admin);
+  let rpQuery = admin.from("role_permissions").select("permission_key").eq("role_id", staff.role_id);
+  if (perCompany) rpQuery = rpQuery.eq("organization_id", orgId);
   const [{ data: rows }, { data: ovr }] = await Promise.all([
-    admin.from("role_permissions").select("permission_key").eq("role_id", staff.role_id),
+    rpQuery,
     // Per-person exceptions (0151). Missing table → no exceptions.
     admin.from("staff_access_overrides").select("key, effect").eq("staff_id", staff.id).eq("kind", "permission"),
   ]);
@@ -74,7 +99,7 @@ export async function requirePermission(
     required.some((k) => permissions.has(k));
 
   if (!allowed) return { ok: false, status: 403, error: "You don't have permission to do that." };
-  return { ok: true, admin, user: data.user, roleId: staff.role_id, permissions, staffId: staff.id as string };
+  return { ok: true, admin, user: data.user, roleId: staff.role_id, permissions, staffId: staff.id as string, orgId };
 }
 
 /* ── Delegation / privilege-escalation guard ────────────────────────────────

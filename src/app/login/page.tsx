@@ -287,7 +287,7 @@ export default function LoginPage() {
 
               <p className="pt-3 text-center text-[14px] font-medium text-zinc-700">
                 Don&apos;t have an account?{" "}
-                <Link href="#" className="font-bold text-brand-700 underline-offset-4 hover:underline">Sign Up</Link>
+                <Link href="/signup" className="font-bold text-brand-700 underline-offset-4 hover:underline">Start a free trial</Link>
               </p>
 
             </form>

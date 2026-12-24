@@ -198,11 +198,12 @@ export async function GET(req: Request) {
   const staffIds = Array.from(new Set(list.flatMap((r) => [r.created_by, r.deleted_by]).filter(Boolean))) as string[];
   const unknownDeleter = list.filter((r) => !r.deleted_by).map((r) => String(r.id));
   const [staffRes, auditRes] = await Promise.all([
-    staffIds.length ? admin.from("staff").select("id, name").in("id", staffIds) : Promise.resolve({ data: [] as any[] }),
+    staffIds.length ? admin.from("staff").select("id, name").eq("organization_id", caller.orgId).in("id", staffIds) : Promise.resolve({ data: [] as any[] }),
     unknownDeleter.length
       ? admin
           .from("audit_log")
           .select("record_id, actor, created_at")
+          .eq("organization_id", caller.orgId)
           .eq("entity_type", meta.table)
           .in("record_id", unknownDeleter)
           .not("new_value->>deleted_at", "is", null)
@@ -271,6 +272,8 @@ export async function POST(req: Request) {
   const { data: restored, error: updErr } = await admin
     .from(meta.table)
     .update({ deleted_at: null, deleted_by: null, updated_by: caller.staffId })
+    // Business ids repeat across companies (0158): restore only this company's rows.
+    .eq("organization_id", caller.orgId)
     .in("id", eligibleIds)
     .select("id");
   if (updErr) return NextResponse.json({ ok: false, error: updErr.message }, { status: 500 });

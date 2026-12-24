@@ -1,7 +1,7 @@
 "use client";
 
-import { Monitor, Moon, Sun, Palette } from "lucide-react";
-import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { Moon, Sun, Palette } from "lucide-react";
+import { SettingsPage, SettingsSection, SettingsSwitchRow } from "@/components/settings/settings-page";
 import { useTheme, type Theme } from "@/lib/theme-context";
 import { ChromeThemeSettings } from "@/components/settings/chrome-theme-settings";
 import { cn } from "@/lib/utils";
@@ -38,7 +38,7 @@ function ThemePreview({ dark }: { dark: boolean }) {
 
   return (
     <div
-      className="pointer-events-none h-16 w-full overflow-hidden rounded-lg ring-1 ring-inset ring-black/5"
+      className="pointer-events-none h-10 w-full overflow-hidden rounded-lg ring-1 ring-inset ring-black/5"
       style={{ background: canvas }}
       aria-hidden
     >
@@ -69,21 +69,21 @@ export default function PreferencesPage() {
   return (
     <SettingsPage
       breadcrumbs={[
-        { label: "System", href: "/settings/system/language" },
+        { label: "System", href: "/settings/system/preferences" },
         { label: "Preferences" },
       ]}
       title="Preferences"
-      description="Personalise how RepairOX looks. Light / Dark is saved to your own profile; sidebar and header colours are a company-wide setting."
+      description="Light / Dark is yours; sidebar and header colours are company-wide."
     >
       <SettingsSection
         title="Appearance"
-        description="Choose between the light and dark theme. Applies instantly across the whole app."
+        description="Applies instantly; saved to your account."
         icon={Palette}
       >
-        <fieldset className="space-y-4">
+        <fieldset className="space-y-3">
           <legend className="sr-only">Theme</legend>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {THEME_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = theme === opt.value;
@@ -95,9 +95,9 @@ export default function PreferencesPage() {
                   aria-checked={active}
                   onClick={() => setTheme(opt.value)}
                   className={cn(
-                    "group flex flex-col gap-3 rounded-xl border p-3 text-left transition-all duration-150",
+                    "group flex flex-col gap-2 rounded-xl border-[1.5px] p-2.5 text-left transition-all duration-150",
                     active
-                      ? "border-[#4361EE] ring-2 ring-[#4361EE]/15 bg-[#EEF1FD]/40"
+                      ? "border-[#4361EE] bg-[#F5F7FF]"
                       : "border-border hover:border-[#4361EE]/40 hover:bg-muted/30"
                   )}
                 >
@@ -129,48 +129,18 @@ export default function PreferencesPage() {
           </div>
 
           {/* Quick toggle — mirrors the radio choice above for one-tap switching */}
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/20 px-4 py-3">
-            <div className="flex items-center gap-3">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]">
-                {theme === "dark" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-              </span>
-              <div>
-                <p className="text-sm font-medium">Dark Mode</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {theme === "dark" ? "On — dark theme is active." : "Off — using the light theme."}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={theme === "dark"}
-              aria-label="Toggle dark mode"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className={cn(
-                "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none",
-                theme === "dark" ? "bg-[#4361EE]" : "bg-zinc-300"
-              )}
-            >
-              <span
-                className={cn(
-                  "inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200",
-                  theme === "dark" ? "translate-x-[22px]" : "translate-x-0.5"
-                )}
-              />
-            </button>
-          </div>
-
-          <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <Monitor className="h-3.5 w-3.5" />
-            Your theme preference is stored on your account and applied automatically on every sign-in.
-          </p>
+          <SettingsSwitchRow
+            title="Dark Mode"
+            description={theme === "dark" ? "On — dark theme is active." : "Off — using the light theme."}
+            icon={theme === "dark" ? Moon : Sun}
+            checked={theme === "dark"}
+            onChange={(next) => setTheme(next ? "dark" : "light")}
+          />
         </fieldset>
       </SettingsSection>
       <SettingsSection
         title="Sidebar & header colours"
-        description="The colour of the sidebar, the top bar and the active menu item. Saved once for the whole company, so every employee sees the same look."
+        description="Shared by every employee."
         icon={Palette}
       >
         <ChromeThemeSettings />

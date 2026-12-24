@@ -243,8 +243,10 @@ async function callerAccessibleBranchIds(
     .from("staff")
     .select("id, role_id, branch_id")
     .eq("auth_user_id", authUserId)
+    .eq("organization_id", orgId)
     .maybeSingle();
-  if (!me) return null; // can't resolve → don't over-restrict (RLS elsewhere guards)
+  // Can't resolve the caller inside this company → no stores (fail closed).
+  if (!me) return new Set<string>();
 
   if (me.role_id && OWNER_ROLES.has(me.role_id as string)) return null;
 

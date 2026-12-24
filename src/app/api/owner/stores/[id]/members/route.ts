@@ -97,7 +97,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
   }
 
   const { error } = await admin
-    .from("user_stores").delete().eq("staff_id", staffId).eq("branch_id", params.id);
+    .from("user_stores").delete().eq("staff_id", staffId).eq("branch_id", params.id).eq("organization_id", guard.orgId);
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
   return NextResponse.json({ ok: true });
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Hash, Info } from "lucide-react";
-import { SettingsPage, SettingsSection } from "@/components/settings/settings-page";
+import { Hash } from "lucide-react";
+import { SettingsPage, SettingsSection, SettingsNote, SettingsFields } from "@/components/settings/settings-page";
 import { Input, Label } from "@/components/ui/input";
 import { useStoreSettings, type InvoiceNumberingConfig } from "@/lib/store-settings";
 import { useCanEdit } from "@/lib/use-can-edit";
@@ -58,46 +58,27 @@ export default function InvoiceNumberingSettingsPage() {
       saving={saving}
       canEdit={canEdit}
     >
-      <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12.5px] text-amber-800">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>
-          The next invoice number always continues from the highest existing number in each series.
-          Changing the prefix or digits here affects <strong>new</strong> invoices only — it never
-          renumbers invoices you have already created. The start number applies only when a series
-          has no invoices yet.
-        </p>
-      </div>
-
+      <SettingsNote tone="warn">
+        Changes affect new invoices only. The next number continues from the highest existing one in each series; the start number applies only to an empty series.
+      </SettingsNote>
       {errors.length > 0 && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5">
           {errors.map((e, i) => (
-            <p key={i} className="text-sm text-rose-700">{e}</p>
+            <p key={i} className="text-[12.5px] text-rose-700">{e}</p>
           ))}
         </div>
       )}
-
-      <SettingsSection
-        title="Retail Invoice Series"
-        description="Used for individual customers and walk-ins."
-        icon={Hash}
-      >
-        <NumberingFields
-          cfg={numbering.retail}
-          onChange={(k, v) => update("retail", k, v)}
-          tone="indigo"
-        />
-      </SettingsSection>
-
-      <SettingsSection
-        title="Business Invoice Series"
-        description="Used for companies with GST billing. Kept separate from the retail sequence."
-        icon={Hash}
-      >
-        <NumberingFields
-          cfg={numbering.business}
-          onChange={(k, v) => update("business", k, v)}
-          tone="emerald"
-        />
+      <SettingsSection title="Invoice Series" description="Retail and Business are numbered separately" icon={Hash} tone="indigo">
+        <div className="space-y-3">
+          <div>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#5B6BB5]">Retail · individuals and walk-ins</p>
+            <NumberingFields cfg={numbering.retail} onChange={(k, v) => update("retail", k, v)} tone="indigo" />
+          </div>
+          <div className="border-t pt-3">
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#5B6BB5]">Business · companies with GST billing</p>
+            <NumberingFields cfg={numbering.business} onChange={(k, v) => update("business", k, v)} tone="emerald" />
+          </div>
+        </div>
       </SettingsSection>
     </SettingsPage>
   );
@@ -114,36 +95,34 @@ function NumberingFields({
 }) {
   const toneClasses = tone === "indigo" ? "border-indigo-200 bg-indigo-50/40" : "border-emerald-200 bg-emerald-50/40";
   return (
-    <div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="space-y-1.5">
-          <Label>Prefix</Label>
-          <Input value={cfg.prefix} onChange={(e) => onChange("prefix", e.target.value)} placeholder="INV" />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Start Number</Label>
-          <Input
-            type="number"
-            min={1}
-            value={cfg.startNumber}
-            onChange={(e) => onChange("startNumber", Math.max(1, parseInt(e.target.value) || 1))}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Digits</Label>
-          <Input
-            type="number"
-            min={1}
-            max={8}
-            value={cfg.digits}
-            onChange={(e) => onChange("digits", Math.max(1, Math.min(8, parseInt(e.target.value) || 3)))}
-          />
-        </div>
+    <SettingsFields cols={4}>
+      <div className="space-y-1.5">
+        <Label>Prefix</Label>
+        <Input value={cfg.prefix} onChange={(e) => onChange("prefix", e.target.value)} placeholder="INV" />
       </div>
-      <div className={cn("mt-4 rounded-xl border p-3 text-center", toneClasses)}>
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">Preview</p>
-        <p className="font-display text-xl font-bold tracking-tight">{preview(cfg)}</p>
+      <div className="space-y-1.5">
+        <Label>Start number</Label>
+        <Input
+          type="number"
+          min={1}
+          value={cfg.startNumber}
+          onChange={(e) => onChange("startNumber", Math.max(1, parseInt(e.target.value) || 1))}
+        />
       </div>
-    </div>
+      <div className="space-y-1.5">
+        <Label>Digits</Label>
+        <Input
+          type="number"
+          min={1}
+          max={8}
+          value={cfg.digits}
+          onChange={(e) => onChange("digits", Math.max(1, Math.min(8, parseInt(e.target.value) || 3)))}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label>Preview</Label>
+        <div className={cn("flex h-[34px] items-center justify-center rounded-lg border font-display text-[14px] font-bold tracking-tight", toneClasses)}>{preview(cfg)}</div>
+      </div>
+    </SettingsFields>
   );
 }

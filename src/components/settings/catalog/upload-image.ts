@@ -8,13 +8,16 @@
  */
 
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { getOrgId } from "@/lib/org-id";
 
 const BUCKET_NAME = "catalog-images";
 
 async function uploadToStorage(blob: Blob, ext: string, folder: string): Promise<string | null> {
   if (!isSupabaseConfigured || !supabase) return null;
   try {
-    const fileName = `${folder}/${crypto.randomUUID()}.${ext}`;
+    // Files live under the company's own folder (storage policy, migration 0158).
+    const orgId = await getOrgId();
+    const fileName = `${orgId ? `${orgId}/` : ""}${folder}/${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage
       .from(BUCKET_NAME)
       .upload(fileName, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });

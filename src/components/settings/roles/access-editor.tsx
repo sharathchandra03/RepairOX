@@ -13,13 +13,15 @@
    ────────────────────────────────────────────────────────────────────────── */
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Crown, Lock, RotateCcw, Save, Search, Ban, CheckCircle2, UserRound, Users, Eye, Sparkles, Store, Truck, Package, Wallet, Settings2, Layers } from "lucide-react";
-import { FORM_TONES, type FormTone } from "@/components/common/form-section-card";
+import { FORM_TONES, FormSectionCard, type FormTone } from "@/components/common/form-section-card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { RSelect } from "@/components/ui/rselect";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/avatar";
+import { SegmentedTabs } from "@/components/ui/tabs";
+import { SettingsSwitch, SettingsNote } from "@/components/settings/settings-page";
 import { cn } from "@/lib/utils";
 import { usePermissions, resolveGrantedKeys } from "@/lib/permissions-context";
 import { PERMISSION_GROUPS, WORKSPACES, type PermissionKey, type WorkspaceId } from "@/lib/permissions";
@@ -232,18 +234,18 @@ export function AccessEditor({ initialRoleId, initialPersonId }: { initialRoleId
   return (
     <div className="space-y-4 pb-20">
       {/* ── 1. WHO ─────────────────────────────────────────────────────── */}
-      <div className="rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
+      <FormSectionCard title="1 · Who?" icon={Users} tone="violet" bodyClassName="p-4"
+        action={mode === "role" && subjectRole ? (
+          <Button variant="outline" size="sm" className="shrink-0 gap-1.5 whitespace-nowrap rounded-full" onClick={() => enterPreview(roleId)}>
+            <Eye className="h-3.5 w-3.5" /> See the app as this role
+          </Button>
+        ) : undefined}>
         <div className="flex flex-wrap items-center gap-3 lg:flex-nowrap">
-          <p className="shrink-0 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">1 · Who?</p>
-          <div className="inline-flex shrink-0 rounded-full border border-border bg-muted/40 p-1">
-            {([["role", "A role", Users], ["person", "One person", UserRound]] as const).map(([id, label, Icon]) => (
-              <button key={id} type="button" onClick={() => guard(() => setMode(id))}
-                className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-semibold transition",
-                  mode === id ? "bg-[#4361EE] text-white shadow" : "text-zinc-600 hover:text-zinc-900")}>
-                <Icon className="h-3.5 w-3.5" /> {label}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs
+            value={mode}
+            onChange={(v) => guard(() => setMode(v as Mode))}
+            options={[{ label: <span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> A role</span>, value: "role" }, { label: <span className="inline-flex items-center gap-1.5"><UserRound className="h-3.5 w-3.5" /> One person</span>, value: "person" }]}
+          />
           <div className="w-72 shrink-0">
             {mode === "role" ? (
               <RSelect className="h-[38px] w-full" searchable value={roleId} onChange={(v) => guard(() => setRoleId(v))}
@@ -254,23 +256,18 @@ export function AccessEditor({ initialRoleId, initialPersonId }: { initialRoleId
             )}
           </div>
           {mode === "role" && subjectRole?.summary && (
-            <p className="min-w-0 flex-1 truncate text-[12.5px] text-muted-foreground" title={subjectRole.summary}>{subjectRole.summary}</p>
-          )}
-          {mode === "role" && subjectRole && (
-            <Button variant="outline" size="sm" className="ml-auto shrink-0 gap-1.5 whitespace-nowrap rounded-full" onClick={() => enterPreview(roleId)}>
-              <Eye className="h-3.5 w-3.5" /> See the app as this role
-            </Button>
+            <p className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/70" title={subjectRole.summary}>{subjectRole.summary}</p>
           )}
         </div>
         {mode === "person" && person && (
-          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/30 px-3 py-2.5">
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border-2 border-violet-200 bg-violet-50/40 px-3 py-2.5">
             <Avatar name={person.name} size={32} />
             <div className="min-w-0">
               <p className="text-[13.5px] font-semibold">{person.name}</p>
               <p className="text-[12px] text-muted-foreground">Role: <span className="font-medium text-foreground">{subjectRole?.label ?? person.roleId}</span>{person.branch ? ` · ${person.branch}` : ""}</p>
             </div>
             <span className={cn("ml-auto rounded-full px-2.5 py-1 text-[11.5px] font-semibold ring-1 ring-inset",
-              personExceptions ? "bg-orange-50 text-orange-700 ring-orange-200" : "bg-emerald-50 text-emerald-700 ring-emerald-200")}>
+              personExceptions ? "bg-amber-50 text-amber-800 ring-amber-300" : "bg-emerald-50 text-emerald-700 ring-emerald-200")}>
               {personExceptions ? `${personExceptions} change${personExceptions === 1 ? "" : "s"} from the role` : "Same as the role"}
             </span>
             {personExceptions > 0 && !locked && (
@@ -280,12 +277,12 @@ export function AccessEditor({ initialRoleId, initialPersonId }: { initialRoleId
             )}
           </div>
         )}
-        {mode === "person" && <p className="mt-2 text-[12px] text-muted-foreground">A person always gets their role&apos;s access. Change anything below to give or take away access for <b>this person only</b>. Changes are marked in orange.</p>}
-        {personLoadErr && <p className="mt-2 text-[12px] text-rose-600">{personLoadErr}</p>}
-      </div>
+        {mode === "person" && <div className="mt-3"><SettingsNote tone="info">A person always gets their role&apos;s access. Change anything below to give or take away access for <b>this person only</b>. Changes are marked in amber.</SettingsNote></div>}
+        {personLoadErr && <div className="mt-3"><SettingsNote tone="warn">{personLoadErr}</SettingsNote></div>}
+      </FormSectionCard>
 
       {!ready && mode === "person" && (
-        <div className="rounded-2xl border-2 border-dashed border-zinc-300 bg-card px-5 py-10 text-center text-[13px] text-muted-foreground">
+        <div className="rounded-2xl border-2 border-dashed border-[#B3BFF6] bg-card px-5 py-10 text-center text-[13px] text-muted-foreground">
           {personId ? "Loading…" : "Pick a person to see and change their access."}
         </div>
       )}
@@ -293,50 +290,43 @@ export function AccessEditor({ initialRoleId, initialPersonId }: { initialRoleId
       {ready && (
         <>
           {locked && (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12.5px] font-medium text-amber-800">
-              <Lock className="h-4 w-4" /> {mode === "person" ? "Owners always have full access and can't be limited." : "Platform Owner always has full access and can't be edited."}
-            </div>
+            <SettingsNote tone="warn">{mode === "person" ? "Owners always have full access and can't be limited." : "Platform Owner always has full access and can't be edited."}</SettingsNote>
           )}
           {!locked && roleHasAll && mode === "role" && (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12.5px] font-medium text-amber-800">
-              <Crown className="h-4 w-4" /> {subjectRole?.label} has full access to everything, including features added later.
-            </div>
+            <SettingsNote tone="warn">{subjectRole?.label} has full access to everything, including features added later.</SettingsNote>
           )}
 
           {/* ── 2. WHERE ───────────────────────────────────────────────── */}
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <p className="mb-1 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">2 · Which parts of RepairOX can they open?</p>
-            <p className="mb-3 text-[12px] text-muted-foreground">Turned off = the part is not in their menu at all.</p>
+          <FormSectionCard title="2 · Which parts of RepairOX can they open?" subtitle="Turned off = the part is not in their menu at all." icon={Layers} tone="teal" bodyClassName="p-4">
             <div className="grid gap-2.5 sm:grid-cols-3">
               {WORKSPACES.map((w) => {
                 const on = draft.ws.includes(w.id);
                 return (
-                  <button key={w.id} type="button" disabled={locked} onClick={() => { if (on && draft.ws.length === 1) return; toggleWs(w.id); }}
-                    className={cn("flex items-start gap-3 rounded-xl border-2 px-3.5 py-3 text-left transition",
-                      on ? "border-[#4361EE]/50 bg-[#F5F7FF]" : "border-border bg-card hover:border-zinc-300",
-                      wsChanged(w.id) && "ring-2 ring-orange-300", locked && "opacity-70")}>
-                    <Toggle on={on} />
+                  <div key={w.id} className={cn("flex items-start gap-3 rounded-xl border-2 px-3.5 py-3 transition",
+                    on ? "border-[#B3BFF6] bg-[#EEF1FD]" : "border-border bg-card",
+                    wsChanged(w.id) && "ring-2 ring-amber-300", locked && "opacity-70")}>
+                    <SettingsSwitch checked={on} disabled={locked} label={w.label} onChange={() => { if (on && draft.ws.length === 1) return; toggleWs(w.id); }} />
                     <span className="min-w-0">
                       <span className="block text-[13.5px] font-semibold">{w.label}</span>
-                      <span className="block text-[11.5px] text-muted-foreground">{w.tagline}</span>
+                      <span className="block text-[11.5px] text-foreground/70">{w.tagline}</span>
                       {wsChanged(w.id) && <ChangedTag />}
                     </span>
-                  </button>
+                  </div>
                 );
               })}
             </div>
-          </div>
+          </FormSectionCard>
 
           {/* ── 3. WHAT ────────────────────────────────────────────────── */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">3 · What can they see and do?</p>
-                <p className="text-[12px] text-muted-foreground">Open an area. Choose the pages they see, then pick one level for each part.</p>
+                <p className="text-[12px] font-bold uppercase tracking-wider text-[#3347B8]">3 · What can they see and do?</p>
+                <p className="text-[12px] text-foreground/70">Open an area. Choose the pages they see, then pick one level for each part.</p>
               </div>
               <Input iconLeft={<Search className="h-4 w-4" />} placeholder="Find a page or permission (e.g. refund, kanban)" value={query} onChange={(e) => setQuery(e.target.value)} className="h-10 w-80" />
             </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-xl bg-[#F5F7FF] px-4 py-2.5 text-[12px] text-zinc-600">
+            <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-xl border-2 border-[#B3BFF6] bg-[#EEF1FD] px-4 py-2.5 text-[12px] text-foreground/80">
               {LEVELS.map((l) => <span key={l.id}><b className="text-[#3A4DBB]">{l.label}</b> — {l.help}</span>)}
             </div>
 
@@ -393,7 +383,7 @@ export function AccessEditor({ initialRoleId, initialPersonId }: { initialRoleId
                                   <button key={p.id} type="button" disabled={locked} onClick={() => togglePage(p.id)} title={on ? `${p.label} is shown in their menu. Click to hide it.` : `${p.label} is hidden from them. Click to show it.`}
                                     className={cn("flex h-8 w-full min-w-0 items-center gap-2 rounded-full border px-3 text-[12.5px] font-medium transition",
                                       on ? "border-[#4361EE]/40 bg-[#EEF1FD] text-[#3347B8] hover:bg-[#E2E8FD]" : "border-zinc-200 bg-white text-zinc-400 hover:border-zinc-300",
-                                      pageChanged(p.id) && "ring-2 ring-orange-300")}>
+                                      pageChanged(p.id) && "ring-2 ring-amber-300")}>
                                     <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded-full text-[9px] font-bold text-white", on ? "bg-[#4361EE]" : "bg-zinc-300")}>{on ? "✓" : "–"}</span>
                                     <span className={cn("truncate", !on && "line-through")}>{p.label}</span>
                                   </button>
@@ -421,7 +411,7 @@ export function AccessEditor({ initialRoleId, initialPersonId }: { initialRoleId
               );
             })}
             {areas.length === 0 && (
-              <div className="rounded-xl border-2 border-dashed border-zinc-300 bg-card px-5 py-10 text-center text-[13px] text-muted-foreground">Nothing matches &ldquo;{query}&rdquo;.</div>
+              <div className="rounded-xl border-2 border-dashed border-[#B3BFF6] bg-card px-5 py-10 text-center text-[13px] text-muted-foreground">Nothing matches &ldquo;{query}&rdquo;.</div>
             )}
           </div>
         </>
@@ -442,7 +432,7 @@ export function AccessEditor({ initialRoleId, initialPersonId }: { initialRoleId
             <span className="flex items-center gap-2 text-[12.5px] font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" />
               Saved. {mode === "role" ? `Applies to everyone with the ${subjectRole?.label} role.` : `Applies to ${person?.name} only.`}</span>
           ) : (
-            <span className="flex items-center gap-2 text-[12.5px] font-medium text-zinc-700"><Sparkles className="h-4 w-4 text-[#4361EE]" />
+            <span className="flex items-center gap-2 text-[12.5px] font-medium text-foreground"><Sparkles className="h-4 w-4 text-[#4361EE]" />
               Unsaved changes {mode === "role" ? `for everyone with ${subjectRole?.label}` : `for ${person?.name} only`}.</span>
           )}
           <div className="ml-auto flex gap-2">
@@ -471,15 +461,11 @@ export function AccessEditor({ initialRoleId, initialPersonId }: { initialRoleId
 function sameWs(a: string[], b: string[]) { return a.length === b.length && a.every((x) => b.includes(x)); }
 
 function ChangedTag() {
-  return <span className="inline-flex rounded-full bg-orange-50 px-2 py-0.5 text-[10.5px] font-semibold text-orange-700 ring-1 ring-inset ring-orange-200">Changed for this person</span>;
+  return <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-300">Changed for this person</span>;
 }
 
-function Toggle({ on }: { on: boolean }) {
-  return (
-    <span aria-hidden className={cn("relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full transition", on ? "bg-[#4361EE]" : "bg-zinc-300")}>
-      <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all", on ? "left-[18px]" : "left-0.5")} />
-    </span>
-  );
+function Toggle({ on, disabled, label, onChange }: { on: boolean; disabled?: boolean; label: string; onChange: () => void }) {
+  return <SettingsSwitch checked={on} disabled={disabled} label={label} onChange={onChange} />;
 }
 
 function ModuleRow({ m, keys, locked, changed, diffKey, fineOpen, onFine, onLevel, onToggle, onTurnOffShortcut, query }: {
@@ -517,21 +503,21 @@ function ModuleRow({ m, keys, locked, changed, diffKey, fineOpen, onFine, onLeve
             {gateOff && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200" title="Some options are on but something they need is off, so they won't work. Open Fine-tune.">Needs attention</span>}
             {changed && <ChangedTag />}
           </div>
-          <p className="text-[12px] text-muted-foreground">{m.blurb}</p>
+          <p className="text-[12px] text-foreground/70">{m.blurb}</p>
         </div>
         {sw ? (
-          <button type="button" disabled={locked} onClick={() => onLevel(level === "none" ? opts[1] : "none")} className="flex items-center gap-2 text-[12.5px] font-semibold">
-            <Toggle on={level !== "none"} /> {level !== "none" ? "On" : "Off"}
-          </button>
+          <span className="flex items-center gap-2 text-[12.5px] font-semibold">
+            <Toggle on={level !== "none"} disabled={locked} label={m.label} onChange={() => onLevel(level === "none" ? opts[1] : "none")} /> {level !== "none" ? "On" : "Off"}
+          </span>
         ) : (
-          <div className="inline-flex rounded-full border border-border bg-muted/40 p-0.5">
+          <div className="inline-flex rounded-full border border-[#4361EE]/60 bg-muted p-1">
             {LEVELS.map((l) => {
               const ok = opts.includes(l.id);
               const active = level === l.id;
               return (
                 <button key={l.id} type="button" disabled={!ok || locked} onClick={() => onLevel(l.id)} title={ok ? l.help : "Not available for this part"}
                   className={cn("rounded-full px-3 py-1 text-[12px] font-semibold transition",
-                    active ? (l.id === "none" ? "bg-zinc-600 text-white" : "bg-[#4361EE] text-white shadow") : ok ? "text-zinc-600 hover:bg-white" : "cursor-not-allowed text-zinc-300")}>
+                    active ? (l.id === "none" ? "bg-zinc-700 text-white" : "bg-[#4361EE] text-white shadow") : ok ? "text-foreground hover:bg-white" : "cursor-not-allowed text-zinc-300")}>
                   {l.label}
                 </button>
               );
@@ -544,7 +530,7 @@ function ModuleRow({ m, keys, locked, changed, diffKey, fineOpen, onFine, onLeve
       </div>
       {fineOpen && (
         <div className="mt-3 space-y-3 rounded-xl bg-muted/30 p-3">
-          <p className="text-[11.5px] text-muted-foreground">Greyed options need something else switched on first (shown under the option). Switching a needed option off also switches off what depends on it.</p>
+          <p className="text-[11.5px] text-foreground/70">Greyed options need something else switched on first (shown under the option). Switching a needed option off also switches off what depends on it.</p>
           {groups.map((g) => (
             <div key={g.title}>
               <p className={cn("text-[11.5px] font-semibold uppercase tracking-wide text-[#3A4DBB]", g.tone)}>{g.title}</p>
@@ -559,7 +545,7 @@ function ModuleRow({ m, keys, locked, changed, diffKey, fineOpen, onFine, onLeve
                   const others = modulesOfKey(k).filter((x) => x.id !== m.id);
                   const covers = SHORTCUT_KEYS.has(k) ? keysCoveredBy(k).length : 0;
                   return (
-                    <li key={k} className={cn("flex flex-col justify-center rounded-lg px-2 py-1.5", blocked && !checked ? "opacity-55" : "hover:bg-white", diffKey(k) && "bg-orange-50")}>
+                    <li key={k} className={cn("flex flex-col justify-center rounded-lg px-2 py-1.5", blocked && !checked ? "opacity-55" : "hover:bg-white", diffKey(k) && "bg-amber-50")}>
                       <div className="flex items-center gap-2">
                         <label className={cn("flex min-w-0 flex-1 items-center gap-2.5 text-[12.5px]", !locked && !(blocked && !checked) && "cursor-pointer", blocked && !checked && "cursor-not-allowed")}>
                           <Checkbox checked={checked} disabled={locked || (blocked && !checked)} aria-label={label} onChange={() => onToggle(k)} />
@@ -568,7 +554,7 @@ function ModuleRow({ m, keys, locked, changed, diffKey, fineOpen, onFine, onLeve
                         {SENSITIVE_RE.test(label) && <span className="shrink-0 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">Sensitive</span>}
                         {covers > 0 && <span className="shrink-0 text-[10px] font-medium text-violet-700">covers {covers}</span>}
                         {others.length > 0 && <span className="shrink-0 text-[10px] text-muted-foreground" title={`The same switch also appears under ${others.map((o) => o.label).join(", ")}.`}>also in {others[0].label}</span>}
-                        {diffKey(k) && <span className="shrink-0 text-[10px] font-semibold text-orange-700">{checked ? "Added" : "Removed"}</span>}
+                        {diffKey(k) && <span className="shrink-0 text-[10px] font-semibold text-amber-800">{checked ? "Added" : "Removed"}</span>}
                       </div>
                       {blocked && (
                         <p className={cn("ml-[26px] text-[10.5px]", checked ? "font-semibold text-rose-600" : "text-muted-foreground")}>

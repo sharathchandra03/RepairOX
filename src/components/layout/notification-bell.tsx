@@ -9,7 +9,7 @@
    durable, targeted counterpart to the transient toast channel.
    ────────────────────────────────────────────────────────────────────────── */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { Bell, Check, Truck, Store, Package, CheckCircle2, Clock, CalendarClock, Trash2, X } from "lucide-react";
@@ -27,6 +27,9 @@ import {
   type NotificationKind,
 } from "@/lib/notifications";
 import { timeAgo } from "@/lib/date-labels";
+import {
+  bindNotificationPrefsUser, useNotificationPrefs, isNotificationMuted, showDesktopNotification,
+} from "@/lib/notification-prefs";
 
 const KIND_ICON: Partial<Record<NotificationKind, React.ComponentType<{ className?: string }>>> = {
   lead_routed: Store,
@@ -65,7 +68,24 @@ export function NotificationBell() {
   // on one browser). Re-binds on login / logout / account switch.
   useEffect(() => { setNotificationUser(userId); }, [userId]);
 
-  const items = useNotificationsFor(userId, role?.id);
+  const allItems = useNotificationsFor(userId, role?.id);
+  // Personal preferences (Settings → Notifications): hide muted categories and
+  // pop up desktop notifications for new alerts.
+  useEffect(() => { bindNotificationPrefsUser(userId); }, [userId]);
+  const prefs = useNotificationPrefs();
+  const items = useMemo(() => allItems.filter((n) => !isNotificationMuted(n, prefs)), [allItems, prefs]);
+  const seenRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    // First pass only records what already exists, so a reload never re-alerts.
+    if (seenRef.current === null) { seenRef.current = new Set(allItems.map((n) => n.id)); return; }
+    const fresh = items.filter((n) => !n.read && !seenRef.current!.has(n.id));
+    for (const n of allItems) seenRef.current.add(n.id);
+    if (!prefs.desktop || fresh.length === 0) return;
+    if (prefs.desktopOnlyWhenHidden && document.visibilityState === "visible") return;
+    for (const n of fresh.slice(0, 3)) {
+      showDesktopNotification(n.title, n.body, n.href ? () => { markRead(n.id); router.push(n.href!); } : undefined);
+    }
+  }, [allItems, items, prefs, router]);
 
   // Two categories: Follow-ups (lead follow-up due/overdue) and Others.
   const followUpItems = useMemo(() => items.filter(isFollowUpNotification), [items]);

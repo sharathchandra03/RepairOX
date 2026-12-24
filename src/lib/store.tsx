@@ -12,6 +12,7 @@
  * localStorage so nothing breaks offline — same dual-mode as tasks.ts.
  */
 
+import { ledgerAccountFor } from "@/lib/payment-routing";
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
 import { supabase, isSupabaseConfigured } from "./supabase";
 import { logActivity, buildChanges, type ActivitySeverity } from "./activity-log";
@@ -3436,7 +3437,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (ledgerRefundRef.current.has(key)) return;
       ledgerRefundRef.current.add(key);
       try {
-        const cashOrBank: "Cash" | "Bank" = method.toLowerCase() === "cash" ? "Cash" : "Bank";
+        const cashOrBank: "Cash" | "Bank" = ledgerAccountFor(method);
         recordLedgerTransaction({
           date: new Date().toISOString().slice(0, 10),
           module: "Refund",

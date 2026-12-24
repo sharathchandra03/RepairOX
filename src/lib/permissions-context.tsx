@@ -174,7 +174,7 @@ export interface AddStaffInput {
 
 export interface AddStaffResult {
   ok: boolean;
-  reason?: "duplicate_email" | "missing_password" | "missing_email" | "server_error";
+  reason?: "duplicate_email" | "missing_password" | "missing_email" | "server_error" | "plan_limit";
   member?: TeamMember;
 }
 

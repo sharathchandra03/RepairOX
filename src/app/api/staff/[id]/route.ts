@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, keysBeyondAuthority, callerCanDelegateAll } from "@/lib/api-auth";
+import { hasCompanyKeys } from "@/lib/tenancy-server";
 import { rowToStaff } from "@/lib/staff-map";
 import { normalizeEmail } from "@/lib/auth";
 import { resolveBranchId } from "@/lib/tenant";
@@ -24,13 +25,29 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const guard = await requirePermission(req, ["edit_users", "manage_users", "manage_roles", "assign_roles", "add_user"]);
   if (!guard.ok) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status });
   const { admin, user, roleId: callerRoleId, permissions: callerPerms } = guard;
-
-  const { data: row, error: findErr } = await admin
-    .from("staff").select("*").eq("id", params.id).maybeSingle();
-  if (findErr || !row) return NextResponse.json({ ok: false, error: "Not found." }, { status: 404 });
-
   const body = await req.json();
-
+  const { data: row, error: findErr } = await admin
+    .from("staff").select("*").eq("id", params.id).eq("organization_id", guard.orgId).maybeSingle();
+  if (findErr || !row) return NextResponse.json({ ok: false, error: "Not found." }, { status: 404 });
+  // ── An owner-level account can only be changed by an owner. Otherwise a
+  //    Store Manager with edit_users could reset the owner's password or
+  //    disable them and take over the company. ──
+  if (ORG_ADMIN_ROLES.has(row.role_id as string) && !CAN_GRANT_ORG_ADMIN.has(callerRoleId)) {
+    return NextResponse.json({ ok: false, reason: "forbidden_target", error: "Only an owner can change an owner's account." }, { status: 403 });
+  }
+  // ── The company must always keep at least one active owner. ──
+  const losesOwner =
+    row.role_id === "master_shop_owner" &&
+    ((body.roleId !== undefined && body.roleId !== "master_shop_owner") ||
+      (body.status !== undefined && body.status !== "active") ||
+      body.loginEnabled === false);
+  if (losesOwner) {
+    const { count: owners } = await admin.from("staff").select("id", { count: "exact", head: true })
+      .eq("organization_id", guard.orgId).eq("role_id", "master_shop_owner").eq("status", "active").neq("id", row.id);
+    if ((owners ?? 0) === 0) {
+      return NextResponse.json({ ok: false, reason: "last_owner", error: "This is the company's only owner. Make someone else an owner first." }, { status: 409 });
+    }
+  }
   // ── Store relocation ──────────────────────────────────────────────────────
   // A `storeId` (real branches.id) RELOCATES the user's HOME store: staff.branch_id
   // becomes the new store, the old home user_stores grant is removed, and the new
@@ -74,8 +91,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       return NextResponse.json({ ok: false, reason: "forbidden_role" }, { status: 403 });
     }
     if (!callerCanDelegateAll(callerRoleId, callerPerms)) {
-      const { data: roleGrantRows } = await admin
-        .from("role_permissions").select("permission_key").eq("role_id", nextRoleId);
+      let grantQuery = admin.from("role_permissions").select("permission_key").eq("role_id", nextRoleId);
+      if (await hasCompanyKeys(admin)) grantQuery = grantQuery.eq("organization_id", guard.orgId);
+      const { data: roleGrantRows } = await grantQuery;
       const roleKeys = (roleGrantRows ?? []).map((r) => r.permission_key as string);
       const beyond = keysBeyondAuthority(roleKeys, callerRoleId, callerPerms);
       if (beyond.length > 0) {
@@ -160,7 +178,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
 
   const { data: updated, error: updErr } = await admin
-    .from("staff").update(update).eq("id", params.id).select("*").single();
+    .from("staff").update(update).eq("id", params.id).eq("organization_id", guard.orgId).select("*").single();
   if (updErr || !updated) {
     return NextResponse.json({ ok: false, error: updErr?.message ?? "Update failed." }, { status: 400 });
   }
@@ -363,7 +381,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const { admin, user } = guard;
 
   const { data: row, error } = await admin
-    .from("staff").select("*").eq("id", params.id).maybeSingle();
+    .from("staff").select("*").eq("id", params.id).eq("organization_id", guard.orgId).maybeSingle();
   if (error || !row) return NextResponse.json({ ok: false, error: "Not found." }, { status: 404 });
 
   const member = rowToStaff(row);
@@ -429,6 +447,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       .select("previous_value, new_value, actor, created_at")
       .eq("entity_type", "staff")
       .eq("record_id", params.id)
+      .eq("organization_id", guard.orgId)
       .eq("action", "store_changed")
       .order("created_at", { ascending: false });
     storeHistory = (events ?? []).map((e: any) => ({
@@ -457,9 +476,24 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
   if (!guard.ok) return NextResponse.json({ ok: false, error: guard.error }, { status: guard.status });
   const { admin } = guard;
 
-  const { data: row } = await admin.from("staff").select("auth_user_id").eq("id", params.id).maybeSingle();
+  // Only a staff member of the caller's own company can be deleted.
+  const { data: row } = await admin.from("staff").select("auth_user_id, role_id").eq("id", params.id).eq("organization_id", guard.orgId).maybeSingle();
+  if (!row) return NextResponse.json({ ok: false, error: "Not found." }, { status: 404 });
+  if (row.auth_user_id && row.auth_user_id === guard.user.id) {
+    return NextResponse.json({ ok: false, reason: "self", error: "You can't delete your own account." }, { status: 400 });
+  }
+  if (ORG_ADMIN_ROLES.has(row.role_id as string) && !CAN_GRANT_ORG_ADMIN.has(guard.roleId)) {
+    return NextResponse.json({ ok: false, reason: "forbidden_target", error: "Only an owner can delete an owner." }, { status: 403 });
+  }
+  if (row.role_id === "master_shop_owner") {
+    const { count: owners } = await admin.from("staff").select("id", { count: "exact", head: true })
+      .eq("organization_id", guard.orgId).eq("role_id", "master_shop_owner").eq("status", "active").neq("id", params.id);
+    if ((owners ?? 0) === 0) {
+      return NextResponse.json({ ok: false, reason: "last_owner", error: "This is the company's only owner and can't be deleted." }, { status: 409 });
+    }
+  }
 
-  const { error: delErr } = await admin.from("staff").delete().eq("id", params.id);
+  const { error: delErr } = await admin.from("staff").delete().eq("id", params.id).eq("organization_id", guard.orgId);
   if (delErr) return NextResponse.json({ ok: false, error: delErr.message }, { status: 400 });
 
   if (row?.auth_user_id) {
