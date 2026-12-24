@@ -22,7 +22,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning data-chrome-side="dark" data-chrome-head="light">
       <head>
         {/* Anti-flash: apply the cached theme before first paint so dark-mode
             users don't see a flash of the light theme on reload. The durable

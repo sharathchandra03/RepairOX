@@ -114,14 +114,17 @@ export const LINES: Line[] = [
 export const lineById = (id?: string | null) => LINES.find((l) => l.id === id) ?? LINES[0];
 
 export type ChromeChoice = { sidebar: string; header: string; pill: string | null; line?: string | null };
-export const DEFAULT_CHROME: ChromeChoice = { sidebar: "soft-navy", header: "soft-navy", pill: null };
+/** The RepairOX default look for EVERY company (until a company picks its own):
+ *  Deep Blue sidebar, White header, Solid-white active pill, Orange hover line. */
+export const DEFAULT_CHROME: ChromeChoice = { sidebar: "deep-blue", header: "white", pill: "white", line: "orange" };
 export const CHROME_CACHE_KEY = "repairox-chrome-choice";
 
 /** Hand-picked starting points (sidebar + header + pill together). */
 export type Combo = { id: string; name: string; note: string; choice: ChromeChoice };
 const c = (id: string, name: string, note: string, sidebar: string, header: string, pill: string | null = null): Combo => ({ id, name, note, choice: { sidebar, header, pill } });
 export const COMBOS: Combo[] = [
-  c("soft-navy", "Soft Navy (current)", "What you have today", "soft-navy", "soft-navy"),
+  { id: "repairox-default", name: "RepairOX default", note: "Deep Blue sidebar, white header, orange hover line", choice: DEFAULT_CHROME },
+  c("soft-navy", "Soft Navy", "The earlier RepairOX look", "soft-navy", "soft-navy"),
   c("royal", "Royal Blue", "Brand blue, bright and simple", "royal", "royal"),
   c("brand-gradient", "Brand Gradient", "Brand blue fading deeper", "brand-gradient", "brand-gradient"),
   c("azure", "Azure", "Lighter, friendlier blue", "azure", "azure"),
