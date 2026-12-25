@@ -2119,3 +2119,11 @@ input[type="number"] {
 .rox-settings-form input.h-11,
 .rox-settings-form input.h-10 { height: 36px; font-size: 13px; }
 .rox-settings-form .space-y-1\.5 > label + * { margin-top: 0.3rem; }
+
+/* Hover dot-grid cards: text hides the dots behind it (like the pills do).
+   A soft halo in the card's own colour is painted under each glyph. */
+.rox-dot-halo-light { text-shadow: 0 0 3px #EEF1FE, 0 0 6px #EEF1FE, 0 0 9px #EEF1FE, 0 0 12px #EEF1FE; }
+.rox-dot-halo-blue { text-shadow: 0 0 3px #3B54DD, 0 0 6px #3B54DD, 0 0 9px #3B54DD, 0 0 12px #3B54DD; }
+/* For gradient-clipped text, where text-shadow would cover the gradient. */
+.rox-dot-halo-light-fx { filter: drop-shadow(0 0 4px #EEF1FE) drop-shadow(0 0 8px #EEF1FE); }
+.rox-dot-halo-blue-fx { filter: drop-shadow(0 0 4px #3B54DD) drop-shadow(0 0 8px #3B54DD); }

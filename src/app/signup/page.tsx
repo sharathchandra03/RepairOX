@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowRight, Building2, Eye, EyeOff, KeyRound, Lock, Mail, MapPin, Phone, ShieldCheck, Sparkles, Store, User } from "lucide-react";
+import { ArrowRight, Building2, Eye, EyeOff, KeyRound, Lock, Mail, MapPin, Phone, ShieldCheck, Sparkles, Store, User, Ticket, Boxes, Users, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Logo } from "@/components/ui/logo";
@@ -100,40 +100,86 @@ export default function SignupPage() {
       </div>
       <div className="pointer-events-none absolute inset-0 bg-grid-faint opacity-40 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
 
-      <div className="relative mx-auto flex min-h-screen max-w-[560px] flex-col justify-center px-4 py-10">
-        <div className="mb-6 flex items-center justify-between">
+      {/* floating glow blobs */}
+      <motion.div aria-hidden className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-[#4361EE]/25 blur-3xl" animate={{ x: [0, 40, 0], y: [0, 30, 0] }} transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }} />
+      <motion.div aria-hidden className="pointer-events-none absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-[#2B3FA8]/20 blur-3xl" animate={{ x: [0, -40, 0], y: [0, -30, 0] }} transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }} />
+      <div className="relative mx-auto flex min-h-screen max-w-[1040px] flex-col justify-center px-4 py-10">
+        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="mb-6 flex items-center justify-between">
           <Logo />
           <Link href="/login" className="text-[13px] font-semibold text-brand-700 hover:underline">Sign in</Link>
-        </div>
-
+        </motion.div>
+        <div className="grid items-stretch gap-6 lg:grid-cols-[1fr_520px]">
+          <motion.aside
+            initial={{ opacity: 0, x: -24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6 }}
+            className="relative hidden overflow-hidden rounded-3xl bg-gradient-to-br from-[#2B3FA8] to-[#4361EE] p-8 text-white shadow-[0_30px_70px_-34px_rgba(40,60,160,0.7)] lg:flex lg:flex-col"
+          >
+            <motion.span aria-hidden className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }} />
+            <motion.span aria-hidden className="absolute -bottom-20 -left-10 h-60 w-60 rounded-full bg-white/10" animate={{ scale: [1.1, 1, 1.1] }} transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }} />
+            <span className="relative inline-flex w-fit items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11.5px] font-semibold uppercase tracking-[0.14em] ring-1 ring-inset ring-white/30">
+              <Sparkles className="h-3.5 w-3.5" /> {cfg?.enabled ? `${cfg.trialDays}-day free trial` : "Free trial"}
+            </span>
+            <h1 className="relative mt-5 text-[34px] font-extrabold leading-[1.1]">
+              Run your repair shop<br /><span className="text-white/70">like a pro.</span>
+            </h1>
+            <p className="relative mt-3 max-w-sm text-[14px] text-white/80">Tickets, inventory, billing, leads and field teams in one place. Set up in minutes.</p>
+            <ul className="relative mt-7 space-y-3">
+              {[
+                { icon: Ticket, t: "Ticket management", d: "Track every repair job end to end" },
+                { icon: Boxes, t: "Stock & billing", d: "Parts, invoices and quotations" },
+                { icon: Users, t: "Leads & customers", d: "Follow-ups that convert" },
+                { icon: Truck, t: "Field team", d: "Pick-up, drop and on-site jobs" },
+              ].map((f, i) => (
+                <motion.li key={f.t} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.12 }} whileHover={{ x: 4 }} className="flex items-center gap-3 rounded-2xl bg-white/10 px-3.5 py-3 ring-1 ring-inset ring-white/15 backdrop-blur-sm">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><f.icon className="h-4.5 w-4.5" /></span>
+                  <span>
+                    <span className="block text-[13.5px] font-bold leading-tight">{f.t}</span>
+                    <span className="block text-[12px] text-white/75">{f.d}</span>
+                  </span>
+                </motion.li>
+              ))}
+            </ul>
+            <p className="relative mt-auto flex items-center gap-2 pt-6 text-[12.5px] text-white/80">
+              <ShieldCheck className="h-4 w-4" /> No card needed. Your data stays private to your company.
+            </p>
+          </motion.aside>
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="overflow-hidden rounded-3xl border border-border bg-card shadow-[0_24px_60px_-34px_rgba(40,60,160,0.45)]"
+          initial={{ opacity: 0, y: 24, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.55, delay: 0.1 }}
+          className="self-center overflow-hidden rounded-3xl border border-white/70 bg-card shadow-[0_30px_70px_-34px_rgba(40,60,160,0.55)]"
         >
-          <div className="flex items-center gap-3 bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-6 py-5 text-white">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30"><Sparkles className="h-5 w-5" /></span>
+          <div className="relative flex items-center gap-3 overflow-hidden bg-gradient-to-r from-[#2B3FA8] to-[#4361EE] px-6 py-5 text-white">
+            <motion.span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/30" animate={{ rotate: [0, 12, -8, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}><Sparkles className="h-5 w-5" /></motion.span>
             <div>
               <p className="text-[17px] font-bold leading-tight">Start your free trial</p>
               <p className="text-[12.5px] text-white/80">
                 {cfg?.enabled ? `${cfg.trialDays} days${cfg.trialPlanName ? ` of the ${cfg.trialPlanName} plan` : ""}, no card needed` : "RepairOX for repair shops"}
               </p>
             </div>
+            <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-20deg] bg-white/15 blur-md" animate={{ left: ["-35%", "130%"] }} transition={{ duration: 3.2, repeat: Infinity, repeatDelay: 3, ease: "easeInOut" }} />
           </div>
-
           <div className="bg-[#F7F9FF] px-6 pb-6 pt-6">
             {!cfg ? (
               <p className="py-6 text-center text-[13px] text-muted-foreground">Loading…</p>
             ) : !cfg.enabled ? (
-              <div className="space-y-4 py-2">
-                <p className="text-[14px] text-zinc-700">
-                  Self-service signup isn&apos;t open right now. Call us and we&apos;ll set up your company and trial for you.
-                </p>
-                <a href={`tel:${SUPPORT_PHONE.replace(/\s/g, "")}`}>
-                  <Button className="w-full"><Phone className="h-4 w-4" /> Call RepairOX · {SUPPORT_PHONE}</Button>
+              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-5 py-2 text-center">
+                <div className="relative mx-auto grid h-16 w-16 place-items-center">
+                  <motion.span aria-hidden className="absolute inset-0 rounded-full bg-[#4361EE]/25" animate={{ scale: [1, 1.7], opacity: [0.6, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }} />
+                  <motion.span aria-hidden className="absolute inset-0 rounded-full bg-[#4361EE]/20" animate={{ scale: [1, 1.7], opacity: [0.6, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut", delay: 0.9 }} />
+                  <span className="relative grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-[#2B3FA8] to-[#4361EE] text-white shadow-lg"><Phone className="h-6 w-6" /></span>
+                </div>
+                <div>
+                  <p className="text-[16px] font-bold text-zinc-900">We&apos;ll set you up personally</p>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-zinc-600">
+                    Self-service signup isn&apos;t open right now. Call us and we&apos;ll set up your company and trial for you.
+                  </p>
+                </div>
+                <a href={`tel:${SUPPORT_PHONE.replace(/\s/g, "")}`} className="block">
+                  <Button size="xl" className="w-full transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-14px_rgba(67,97,238,0.7)]"><Phone className="h-4 w-4" /> Call RepairOX · {SUPPORT_PHONE}</Button>
                 </a>
-              </div>
+              </motion.div>
             ) : step === "email" ? (
               <form onSubmit={sendCode} className="space-y-4">
                 <div className="space-y-1.5">
@@ -213,6 +259,7 @@ export default function SignupPage() {
             )}
           </div>
         </motion.div>
+        </div>
 
         <p className="mt-5 text-center text-[13px] text-zinc-600">
           Already using RepairOX? <Link href="/login" className="font-bold text-brand-700 hover:underline">Sign in</Link>
