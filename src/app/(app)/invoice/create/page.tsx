@@ -1268,22 +1268,22 @@ function InvoiceWizard() {
       {/* Bottom nav — sits naturally below the form, sharing the page background */}
       {step < 3 && (
         <div className="relative bg-[#EFF0F6]">
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-end px-4 pb-6 pt-3 sm:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-6xl px-4 pb-6 pt-3 sm:px-6 lg:px-8"><div className="mx-auto flex max-w-5xl items-center justify-end">
             {step < 4 ? (
-              <Button size="md" onClick={goNext} className="mr-[145px]">
+              <Button size="md" onClick={goNext}>
                 {(step === 2 || step === 3) && form.devices.length > 1 && form.activeDeviceIndex < form.devices.length - 1
                   ? <>Next Device ({form.activeDeviceIndex + 2}/{form.devices.length})</>
                   : <>Next</>} <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
-              <Button size="md" onClick={handleSubmit} className="mr-[145px]">
+              <Button size="md" onClick={handleSubmit}>
                 <Save className="h-4 w-4" /> {(() => {
                   const noun = form.details.documentType === "proforma" ? "Proforma" : "Invoice";
                   return isEdit ? `Save ${noun}` : `Create ${noun}`;
                 })()}
               </Button>
             )}
-          </div>
+          </div></div>
         </div>
       )}
 
@@ -2626,10 +2626,10 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
                   value={activeDevice.issue}
                   onChange={(v) => setDeviceField("issue", v)}
                   animatedPlaceholder
-                  fieldClassName="min-h-9 max-h-none overflow-visible gap-1 px-2 py-[5px] rounded-xl border-zinc-900 bg-[#FFF4F5] hover:border-black focus-within:border-black focus-within:ring-black/10"
-                  pillClassName="gap-1 bg-rose-100 px-2 py-0 text-[12px] leading-[22px] text-rose-700 ring-rose-300/70"
+                  fieldClassName="h-9 min-h-9 max-h-9 flex-nowrap overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden gap-1 px-2 py-[5px] rounded-xl border-zinc-900 bg-[#FFF4F5] hover:border-black focus-within:border-black focus-within:ring-black/10"
+                  pillClassName="shrink-0 whitespace-nowrap gap-1 bg-rose-100 px-2 py-0 text-[12px] leading-[22px] text-rose-700 ring-rose-300/70"
                   pillRemoveClassName="hover:bg-rose-600/15"
-                  inputClassName="h-[22px] leading-[22px] text-[13px]"
+                  inputClassName="h-[22px] min-w-[90px] shrink-0 leading-[22px] text-[13px]"
                 />
               </div>
               {/* Technician is NOT entered here — it's internal attribution,

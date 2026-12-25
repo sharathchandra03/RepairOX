@@ -74,6 +74,17 @@ export function IssueSelector({
   const [focused, setFocused] = useState(false);
 
   const selected = parseIssueString(value);
+  // Keep the newest pill in view: when an issue is added, scroll the field to
+  // its end (horizontal for the single-row layout, vertical when wrapping).
+  const prevCount = useRef(selected.length);
+  useLayoutEffect(() => {
+    const el = fieldRef.current;
+    if (el && selected.length > prevCount.current) {
+      el.scrollLeft = el.scrollWidth;
+      el.scrollTop = el.scrollHeight;
+    }
+    prevCount.current = selected.length;
+  }, [selected.length]);
 
   // ── Positioning ─────────────────────────────────────────────────────────
   // Fixed-position the list popover directly under the field (or above it when

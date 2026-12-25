@@ -72,6 +72,9 @@ export function InventorySearchBox({
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [focused, setFocused] = useState(false);
+  // Hide the dropdown after "Add to Inventory" so it never floats over the Add Inventory modal.
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => { setDismissed(false); }, [q]);
   // Hint words: the searchable fields, then a few REAL item names from this store's inventory.
   const placeholderWords = useMemo(() => {
     const names: string[] = [];
@@ -183,7 +186,7 @@ export function InventorySearchBox({
 
   const hasQuery = query.length >= 1;
   const noResults = hasQuery && results.length === 0;
-  const open = results.length > 0 || noResults;
+  const open = !dismissed && (results.length > 0 || noResults);
 
   // Keep the floating panel aligned to the input on open, scroll and resize.
   useLayoutEffect(() => {
@@ -312,6 +315,7 @@ export function InventorySearchBox({
                       onMouseDown={(e) => {
                         e.preventDefault();
                         onAddInventory(debounced.trim());
+                        setDismissed(true);
                       }}
                       className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#4361EE] px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#3347D6]"
                     >
