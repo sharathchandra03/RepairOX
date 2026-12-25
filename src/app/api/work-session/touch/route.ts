@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireActiveUser } from "@/lib/account-security";
-import { resolveStaff, type AdminLike } from "@/lib/work-session-server";
+import { resolveStaff, closeIfAbandoned, gapRolloverApplies, type AdminLike } from "@/lib/work-session-server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +27,25 @@ export async function POST(req: Request) {
   const staff = await resolveStaff(admin, guard.user.id);
   if (!staff) return NextResponse.json({ ok: false, error: "No profile for this account." }, { status: 404 });
 
+  // Laptop woke up / tab came back after the app was effectively closed: close
+  // the old session at its last heartbeat and open a fresh one (the gap is
+  // never counted). The client refetches when rolledOver is true.
+  if (gapRolloverApplies(staff)) {
+    const { data: open } = await admin
+      .from("work_sessions")
+      .select("id, started_at, ended_at, last_seen_at")
+      .eq("staff_id", staff.id)
+      .is("ended_at", null)
+      .maybeSingle();
+    if (open && (await closeIfAbandoned(admin, open))) {
+      const { data: fresh } = await admin
+        .from("work_sessions")
+        .insert({ staff_id: staff.id, organization_id: staff.organization_id, branch_id: staff.branch_id, status: "open", source: "web" })
+        .select("id")
+        .maybeSingle();
+      return NextResponse.json({ ok: true, session: fresh ?? null, rolledOver: true });
+    }
+  }
   const { data } = await admin
     .from("work_sessions")
     .update({ last_seen_at: new Date().toISOString() })

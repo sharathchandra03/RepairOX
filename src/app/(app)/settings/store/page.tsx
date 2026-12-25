@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Building2, MapPin, Upload, X } from "lucide-react";
+import { Building2, MapPin, Save, Upload, X } from "lucide-react";
 import { Input, Label } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { SettingsPage, SettingsSection, SettingsNote } from "@/components/settings/settings-page";
 import { useStoreSettings, type StoreSettings } from "@/lib/store-settings";
@@ -82,8 +83,6 @@ function StoreSettingsInner() {
       breadcrumbs={[{ label: "Store", href: "/settings/store" }, { label: "Store Information" }]}
       title="Store Information"
       description="Your business identity. This information is displayed on all printed documents and communications."
-      onSave={handleSave}
-      saving={saved}
       canEdit={canEdit}
     >
       {/* Identity: logo beside the two names */}
@@ -158,6 +157,14 @@ function StoreSettingsInner() {
 
       {/* Printing configuration lives under Store → Printing (a single place for
           Store, Ticket and Invoice print terms). */}
+
+      {canEdit && (
+        <div className="flex justify-end">
+          <Button onClick={handleSave} disabled={saved}>
+            <Save className="h-3.5 w-3.5" /> {saved ? "Saved" : "Save Changes"}
+          </Button>
+        </div>
+      )}
     </SettingsPage>
   );
 }

@@ -26,7 +26,7 @@ import { allow, CAP } from "@/lib/capabilities";
 import { cn } from "@/lib/utils";
 import { useWorkSession, type WorkStatus } from "@/lib/work-session-context";
 import {
-  STALE_MS,
+  WEB_STALE_MS,
   type WorkSessionRecord,
   summarize,
   sessionDurations,
@@ -157,32 +157,32 @@ export default function MyProductivityPage() {
   // Today's totals (always for the current local day).
   const todayKey = localDateKey(nowMs, tz);
   const todayAgg = useMemo(
-    () => aggregateDay(sessions, todayKey, tz, nowMs, STALE_MS),
+    () => aggregateDay(sessions, todayKey, tz, nowMs, WEB_STALE_MS),
     [sessions, todayKey, tz, nowMs],
   );
 
   // Range summary.
-  const summary = useMemo(() => summarize(inRange, nowMs, STALE_MS, tz), [inRange, nowMs, tz]);
+  const summary = useMemo(() => summarize(inRange, nowMs, WEB_STALE_MS, tz), [inRange, nowMs, tz]);
 
   // Calendar cells for the anchor month.
   const calCells = useMemo(() => {
     const monthStartKey = `${localDateKey(anchorMs, tz).slice(0, 7)}-01`;
     const start = localDateStartMs(monthStartKey, tz);
     const nextMonth = localDateStartMs(`${localDateKey(start + 32 * MS_DAY, tz).slice(0, 7)}-01`, tz);
-    return calendarCells(sessions, start, nextMonth, tz, nowMs, STALE_MS);
+    return calendarCells(sessions, start, nextMonth, tz, nowMs, WEB_STALE_MS);
   }, [sessions, anchorMs, tz, nowMs]);
 
   const dayDetail = useMemo(() => {
     const key = selectedDate ?? todayKey;
     const daySessions = sessions.filter((s) =>
-      aggregateDay([s], key, tz, nowMs, STALE_MS).sessionCount > 0,
+      aggregateDay([s], key, tz, nowMs, WEB_STALE_MS).sessionCount > 0,
     );
     return { key, daySessions };
   }, [selectedDate, todayKey, sessions, tz, nowMs]);
 
-  const weekly = useMemo(() => weeklyBuckets(inRange, tz, nowMs, STALE_MS), [inRange, tz, nowMs]);
-  const monthly = useMemo(() => monthlyBuckets(inRange, tz, nowMs, STALE_MS), [inRange, tz, nowMs]);
-  const daily = useMemo(() => dailyBuckets(inRange, tz, nowMs, STALE_MS), [inRange, tz, nowMs]);
+  const weekly = useMemo(() => weeklyBuckets(inRange, tz, nowMs, WEB_STALE_MS), [inRange, tz, nowMs]);
+  const monthly = useMemo(() => monthlyBuckets(inRange, tz, nowMs, WEB_STALE_MS), [inRange, tz, nowMs]);
+  const daily = useMemo(() => dailyBuckets(inRange, tz, nowMs, WEB_STALE_MS), [inRange, tz, nowMs]);
 
   // Live timer (display only) for an open, healthy session.
   const liveMs = openSession && openSession.endedAt === null && status !== "interrupted"
@@ -350,7 +350,7 @@ export default function MyProductivityPage() {
         ) : (
           <div className="space-y-3">
             {dayDetail.daySessions.map((s) => {
-              const d = sessionDurations(s, nowMs, STALE_MS);
+              const d = sessionDurations(s, nowMs, WEB_STALE_MS);
               return (
                 <div key={s.id} className="rounded-xl border border-border p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">

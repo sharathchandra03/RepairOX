@@ -21,6 +21,9 @@ import { isSupabaseConfigured } from "@/lib/supabase";
 
 const TOKEN_KEY = "repairox-session-token";
 const HEARTBEAT_MS = 60_000; // touch last_activity every minute while open
+/** Time in app counts only if the user touched the app within this window. */
+const IDLE_MS = 5 * 60_000;
+const ACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "wheel"] as const;
 
 /** Get (or lazily create) this device's opaque session handle. */
 export function getSessionToken(): string {
@@ -67,6 +70,8 @@ export function useSessionTracker() {
         // handled exactly as before (fire-and-forget).
         if (!cancelled && res.status === 410 && res.json?.revoked && !kickedRef.current) {
           kickedRef.current = true;
+          // Drop the revoked handle so signing in again on this device gets a fresh one.
+          try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
           try { logout(); } catch { /* never trap the user */ }
           const reason = encodeURIComponent("signed-in-elsewhere");
           router.replace(`/login?reason=${reason}`);

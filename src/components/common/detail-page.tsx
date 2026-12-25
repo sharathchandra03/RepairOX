@@ -43,6 +43,20 @@ export type Accent =
   | "blue" | "green" | "indigo" | "violet" | "amber" | "emerald"
   | "sky" | "rose" | "teal" | "neutral";
 
+/* Optional "colourful" surface (opt-in via `tinted`): a soft wash of the accent colour
+   over the card plus a solid gradient icon tile. Used by the Platform console. */
+export const ACCENT_TINT: Record<Accent, { card: string; border: string; tile: string; title: string }> = {
+  blue:    { card: "from-[#EEF1FD] via-white to-white",  border: "border-[#B3BFF6]",  tile: "from-[#2B3FA8] to-[#4361EE]", title: "text-[#2B3FA8]" },
+  green:   { card: "from-green-50 via-white to-white",   border: "border-green-200",   tile: "from-green-600 to-green-400",   title: "text-green-700" },
+  indigo:  { card: "from-indigo-50 via-white to-white",  border: "border-indigo-200",  tile: "from-indigo-600 to-indigo-400", title: "text-indigo-700" },
+  violet:  { card: "from-violet-50 via-white to-white",  border: "border-violet-200",  tile: "from-violet-600 to-violet-400", title: "text-violet-700" },
+  amber:   { card: "from-amber-50 via-white to-white",   border: "border-amber-200",   tile: "from-amber-500 to-orange-400",  title: "text-amber-700" },
+  emerald: { card: "from-emerald-50 via-white to-white", border: "border-emerald-200", tile: "from-emerald-600 to-emerald-400", title: "text-emerald-700" },
+  sky:     { card: "from-sky-50 via-white to-white",     border: "border-sky-200",     tile: "from-sky-600 to-sky-400",       title: "text-sky-700" },
+  rose:    { card: "from-rose-50 via-white to-white",    border: "border-rose-200",    tile: "from-rose-600 to-rose-400",     title: "text-rose-700" },
+  teal:    { card: "from-teal-50 via-white to-white",    border: "border-teal-200",    tile: "from-teal-600 to-teal-400",     title: "text-teal-700" },
+  neutral: { card: "from-zinc-50 via-white to-white",    border: "border-zinc-200",    tile: "from-zinc-500 to-zinc-400",     title: "text-zinc-700" },
+};
 export const ACCENT: Record<Accent, { bar: string; chip: string }> = {
   blue:    { bar: "bg-[#4361EE]",   chip: "bg-[#EEF1FD] text-[#4361EE]" },
   green:   { bar: "bg-green-500",   chip: "bg-green-50 text-green-600" },
@@ -59,8 +73,10 @@ export const ACCENT: Record<Accent, { bar: string; chip: string }> = {
 /* The section card. `delay` staggers the reveal; `id` enables deep-link
    anchors (scroll-mt-28 clears the sticky topbar). */
 export function DetailSection({
-  icon: Icon, title, action, children, id, accent = "blue", delay = 0, className, fill = false,
+  icon: Icon, title, action, children, id, accent = "blue", delay = 0, className, fill = false, tinted = false,
 }: {
+  /** Colourful variant: accent wash, coloured border, gradient icon tile. */
+  tinted?: boolean;
   icon: LucideIcon;
   title: string;
   action?: ReactNode;
@@ -75,6 +91,7 @@ export function DetailSection({
   fill?: boolean;
 }) {
   const a = ACCENT[accent];
+  const t = ACCENT_TINT[accent];
   return (
     <Reveal delay={delay} className={cn(fill && "h-full")}>
       <section
@@ -84,6 +101,7 @@ export function DetailSection({
           // Soft 3D shadow + a lift on hover (the premium feel).
           "shadow-[0_1px_2px_rgba(20,30,80,0.04),0_10px_30px_-18px_rgba(20,30,80,0.22)]",
           "transition-shadow hover:shadow-[0_2px_4px_rgba(20,30,80,0.05),0_18px_44px_-22px_rgba(20,30,80,0.3)]",
+          tinted && cn("bg-gradient-to-br", t.card, t.border),
           fill && "flex h-full flex-col",
           className,
         )}
@@ -92,8 +110,8 @@ export function DetailSection({
         <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", a.bar)} />
         <div className={cn("flex items-center justify-between gap-2.5 border-b border-border/70 pb-4", fill ? "mb-4" : "mb-5")}>
           <div className="flex items-center gap-2.5">
-            <span className={cn("grid h-8 w-8 place-items-center rounded-lg", a.chip)}><Icon className="h-4 w-4" /></span>
-            <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">{title}</h2>
+            <span className={cn("grid h-8 w-8 place-items-center rounded-lg", tinted ? cn("bg-gradient-to-br text-white shadow-sm", t.tile) : a.chip)}><Icon className="h-4 w-4" /></span>
+            <h2 className={cn("text-sm font-bold uppercase tracking-wider", tinted ? t.title : "text-foreground")}>{title}</h2>
           </div>
           {action}
         </div>
@@ -141,18 +159,23 @@ export function DetailField({
 
 /* A compact header KPI card: thin black border, white-to-tint surface, small blue
    accent tick beside the label, soft lift on hover. One look for every view/form hero. */
-export function SummaryCard({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) {
+export function SummaryCard({ label, value, tone, accent }: { label: string; value: ReactNode; tone?: string; accent?: Accent }) {
+  const t = accent ? ACCENT_TINT[accent] : null;
   return (
-    <div className="group relative overflow-hidden rounded-xl border border-zinc-800 bg-white/55 p-3 backdrop-blur-[1px] shadow-[0_1px_2px_rgba(20,30,80,0.05),0_8px_18px_-14px_rgba(67,97,238,0.5)] transition duration-200 hover:-translate-y-px hover:border-black hover:shadow-[0_1px_2px_rgba(20,30,80,0.06),0_12px_22px_-14px_rgba(67,97,238,0.6)]">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#5B6BB5]">
-        <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#4361EE]/70" />
+    <div
+      className={cn(
+        "group relative overflow-hidden rounded-xl border p-3 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_8px_18px_-14px_rgba(67,97,238,0.5)] transition duration-200 hover:-translate-y-px hover:shadow-[0_1px_2px_rgba(20,30,80,0.06),0_12px_22px_-14px_rgba(67,97,238,0.6)]",
+        t ? cn("bg-gradient-to-br", t.card, t.border) : "border-zinc-800 bg-white/55 backdrop-blur-[1px] hover:border-black",
+      )}
+    >
+      <p className={cn("flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider", t ? t.title : "text-[#5B6BB5]")}>
+        <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", t ? cn("bg-gradient-to-br", t.tile) : "bg-[#4361EE]/70")} />
         {label}
       </p>
       <p className={cn("mt-1 text-sm font-bold tabular-nums text-foreground", tone)}>{value}</p>
     </div>
   );
 }
-
 /* Starfield for DetailHero: deterministic (seeded) so server and client render the same dots.
    Dots are scattered over a 2000 x 400 tile that loops vertically (see .rox-stars in globals.css). */
 function starShadows(n: number, seed: number, rgb: string, alpha: number) {

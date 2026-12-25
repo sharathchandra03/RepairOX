@@ -1047,6 +1047,8 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   }, [team, allowedWorkspacesForRole, refreshTeamFromDb, loadAccessFromDb]);
 
   const logout = useCallback(() => {
+    // A new sign-in on this device must register a fresh session handle.
+    try { if (typeof window !== "undefined") localStorage.removeItem("repairox-session-token"); } catch { /* ignore */ }
     if (isSupabaseConfigured && supabase) supabase.auth.signOut();
     setCurrentUserEmail(null);
     setPreviewRoleId(null);

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireActiveUser } from "@/lib/account-security";
-import { resolveStaff, loadSessionWithBreaks, type AdminLike } from "@/lib/work-session-server";
+import { resolveStaff, loadSessionWithBreaks, closeIfAbandoned, gapRolloverApplies, type AdminLike } from "@/lib/work-session-server";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,10 @@ export async function POST(req: Request) {
   //    reads as live again — otherwise deriveStatus would re-flag it
   //    interrupted on the very next render (the "resume for 1s then stop"
   //    glitch). Clearing an interrupted status keeps the row consistent.
-  const existing = await openSessionFor(admin, staff.id);
+  let existing = await openSessionFor(admin, staff.id);
+  // App was closed since the last heartbeat → close that session at the moment
+  // it was last seen and start a new one, so closed-app time is never counted.
+  if (existing && gapRolloverApplies(staff) && (await closeIfAbandoned(admin, existing))) existing = null;
   if (existing) {
     const { data: refreshed } = await admin
       .from("work_sessions")

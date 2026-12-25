@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requirePlatformAdmin } from "@/lib/platform-server";
+import { localDateKey } from "@/lib/work-session";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,73 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   const company = ((all ?? []) as { id: string }[]).find((c) => c.id === params.id);
   if (!company) return NextResponse.json({ ok: false, error: "Company not found." }, { status: 404 });
-  return NextResponse.json({ ok: true, company, plans: plans ?? [], stores: stores ?? [], history: history ?? [] });
+  const usage = await loadUsage(admin, params.id);
+  return NextResponse.json({ ok: true, company, plans: plans ?? [], stores: stores ?? [], history: history ?? [], usage });
+}
+const ONLINE_MS = 3 * 60_000; // heartbeat is 60s, so 3 min = online now
+const USAGE_DAYS = 14;
+/* Per-company team usage: who is online, hours per day, last sign-in. Read-only. */
+async function loadUsage(admin: any, orgId: string) {
+  const now = Date.now();
+  const [{ data: staff }, { data: ws }, { data: us }] = await Promise.all([
+    admin.from("staff").select("id, name, role_id, status, last_login, branch").eq("organization_id", orgId).eq("login_enabled", true),
+    admin.from("app_usage_daily")
+      .select("staff_id, day, seconds")
+      .eq("organization_id", orgId).gte("day", new Date(now - (USAGE_DAYS + 1) * 86_400_000).toISOString().slice(0, 10)).limit(5000),
+    admin.from("user_sessions")
+      .select("staff_id, browser, os, device_type, last_activity, login_at")
+      .eq("organization_id", orgId).is("revoked_at", null).order("last_activity", { ascending: false }).limit(1000),
+  ]);
+  // Real time in app (migration 0162): only counted while the app is open,
+  // visible and used. Closing the app stops the count.
+  const { data: settings } = await admin.from("organization_settings").select("timezone").eq("organization_id", orgId).maybeSingle();
+  const tz = (settings?.timezone as string | null) || "Asia/Kolkata";
+  const days: string[] = [];
+  for (let i = USAGE_DAYS - 1; i >= 0; i--) {
+    const k = localDateKey(now - i * 86_400_000, tz);
+    if (!days.includes(k)) days.push(k);
+  }
+  const perDay: Record<string, number> = Object.fromEntries(days.map((d) => [d, 0]));
+  const perStaff: Record<string, Record<string, number>> = {};
+  for (const r of (ws ?? []) as { staff_id: string; day: string; seconds: number }[]) {
+    if (!(r.day in perDay) || !(r.seconds > 0)) continue;
+    const ms = r.seconds * 1000;
+    perDay[r.day] += ms;
+    (perStaff[r.staff_id] ??= {})[r.day] = ms;
+  }
+  const today = days[days.length - 1];
+  const device: Record<string, { last: number; label: string }> = {};
+  for (const r of us ?? []) {
+    const t = Date.parse(r.last_activity);
+    if (!device[r.staff_id] || t > device[r.staff_id].last) {
+      device[r.staff_id] = { last: t, label: [r.browser, r.os].filter(Boolean).join(" on ") || "Unknown device" };
+    }
+  }
+  const members = ((staff ?? []) as any[]).map((m) => {
+    const mine = perStaff[m.id] ?? {};
+    const activeDays = Object.values(mine).filter((v) => v > 0).length;
+    const total = Object.values(mine).reduce((a, b) => a + b, 0);
+    const dev = device[m.id];
+    return {
+      id: m.id as string,
+      name: m.name as string,
+      role: m.role_id as string | null,
+      active: m.status === "active",
+      lastLogin: m.last_login as string | null,
+      lastSeen: dev ? new Date(dev.last).toISOString() : null,
+      device: dev?.label ?? null,
+      online: !!dev && now - dev.last <= ONLINE_MS,
+      todayMin: Math.round((mine[today] ?? 0) / 60_000),
+      avgMin: activeDays ? Math.round(total / activeDays / 60_000) : 0,
+      activeDays,
+    };
+  }).sort((a, b) => Number(b.online) - Number(a.online) || b.todayMin - a.todayMin);
+  return {
+    days: days.map((d) => ({ day: d, minutes: Math.round(perDay[d] / 60_000) })),
+    members,
+    onlineNow: members.filter((m) => m.online).length,
+    activeToday: members.filter((m) => m.todayMin > 0 || m.online).length,
+  };
 }
 
 /* PATCH /api/platform/companies/[id] — platform admin actions on one company.

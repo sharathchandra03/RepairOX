@@ -399,7 +399,10 @@ export function WorkSessionProvider({ children }: { children: ReactNode }) {
     const sid = staffIdRef.current;
     if (!sid) return;
     if (useSupabase) {
-      await apiFetch("/api/work-session/touch", { method: "POST" });
+      const res = await apiFetch("/api/work-session/touch", { method: "POST" });
+      // The app had been closed: the server ended the old session at its last
+      // heartbeat and opened a new one. Pick up the new session.
+      if (res.ok && res.json?.rolledOver) await fetchCurrent();
       return;
     }
     const all = readLocal(sid);

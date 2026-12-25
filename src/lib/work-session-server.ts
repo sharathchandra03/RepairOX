@@ -18,12 +18,13 @@ export interface StaffRow {
   id: string;
   organization_id: string | null;
   branch_id: string | null;
+  role_id?: string | null;
 }
 
 export async function resolveStaff(admin: AdminLike, authUserId: string): Promise<StaffRow | null> {
   const { data } = await admin
     .from("staff")
-    .select("id, organization_id, branch_id")
+    .select("id, organization_id, branch_id, role_id")
     .eq("auth_user_id", authUserId)
     .maybeSingle();
   return (data as StaffRow | null) ?? null;
@@ -66,4 +67,41 @@ export function todayRangeFor(nowMs = Date.now()): { from: string; to: string } 
   const from = new Date(nowMs - 36 * 60 * 60 * 1000).toISOString();
   const to = new Date(nowMs + 12 * 60 * 60 * 1000).toISOString();
   return { from, to };
+}
+
+/* ── CRM attendance: the app was closed → the session stops ────────────────
+   The CRM heartbeats every 60s while the app is open. If an open session has
+   not been seen for WEB_GAP_MS, the app was closed (tab shut, laptop asleep,
+   browser quit). That session is closed at its LAST heartbeat, so the time the
+   app was closed is never counted; the next open / heartbeat starts a fresh
+   session. Ninja shifts are excluded: they are started/ended explicitly in the
+   field app and a backgrounded phone must not split the shift. */
+export const WEB_GAP_MS = 5 * 60 * 1000;
+export function gapRolloverApplies(staff: StaffRow): boolean {
+  return staff.role_id !== "ninja";
+}
+/** Close `row` at its last_seen_at if it went quiet for > WEB_GAP_MS.
+ *  Returns true when it was closed (caller then opens a new session). */
+export async function closeIfAbandoned(admin: AdminLike, row: any, nowMs = Date.now()): Promise<boolean> {
+  if (!row || row.ended_at) return false;
+  const lastSeen = Date.parse(row.last_seen_at ?? row.started_at);
+  if (!(nowMs - lastSeen > WEB_GAP_MS)) return false;
+  const endIso = new Date(Math.max(lastSeen, Date.parse(row.started_at))).toISOString();
+  const { data: openBreaks } = await admin
+    .from("work_session_breaks")
+    .select("id, started_at")
+    .eq("session_id", row.id)
+    .is("ended_at", null);
+  for (const b of openBreaks ?? []) {
+    const bEnd = Date.parse(b.started_at) > Date.parse(endIso) ? b.started_at : endIso;
+    await admin.from("work_session_breaks").update({ ended_at: bEnd }).eq("id", b.id).is("ended_at", null);
+  }
+  const { data: closed } = await admin
+    .from("work_sessions")
+    .update({ ended_at: endIso, status: "interrupted", end_reason: "auto_close" })
+    .eq("id", row.id)
+    .is("ended_at", null)
+    .select("id")
+    .maybeSingle();
+  return !!closed;
 }

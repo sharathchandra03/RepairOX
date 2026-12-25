@@ -114,7 +114,7 @@ export function StoreNumberingSection() {
       </div>
 
       {canEdit && (
-        <div className="mt-4 flex justify-end">
+        <div className="mt-3 flex justify-end">
           <Button onClick={save} loading={saving}>Save prefixes</Button>
         </div>
       )}

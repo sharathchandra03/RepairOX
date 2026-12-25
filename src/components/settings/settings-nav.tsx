@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { withOrigin } from "@/lib/settings-origin";
@@ -217,8 +217,28 @@ export function SettingsNav({ onNavigate }: { onNavigate: () => void }) {
   useEffect(() => {
     setExpanded((prev) => (prev[activeSection] ? prev : { ...prev, [activeSection]: true }));
   }, [activeSection]);
+  // Scroll the nav so a just-opened section is fully in view (or, if it is taller
+  // than the nav, so its header sits at the top). Runs after the 200ms open animation.
+  const navRef = useRef<HTMLElement | null>(null);
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const revealSection = useCallback((id: string) => {
+    window.setTimeout(() => {
+      const nav = navRef.current;
+      const el = sectionRefs.current[id];
+      if (!nav || !el) return;
+      const n = nav.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const pad = 8;
+      let delta = 0;
+      if (r.top < n.top + pad) delta = r.top - n.top - pad;
+      else if (r.bottom > n.bottom - pad) delta = Math.min(r.bottom - n.bottom + pad, r.top - n.top - pad);
+      if (Math.abs(delta) > 1) nav.scrollBy({ top: delta, behavior: "smooth" });
+    }, 230);
+  }, []);
   const toggleSection = (id: string) => {
+    const opening = !expanded[id];
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+    if (opening) revealSection(id);
   };
 
   // Filter sections by search (over the permission-filtered nav)
@@ -263,13 +283,13 @@ export function SettingsNav({ onNavigate }: { onNavigate: () => void }) {
         </div>
       </div>
       {/* Navigation accordion */}
-      <nav className="flex-1 overflow-y-auto px-3 pb-6 rox-rail-scroll">
+      <nav ref={navRef} className="flex-1 overflow-y-auto px-3 pb-6 rox-rail-scroll">
         {filteredNav.map((section) => {
           const Icon = section.icon;
           const isExpanded = expanded[section.id] || search.trim().length > 0;
           const hasActive = section.id === activeSection && section.children.some((c) => c.href === activeHref);
           return (
-            <div key={section.id} className="mb-0.5">
+            <div key={section.id} ref={(el) => { sectionRefs.current[section.id] = el; }} className="mb-0.5">
               <button
                 onClick={() => toggleSection(section.id)}
                 aria-expanded={isExpanded}

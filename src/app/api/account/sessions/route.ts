@@ -6,11 +6,12 @@ export const dynamic = "force-dynamic";
 /* ──────────────────────────────────────────────────────────────────────────
    Single-device login + owner login alerts (additive).
 
-   • OWNER_ROLES — the true org owners. They are EXEMPT from both behaviours:
-     they are never single-device-restricted and their own logins never raise
-     an alert. Everyone else (employees) is single-device + alerts the owners.
-     This is only a TARGETING helper, never a security gate (RLS + the route's
-     own self-scoping remain the real boundary).
+   • Single-device applies to EVERY account, owners included: a new sign-in
+     revokes that account's other devices.
+   • OWNER_ROLES — the true org owners. Their own logins never raise an owner
+     alert; everyone else (employees) alerts the owners. This is only a
+     TARGETING helper, never a security gate (RLS + the route's own
+     self-scoping remain the real boundary).
    ────────────────────────────────────────────────────────────────────────── */
 const OWNER_ROLES = ["master_shop_owner", "platform_owner"];
 
@@ -59,9 +60,20 @@ async function resolveStaff(admin: any, authUserId: string) {
    effects run with the service-role client. Both are best-effort and each is
    wrapped so a failure NEVER blocks the session registration (the core
    behaviour is unchanged):
-     1. Single-device — revoke this employee's OTHER living sessions.
-     2. Owner alert   — write ONE durable notification (per org, per session)
+     Owner alert — write ONE durable notification (per org, per session)
         addressed to the org owners: "<name> signed in on <device>".           */
+async function revokeOtherDevices(admin: any, authUserId: string, keepSessionId: string) {
+  try {
+    await admin
+      .from("user_sessions")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("auth_user_id", authUserId)
+      .is("revoked_at", null)
+      .neq("id", keepSessionId);
+  } catch {
+    /* best-effort — never blocks sign-in */
+  }
+}
 async function onNewEmployeeSession(
   admin: any,
   opts: {
@@ -75,22 +87,7 @@ async function onNewEmployeeSession(
 ) {
   const { authUserId, staff, newSessionId, browser, os, loginAtIso } = opts;
 
-  // 1. Single-device enforcement — revoke every OTHER non-revoked session row
-  //    for this employee. The row just inserted (newSessionId) is excluded, so
-  //    the current device stays live. A revoked device's next heartbeat returns
-  //    410, and the client logs it out on that tick.
-  try {
-    await admin
-      .from("user_sessions")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("auth_user_id", authUserId)
-      .is("revoked_at", null)
-      .neq("id", newSessionId);
-  } catch {
-    /* best-effort — never blocks sign-in */
-  }
-
-  // 2. Owner login alert — one durable notification row per login event. The
+  // Owner login alert — one durable notification row per login event. The
   //    dedupe_key is unique per (org, session row), so a heartbeat or retry
   //    never produces a second alert, and the org's unique index backs it up.
   try {
@@ -135,6 +132,8 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => ({} as Record<string, unknown>));
   const sessionToken = typeof body.sessionToken === "string" ? body.sessionToken.trim() : "";
+  // true only while the app tab is open, visible and recently used (client decides).
+  const inUse = body.active === true;
   if (!sessionToken) return NextResponse.json({ ok: false, error: "Missing session token." }, { status: 400 });
 
   const staff = await resolveStaff(admin, user.id);
@@ -171,6 +170,7 @@ export async function POST(req: Request) {
         device_type: parsed.deviceType,
       })
       .eq("id", existing.id);
+    if (inUse) await recordUsage(admin, staff);
     return NextResponse.json({ ok: true, id: existing.id });
   }
 
@@ -199,6 +199,8 @@ export async function POST(req: Request) {
   // run the two additive side effects: single-device revoke + owner login
   // alert. Owners are exempt. Awaited but fully guarded, so neither can break
   // the response the client depends on.
+  // Single-device for everyone (owners too): revoke this account's other devices.
+  await revokeOtherDevices(admin, user.id, inserted.id);
   const isOwner = staff.role_id ? OWNER_ROLES.includes(staff.role_id) : false;
   if (!isOwner) {
     await onNewEmployeeSession(admin, {
@@ -216,7 +218,18 @@ export async function POST(req: Request) {
     });
   }
 
+  if (inUse) await recordUsage(admin, staff);
   return NextResponse.json({ ok: true, id: inserted.id });
+}
+/* Time-in-app for the platform console (migration 0162). Best-effort: a failure
+   (e.g. migration not applied yet) never breaks the heartbeat. */
+async function recordUsage(admin: any, staff: { id: string; organization_id: string | null }) {
+  if (!staff.organization_id) return;
+  try {
+    await admin.rpc("app_usage_ping", { p_org: staff.organization_id, p_staff: staff.id });
+  } catch {
+    /* ignore */
+  }
 }
 
 export async function GET(req: Request) {

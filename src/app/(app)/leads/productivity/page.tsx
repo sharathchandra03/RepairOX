@@ -9,7 +9,7 @@
 
    Data comes from POST /api/work-session/report (RAW, scope-constrained rows —
    no server math). The page captures ONE nowMs per render + the shared
-   STALE_MS and feeds every row through the single pure engine for the summary
+   WEB_STALE_MS and feeds every row through the single pure engine for the summary
    cards, the daily table, AND the HR/payroll export — so export == on-screen.
    ────────────────────────────────────────────────────────────────────────── */
 
@@ -53,7 +53,7 @@ import { cn, initials } from "@/lib/utils";
 import { toast } from "@/components/ui/toaster";
 import { downloadXLSX, downloadCSV, toCSV } from "@/lib/csv-utils";
 import {
-  STALE_MS,
+  WEB_STALE_MS,
   type WorkSessionRecord,
   summarize,
   dailyBuckets,
@@ -233,7 +233,7 @@ export default function AgentProductivityPage() {
   );
 
   // Owner summary (sum / avg / count) — the one engine pass.
-  const summary = useMemo(() => summarize(sessions, nowMs, STALE_MS, tz), [sessions, nowMs, tz]);
+  const summary = useMemo(() => summarize(sessions, nowMs, WEB_STALE_MS, tz), [sessions, nowMs, tz]);
   const avgNetPerWorkday = summary.workdays > 0 ? summary.totalNetMs / summary.workdays : 0;
 
   // ONE row per agent, aggregated over the WHOLE selected period (the same
@@ -241,7 +241,7 @@ export default function AgentProductivityPage() {
   // single Ullas row for the range, whether the range is one day or a year.
   // The per-day story lives behind "View Details".
   const agentRows = useMemo(() => {
-    return buildAgentSummaries(scopedAgents, sessions, nowMs, STALE_MS, tz)
+    return buildAgentSummaries(scopedAgents, sessions, nowMs, WEB_STALE_MS, tz)
       // Keep only agents who actually worked in the selected period.
       .filter((r) => r.sessionCount > 0)
       .sort((a, b) => b.totalNetMs - a.totalNetMs || a.agent.name.localeCompare(b.agent.name));
@@ -274,7 +274,7 @@ export default function AgentProductivityPage() {
   const detailRows = useMemo(() => {
     if (!detailAgent) return [];
     const agentSessions = sessions.filter((s) => s.staffId === detailAgent);
-    return dailyBuckets(agentSessions, tz, nowMs, STALE_MS);
+    return dailyBuckets(agentSessions, tz, nowMs, WEB_STALE_MS);
   }, [detailAgent, sessions, tz, nowMs]);
 
   // The selected agent's period roll-up (same engine pass) for the detail header.
@@ -290,7 +290,7 @@ export default function AgentProductivityPage() {
 
   /* ── Export (Excel primary + CSV) from ONE shared row-builder ── */
   function buildRows() {
-    return buildAttendanceExportRows(scopedAgents, sessions, nowMs, STALE_MS, tz, periodLabel);
+    return buildAttendanceExportRows(scopedAgents, sessions, nowMs, WEB_STALE_MS, tz, periodLabel);
   }
   async function onExcel() {
     const { headers, rows } = buildRows();

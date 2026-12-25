@@ -30,6 +30,11 @@
  *  "interrupted". Passed into the pure functions so detection stays testable
  *  without any wall-clock dependency. */
 export const STALE_MS = 30 * 60 * 1000; // 30 minutes
+/** CRM (web) attendance: the CRM heartbeats every 60s while open, so 5 quiet
+ *  minutes means the app was closed. Open sessions past this stop counting at
+ *  their last heartbeat. Matches WEB_GAP_MS on the server. The Ninja field app
+ *  keeps STALE_MS (a backgrounded phone is not a closed shift). */
+export const WEB_STALE_MS = 5 * 60 * 1000;
 
 /** Maximum span a SINGLE open session may ever accrue (a tunable CODE constant,
  *  not an admin setting this phase). This is the safety cap that stops an
