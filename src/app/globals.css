@@ -436,6 +436,14 @@ input.bg-transparent.outline-none:focus-visible {
   box-shadow: none !important;
 }
 
+/* Team Chat typing box: the wrapper draws the focus border, so the global
+   focus ring (which would add a second, inner border) is switched off. */
+textarea.rox-chat-input:focus,
+textarea.rox-chat-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
 /* Utility helpers */
 .surface {
   background: hsl(var(--card));

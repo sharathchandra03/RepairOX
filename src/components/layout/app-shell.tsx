@@ -19,6 +19,8 @@ import { CompanyLockScreen, LockedBanner, TrialBanner, isCompanyLocked, lockAllo
 import { PreviewBanner } from "@/components/common/preview-banner";
 import { DemoBanner } from "@/components/common/demo-banner";
 import { InternalChat } from "@/components/common/internal-chat";
+import { useTeamChat } from "@/hooks/use-team-chat";
+import { OPEN_CHAT_EVENT } from "@/lib/team-chat";
 import { ReportContextProvider, workspaceToModule, moduleToWorkspace } from "@/lib/reports/report-context";
 import type { ReportModuleId } from "@/lib/reports/types";
 import { ComingSoonPage } from "@/components/common/coming-soon";
@@ -103,6 +105,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const teamChat = useTeamChat();
+  // A chat link (bell notification) opens the panel; the panel itself picks the thread.
+  useEffect(() => {
+    const onOpen = () => setChatOpen(true);
+    window.addEventListener(OPEN_CHAT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
+  }, []);
   const { allowedWorkspaces: allowed, currentUser, authReady, getVisibilityByHref, isDemoMode } = usePermissions();
   // Work Session is Sales-Agent-only this phase. Resolve the signed-in user's
   // eligibility (excludes the owner / full_access) once the directory loads.
@@ -256,6 +265,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             setActiveWorkspace={setActiveWorkspace}
             chatOpen={chatOpen}
             onToggleChat={() => setChatOpen((v) => !v)}
+            chatUnread={teamChat.unreadTotal}
           />
         </div>
         <motion.main
@@ -272,7 +282,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
       <ChromeThemeApplier />
       <EmptyCellAligner />
-      <InternalChat open={chatOpen} onOpenChange={setChatOpen} />
+      <InternalChat open={chatOpen} onOpenChange={setChatOpen} chat={teamChat} />
     </div>
     </ReportContextProvider>
   );

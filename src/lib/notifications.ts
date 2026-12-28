@@ -65,6 +65,8 @@ export type NotificationKind =
   | "lead_handoff_declined"
   /* Lead Conversation: a teammate on the lead (Sales / Field Manager / Ninja) sent a message. */
   | "lead_message"
+  /* Team Chat: a direct message, or a high-priority team message. */
+  | "chat_message"
   /* Security: an employee signed in on a device (owner-facing alert). */
   | "employee_login"
   | "generic";

@@ -20,7 +20,7 @@ export const NOTIFICATION_CATEGORIES: { id: NotificationCategory; label: string;
   { id: "leads", label: "Leads", description: "Leads assigned or routed to you, and handoff requests." },
   { id: "field", label: "Field & pickups", description: "Pickup, drop and on-site trips, devices received and ready." },
   { id: "deals", label: "Deals & discounts", description: "Discount approval requests and their answers." },
-  { id: "messages", label: "Lead messages", description: "Messages from teammates on a lead." },
+  { id: "messages", label: "Messages", description: "Lead messages and Team Chat messages from teammates." },
   { id: "security", label: "Security", description: "An employee signed in on a new device." },
   { id: "other", label: "Everything else", description: "Any other system notice." },
 ];
@@ -28,7 +28,7 @@ export const NOTIFICATION_CATEGORIES: { id: NotificationCategory; label: string;
 export function notificationCategory(kind: NotificationKind): NotificationCategory {
   if (kind.endsWith("_followup_due") || kind.endsWith("_followup_overdue")) return "followups";
   if (kind.startsWith("deal_")) return "deals";
-  if (kind === "lead_message") return "messages";
+  if (kind === "lead_message" || kind === "chat_message") return "messages";
   if (kind === "employee_login") return "security";
   if (kind.startsWith("lead_") || kind === "store_handoff") return "leads";
   if (kind.startsWith("field_") || kind.startsWith("pickup_") || kind.startsWith("drop_") || kind === "device_received" || kind === "repair_done" || kind === "ready_for_drop") return "field";

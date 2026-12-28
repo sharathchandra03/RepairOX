@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bell, Check, Truck, Store, Package, CheckCircle2, Clock, CalendarClock, Trash2, X } from "lucide-react";
+import { Bell, MessageCircle, Check, Truck, Store, Package, CheckCircle2, Clock, CalendarClock, Trash2, X } from "lucide-react";
 import { Dropdown } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/lib/permissions-context";
@@ -27,11 +27,13 @@ import {
   type NotificationKind,
 } from "@/lib/notifications";
 import { timeAgo } from "@/lib/date-labels";
+import { openChatThread } from "@/lib/team-chat";
 import {
   bindNotificationPrefsUser, useNotificationPrefs, isNotificationMuted, showDesktopNotification,
 } from "@/lib/notification-prefs";
 
 const KIND_ICON: Partial<Record<NotificationKind, React.ComponentType<{ className?: string }>>> = {
+  chat_message: MessageCircle,
   lead_routed: Store,
   store_handoff: Store,
   field_new_job: Truck,
@@ -53,6 +55,10 @@ const KIND_ICON: Partial<Record<NotificationKind, React.ComponentType<{ classNam
   walkin_followup_overdue: CalendarClock,
 };
 
+/** "chat:<thread>" links open the Team Chat panel on that conversation. */
+function goTo(router: { push: (href: string) => void }, href: string) {
+  if (href.startsWith("chat:")) openChatThread(href.slice(5)); else router.push(href);
+}
 type FeedTab = "followups" | "others";
 
 
@@ -83,7 +89,7 @@ export function NotificationBell() {
     if (!prefs.desktop || fresh.length === 0) return;
     if (prefs.desktopOnlyWhenHidden && document.visibilityState === "visible") return;
     for (const n of fresh.slice(0, 3)) {
-      showDesktopNotification(n.title, n.body, n.href ? () => { markRead(n.id); router.push(n.href!); } : undefined);
+      showDesktopNotification(n.title, n.body, n.href ? () => { markRead(n.id); goTo(router, n.href!); } : undefined);
     }
   }, [allItems, items, prefs, router]);
 
@@ -214,7 +220,7 @@ export function NotificationBell() {
               return (
                 <button
                   key={n.id}
-                  onClick={() => { markRead(n.id); if (n.href) router.push(n.href); close(); }}
+                  onClick={() => { markRead(n.id); if (n.href) goTo(router, n.href); close(); }}
                   className={cn("flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition hover:bg-muted/60", !n.read && "bg-[#EEF1FD]/50")}
                 >
                   <span className={cn("mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg", n.read ? "bg-muted text-zinc-400" : "bg-[#4361EE]/10 text-[#4361EE]")}>

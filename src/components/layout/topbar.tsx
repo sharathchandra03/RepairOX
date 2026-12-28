@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 
 import {
-  HelpCircle, MoreHorizontal, ChevronDown, Menu,
+  ChevronDown, Menu,
   ShoppingBag, Check, LayoutGrid, LogOut, MessageCircle, UserCog,
   Clock, Coffee, Play, BarChart3, Building2,
 } from "lucide-react";
@@ -25,7 +25,6 @@ import {
 } from "@/lib/permissions";
 import { usePermissions } from "@/lib/permissions-context";
 import { Can } from "@/components/common/can";
-import { CHAT_UNREAD_TOTAL } from "@/components/common/internal-chat";
 import { useWorkSession, type WorkStatus } from "@/lib/work-session-context";
 import { useLeads } from "@/lib/leads-context";
 
@@ -42,12 +41,14 @@ export function Topbar({
   setActiveWorkspace,
   chatOpen,
   onToggleChat,
+  chatUnread,
 }: {
   onMenu: () => void;
   activeWorkspace: WorkspaceId;
   setActiveWorkspace: (id: WorkspaceId) => void;
   chatOpen: boolean;
   onToggleChat: () => void;
+  chatUnread: number;
 }) {
   const router = useRouter();
   // On Shop → Assigned the header search is dedicated to Lead / Field IDs.
@@ -184,7 +185,7 @@ export function Topbar({
   
         </div>
         {/* RIGHT — actions + profile */}
-        <div className="flex shrink-0 items-center justify-end gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-3.5">
 
         {/* POS shortcut — only for roles allowed to transact at the counter */}
         <Can permission="use_pos">
@@ -213,24 +214,17 @@ export function Topbar({
           )}
         >
           <MessageCircle className="h-[22px] w-[22px]" strokeWidth={1.75} />
-          {CHAT_UNREAD_TOTAL > 0 && (
+          {chatUnread > 0 && (
             <span className="absolute -top-1 -right-1 flex h-[15px] min-w-[15px] items-center justify-center rox-chrome-keep rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-[#475686]">
-              {CHAT_UNREAD_TOTAL}
+              {chatUnread > 99 ? "99+" : chatUnread}
             </span>
           )}
         </button>
 
         {/* Icon actions */}
-        <div className="flex items-center gap-0.5">
-          <button className="grid h-9 w-9 place-items-center rounded-xl text-white/90 hover:bg-white/15 hover:text-white transition">
-            <MoreHorizontal className="h-4 w-4" />
-          </button>
+        <div className="flex items-center gap-1.5">
           <NotificationBell />
-          <button className="grid h-9 w-9 place-items-center rounded-xl text-white/90 hover:bg-white/15 hover:text-white transition">
-            <HelpCircle className="h-4 w-4" />
-          </button>
         </div>
-
         {/* Profile menu — shows the previewed role's label while previewing,
             without touching the real admin identity. Opens account actions. */}
         <Dropdown
