@@ -3,9 +3,11 @@ import { useState, useEffect } from "react";
 
 import {
   ChevronDown, Menu,
-  ShoppingBag, Check, LayoutGrid, LogOut, MessageCircle, UserCog,
-  Clock, Coffee, Play, BarChart3, Building2,
+  ShoppingBag, Check, LayoutGrid, LogOut, MessageCircle, 
+  Clock, Coffee, Play, BarChart3, Building2, User, Repeat,
 } from "lucide-react";
+import { AppLauncher } from "@/components/layout/app-launcher";
+import { SupportMenu } from "@/components/layout/support-menu";
 import { useCompanyAccess } from "@/components/company/company-access";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { Avatar } from "@/components/ui/avatar";
@@ -77,7 +79,7 @@ export function Topbar({
   const displayEmail = currentUser?.email ?? "";
   const workMeta = WORK_STATUS_META[workStatus];
 
-  async function handleLogout() {
+  async function handleLogout(to: string = "/login") {
     // Close the work session (and any open break) BEFORE auth logout, but never
     // block logout on it — a hanging/failing close is recovered later as an
     // interrupted session.
@@ -90,7 +92,7 @@ export function Topbar({
       /* swallow — logout must always proceed */
     }
     logout();
-    router.push("/login");
+    router.push(to);
   }
 
   function switchWorkspace(id: WorkspaceId) {
@@ -200,11 +202,14 @@ export function Topbar({
           </button>
         </Can>
 
-        {/* Chat with Team — opens the internal team chat panel */}
+        {/* Contact Support — vendor channels + in-app Report Bug / Share An Idea */}
+        <SupportMenu />
+
+        {/* Chat — opens the full Chat page (team chat + customer channels) */}
         <button
           onClick={onToggleChat}
-          title="Chat with Team"
-          aria-label="Chat with Team"
+          title="Chat"
+          aria-label="Chat"
           aria-pressed={chatOpen}
           className={cn(
             "relative grid h-9 w-9 place-items-center rounded-xl transition",
@@ -224,12 +229,13 @@ export function Topbar({
         {/* Icon actions */}
         <div className="flex items-center gap-1.5">
           <NotificationBell />
+          <AppLauncher />
         </div>
         {/* Profile menu — shows the previewed role's label while previewing,
             without touching the real admin identity. Opens account actions. */}
         <Dropdown
           align="right"
-          width="w-60"
+          width="w-72"
           trigger={({ open, toggle }) => (
             <button
               onClick={toggle}
@@ -265,15 +271,19 @@ export function Topbar({
         >
           {(close) => (
             <>
-              <div className="px-2.5 py-2">
-                <p className="truncate text-[13px] font-semibold text-zinc-800">{displayName}</p>
-                <p className="truncate text-[11px] text-muted-foreground">{displayEmail}</p>
+              <div className="flex items-center gap-3 px-2.5 py-2.5">
+                <Avatar name={displayName} src={currentUser?.avatarUrl} size={40} />
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-zinc-800" title={displayName}>{displayName}</p>
+                  <p className="truncate text-[11px] text-muted-foreground" title={displayEmail}>{displayEmail}</p>
+                  <p className="truncate text-[10.5px] font-medium text-[#4361EE]">{role.label}</p>
+                </div>
               </div>
               <div className="my-1 h-px bg-border" />
-              {/* My Account — personal account management, available to EVERY
+              {/* My Profile — personal account management, available to EVERY
                   authenticated user regardless of Settings permission. */}
-              <MenuItem icon={UserCog} onClick={() => { router.push("/account"); close(); }}>
-                My Account
+              <MenuItem icon={User} onClick={() => { router.push("/account"); close(); }}>
+                My Profile
               </MenuItem>
               {companyAccess?.isPlatformAdmin && (
                 <MenuItem icon={Building2} onClick={() => { router.push("/platform"); close(); }}>
@@ -316,7 +326,12 @@ export function Topbar({
               )}
 
               <div className="my-1 h-px bg-border" />
-              <MenuItem icon={LogOut} danger onClick={() => { handleLogout(); close(); }}>
+              {/* Switch User — ends the work session and signs out so a
+                  colleague can sign in on this shared counter device. */}
+              <MenuItem icon={Repeat} onClick={() => { void handleLogout("/login?switch=1"); close(); }}>
+                Switch User
+              </MenuItem>
+              <MenuItem icon={LogOut} danger onClick={() => { void handleLogout(); close(); }}>
                 Log out
               </MenuItem>
             </>

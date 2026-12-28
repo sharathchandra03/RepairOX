@@ -31,6 +31,7 @@
     "leads:reassign:test": "tsx --test src/lib/lead-reassign.test.ts",
     "leads:reassign:verify": "node scripts/lead-reassign-verify.mjs",
     "leads:intelligence:test": "tsx --test src/lib/lead-intelligence.test.ts src/lib/lead-sales-mix.test.ts src/lib/lead-journey-report.test.ts",
+    "leads:attribution:test": "tsx --test src/lib/lead-attribution.test.ts",
     "leads:workspace:test": "tsx --test src/lib/lead-workspace.test.ts",
     "leads:salesbook:test": "tsx --test src/lib/lead-sales-book.test.ts",
     "perf:kpi:test": "tsx --test src/lib/agent-performance.test.ts",

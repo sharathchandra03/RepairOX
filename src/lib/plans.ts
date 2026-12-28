@@ -2,7 +2,7 @@
    MUST mirror the DB function public.org_effective_plan() (migration 0154). */
 export type PlanId = "free" | "starter" | "pro" | "business";
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled";
-export type FeatureKey = "reports" | "lead_intelligence" | "field_ops" | "multi_store" | "api_access";
+export type FeatureKey = "reports" | "lead_intelligence" | "field_ops" | "multi_store" | "api_access" | "messaging_channels";
 export type PlanRow = {
   id: string;
   name: string;
@@ -28,6 +28,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   field_ops: "Field Management (Pickup & Drop)",
   multi_store: "Multi-store access",
   api_access: "API access",
+  messaging_channels: "Customer messaging (SMS, Email, WhatsApp, Facebook, Live chat)",
 };
 /** The plan id the company may use right now. */
 export function effectivePlanId(org: OrgBillingRow, plans: Pick<PlanRow, "id">[], now = new Date()): string {

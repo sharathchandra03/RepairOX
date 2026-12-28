@@ -1686,7 +1686,7 @@ export function findOpenLeadMatches(
    ═══════════════════════════════════════════════════════════════════════ */
 
 /** Days a freshly-created lead stays "actively owned" for repeat-call hints. */
-const ACTIVE_OWNERSHIP_WINDOW_DAYS = 40;
+export const ACTIVE_OWNERSHIP_WINDOW_DAYS = 40;
 
 export interface ActiveOwnedLead {
   lead: Lead;
@@ -1697,7 +1697,7 @@ export interface ActiveOwnedLead {
 }
 
 /** Best timestamp for a lead's creation (ISO `createdAt`, else `date`). */
-function leadCreatedMs(l: Lead): number {
+export function leadCreatedMs(l: Lead): number {
   const iso = l.createdAt || (l.date ? `${l.date}T00:00:00` : "");
   const t = iso ? new Date(iso).getTime() : NaN;
   return Number.isNaN(t) ? 0 : t;

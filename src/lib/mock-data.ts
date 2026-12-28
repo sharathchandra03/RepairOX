@@ -818,14 +818,6 @@ export const navItems: NavItem[] = [
   { href: "/leads/companies",  label: "Companies",    icon: "Store", permission: "manage_customers" },
   { href: "/leads/deals",      label: "Deals",        icon: "IndianRupee", permission: ["deals_view", "deals_view_all", "deals_approve", "manage_sales"] },
   { href: "/leads/quotations", label: "Quotations",   icon: "FileText", permission: ["quotations_view", "quotations_view_all", "quotations_create", "manage_sales"] },
-  { href: "/leads/inbox",      label: "Inbox",        icon: "Boxes", permission: "send_communications" },
-  { href: "/leads/tasks",      label: "Tasks",        icon: "Ticket" },
-  { href: "/leads/meetings",   label: "Meetings",     icon: "BookUser" },
-  { href: "/leads/activities", label: "Activities",   icon: "BarChart3" },
-  { href: "/leads/calls",      label: "Calls",        icon: "Boxes", permission: "send_communications" },
-  { href: "/leads/email",      label: "Email",        icon: "FileText", permission: "send_communications" },
-  { href: "/leads/whatsapp",   label: "WhatsApp",     icon: "BookUser", permission: "send_communications" },
-  { href: "/leads/smart-lists", label: "Smart Lists", icon: "ClipboardList" },
   { href: "/leads/map-view",   label: "Map View",     icon: "Map" },
   { href: "/leads/unattributed", label: "Unattributed", icon: "ClipboardCheck", permission: ["leads_assign", "leads_reassign", "manage_sales"] },
   // Lead Intelligence is descriptive/diagnostic and separate from the daily
@@ -848,7 +840,6 @@ export const navItems: NavItem[] = [
   // keys (hidden from own-only Sales Agents, who use /account/productivity).
   { href: "/leads/productivity", label: "Agent Productivity", icon: "Clock", permission: ["work_sessions_view_team", "work_sessions_view_all", "manage_attendance", "view_sales_reports", "manage_reports"] },
   { href: "/leads/reports",    label: "Reports",      icon: "BarChart3", permission: ["manage_reports", "view_sales_reports", "view_financial_reports"] },
-  { href: "/leads/campaigns", label: "Campaigns",    icon: "Boxes", permission: "manage_sales" },
 
   // Shared / general (present in every workspace)
   { href: "/activity",         label: "Activity Log", icon: "Activity", permission: "view_audit_logs" },
@@ -2039,8 +2030,7 @@ export const navGroups: Record<WorkspaceId, { label: string; items: string[] }[]
     { label: "PIPELINE",       items: ["/lead-management", "/leads/list", "/leads/price-list", "/leads/kanban", "/leads/contacts", "/leads/companies"] },
     { label: "DEALS",          items: ["/leads/deals", "/leads/quotations"] },
     { label: "PERFORMANCE",    items: ["/leads/sales-book", "/leads/performance", "/leads/intelligence", "/leads/productivity"] },
-    { label: "COMMUNICATE",    items: ["/leads/inbox", "/leads/tasks", "/leads/meetings", "/leads/activities", "/leads/calls", "/leads/email", "/leads/whatsapp"] },
-    { label: "VIEWS",          items: ["/leads/smart-lists", "/leads/map-view", "/leads/unattributed", "/leads/campaigns"] },
+    { label: "VIEWS",          items: ["/leads/map-view", "/leads/unattributed"] },
     { label: "GENERAL",        items: ["/leads/reports"] },
   ],
 };

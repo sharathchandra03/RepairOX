@@ -13,7 +13,7 @@ export function PageHeader({
   dateLabel,
   className,
 }: {
-  title: string;
+  title: React.ReactNode;
   subtitle?: string;
   eyebrow?: string;
   actions?: React.ReactNode;

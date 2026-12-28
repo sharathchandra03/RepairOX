@@ -55,7 +55,7 @@ const KIND_ICON: Partial<Record<NotificationKind, React.ComponentType<{ classNam
   walkin_followup_overdue: CalendarClock,
 };
 
-/** "chat:<thread>" links open the Team Chat panel on that conversation. */
+/** "chat:<thread>" links open the Chat page on that conversation. */
 function goTo(router: { push: (href: string) => void }, href: string) {
   if (href.startsWith("chat:")) openChatThread(href.slice(5)); else router.push(href);
 }

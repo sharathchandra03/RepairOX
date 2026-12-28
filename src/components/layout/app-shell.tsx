@@ -18,7 +18,7 @@ import { usePermissions } from "@/lib/permissions-context";
 import { CompanyLockScreen, LockedBanner, TrialBanner, isCompanyLocked, lockAllowsPath, useCompanyAccess } from "@/components/company/company-access";
 import { PreviewBanner } from "@/components/common/preview-banner";
 import { DemoBanner } from "@/components/common/demo-banner";
-import { InternalChat } from "@/components/common/internal-chat";
+import { TeamChatProvider } from "@/components/chat/team-chat-context";
 import { useTeamChat } from "@/hooks/use-team-chat";
 import { OPEN_CHAT_EVENT } from "@/lib/team-chat";
 import { ReportContextProvider, workspaceToModule, moduleToWorkspace } from "@/lib/reports/report-context";
@@ -104,14 +104,7 @@ function FeatureGate({ pathname, getVisibilityByHref, router, children }: {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
   const teamChat = useTeamChat();
-  // A chat link (bell notification) opens the panel; the panel itself picks the thread.
-  useEffect(() => {
-    const onOpen = () => setChatOpen(true);
-    window.addEventListener(OPEN_CHAT_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
-  }, []);
   const { allowedWorkspaces: allowed, currentUser, authReady, getVisibilityByHref, isDemoMode } = usePermissions();
   // Work Session is Sales-Agent-only this phase. Resolve the signed-in user's
   // eligibility (excludes the owner / full_access) once the directory loads.
@@ -120,6 +113,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>(allowed[0]?.id ?? "shop");
   const pathname = usePathname();
   const router = useRouter();
+  // A chat link (bell notification) opens the full Chat page on that thread.
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const key = String((e as CustomEvent).detail?.threadKey ?? "");
+      router.push(key ? `/chat?thread=${encodeURIComponent(key)}` : "/chat");
+    };
+    window.addEventListener(OPEN_CHAT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
+  }, [router]);
   // Company access (trial / suspension). The server blocks writes on its own;
   // this shows the lock screen so nobody keeps working in a locked company.
   const { access: companyAccess } = useCompanyAccess();
@@ -263,8 +265,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onMenu={() => setOpen(true)}
             activeWorkspace={activeWorkspace}
             setActiveWorkspace={setActiveWorkspace}
-            chatOpen={chatOpen}
-            onToggleChat={() => setChatOpen((v) => !v)}
+            chatOpen={pathname === "/chat" || pathname.startsWith("/chat/")}
+            onToggleChat={() => router.push("/chat")}
             chatUnread={teamChat.unreadTotal}
           />
         </div>
@@ -275,14 +277,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           className="rox-page-main min-w-0 flex-1 px-4 pt-2 pb-4 sm:px-6 lg:px-8"
         >
-          <FeatureGate pathname={pathname} getVisibilityByHref={getVisibilityByHref} router={router}>
-            {children}
-          </FeatureGate>
+          <TeamChatProvider value={teamChat}>
+            <FeatureGate pathname={pathname} getVisibilityByHref={getVisibilityByHref} router={router}>
+              {children}
+            </FeatureGate>
+          </TeamChatProvider>
         </motion.main>
       </div>
       <ChromeThemeApplier />
       <EmptyCellAligner />
-      <InternalChat open={chatOpen} onOpenChange={setChatOpen} chat={teamChat} />
     </div>
     </ReportContextProvider>
   );
