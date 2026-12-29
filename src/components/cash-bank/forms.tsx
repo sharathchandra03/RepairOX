@@ -21,8 +21,8 @@ export type AddAccountOpener = (onCreated: (id: string) => void) => void;
 function MoneyInput({ value, onChange, placeholder = "0", autoFocus, invalid, signed }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; invalid?: boolean; signed?: "+" | "−" }) {
   return (
     <div className="relative mt-1.5">
-      <span className={cn("pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] font-semibold", signed === "+" ? "text-emerald-600" : signed === "−" ? "text-rose-600" : "text-muted-foreground")}>{signed ? `${signed} ₹` : "₹"}</span>
-      <Input className={cn(signed ? "pl-14" : "pl-8", "tabular-nums")} inputMode="decimal" autoFocus={autoFocus} aria-invalid={invalid || undefined} value={value} placeholder={placeholder}
+      <span className={cn("pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-[13px] font-semibold", signed === "+" ? "text-emerald-600" : signed === "−" ? "text-rose-600" : "text-muted-foreground")}>{signed ? `${signed} ₹` : "₹"}</span>
+      <Input className={cn("h-[38px]", signed ? "pl-14" : "pl-8", "tabular-nums")} inputMode="decimal" autoFocus={autoFocus} aria-invalid={invalid || undefined} value={value} placeholder={placeholder}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"))} />
     </div>
   );
@@ -44,10 +44,11 @@ function useAccountOptions(excludeId = "", onlyIds?: string[]) {
   return useMemo(() => accounts.filter((a) => (a.active || onlyIds?.includes(a.id)) && a.id !== excludeId).map((a) => ({ label: `${a.name}  ·  ${formatINR(balanceOf(a.id))}`, value: a.id })), [accounts, balanceOf, excludeId, onlyIds]);
 }
 
+/** A read-only figure laid out exactly like a field (label + 38px box), so it lines up with the inputs beside it. */
 const BalanceLine = ({ label, value, tone }: { label: string; value: number; tone?: "up" | "down" }) => (
   <div>
-    <p className="rox-field-label text-xs font-semibold tracking-wide">{label}</p>
-    <p className={cn("mt-1 text-[1.15rem] font-extrabold tabular-nums", value < 0 && "text-rose-600", tone === "up" && value >= 0 && "text-emerald-700")}>{formatINR(value)}</p>
+    <Label>{label}</Label>
+    <div className={cn("mt-1.5 flex h-[38px] items-center rounded-xl border border-border bg-muted/40 px-3 text-[14px] font-bold tabular-nums", value < 0 && "text-rose-600", tone === "up" && value >= 0 && "text-emerald-700")}>{formatINR(value)}</div>
   </div>
 );
 
@@ -73,13 +74,13 @@ export function AdjustForm({ open, onClose, accountId, onAddAccount }: { open: b
       readOnlyFooter={<div className="flex justify-end"><Button variant="outline" onClick={onClose}>Close</Button></div>}
       footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button><Button onClick={save} loading={saving} disabled={saving}>Save</Button></div>}>
       <div className="space-y-4">
-        <div><Label>Adjust money in *</Label><Select className="mt-1.5" value={acc} onChange={(e) => setAcc(e.target.value)} options={options} placeholder="Select account" onAddNew={onAddAccount ? () => onAddAccount(setAcc) : undefined} addLabel="Add account" /></div>
+        <div><Label>Adjust money in *</Label><Select className="mt-1.5 h-[38px]" value={acc} onChange={(e) => setAcc(e.target.value)} options={options} placeholder="Select account" onAddNew={onAddAccount ? () => onAddAccount(setAcc) : undefined} addLabel="Add account" /></div>
         <div>
           <Label>Add or reduce</Label>
-          <div className="mt-1.5 flex gap-2">
+          <div className="mt-1.5 grid grid-cols-2 gap-3">
             {(["add", "reduce"] as const).map((o) => (
               <button key={o} type="button" onClick={() => setOp(o)} aria-pressed={op === o}
-                className={cn("rounded-full border-2 px-4 py-1.5 text-[13px] font-semibold transition", op === o ? (o === "add" ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-rose-500 bg-rose-50 text-rose-700") : "border-input bg-card text-muted-foreground hover:border-[#4361EE]/40")}>
+                className={cn("h-[38px] rounded-xl border text-[13px] font-semibold transition", op === o ? (o === "add" ? "border-emerald-500 bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500/15" : "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-500/15") : "border-input bg-card text-muted-foreground hover:border-[#4361EE]/40")}>
                 {o === "add" ? "+ Add money" : "− Reduce money"}
               </button>
             ))}
@@ -90,7 +91,7 @@ export function AdjustForm({ open, onClose, accountId, onAddAccount }: { open: b
           <div><Label>Date</Label><div className="mt-1.5"><DateTimeField value={date} onChange={setDate} title="Date" /></div></div>
         </div>
         <div><Label>Enter amount *</Label><MoneyInput value={amount} onChange={setAmount} signed={op === "add" ? "+" : "−"} autoFocus /></div>
-        <div className="rounded-xl border border-border bg-muted/30 px-3.5 py-2.5"><BalanceLine label="New balance" value={amt ? next : current} tone={amt ? (op === "add" ? "up" : undefined) : undefined} /></div>
+        <div><BalanceLine label="New balance" value={amt ? next : current} tone={amt ? (op === "add" ? "up" : undefined) : undefined} /></div>
         <Remarks value={remarks} onChange={setRemarks} open={remarksOpen} setOpen={setRemarksOpen} />
       </div>
     </RoxCenteredForm>
@@ -121,8 +122,8 @@ export function TransferForm({ open, onClose, fromId, onAddAccount }: { open: bo
       readOnlyFooter={<div className="flex justify-end"><Button variant="outline" onClick={onClose}>Close</Button></div>}
       footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button><Button onClick={save} loading={saving} disabled={saving}>Save</Button></div>}>
       <div className="space-y-4">
-        <div><Label>Transfer money from *</Label><Select className="mt-1.5" value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value === to) setTo(""); }} options={fromOptions} placeholder="Select account" onAddNew={onAddAccount ? () => onAddAccount(setFrom) : undefined} addLabel="Add account" /></div>
-        <div><Label>Transfer money to *</Label><Select className="mt-1.5" value={to} onChange={(e) => setTo(e.target.value)} options={toOptions} placeholder="Select account" onAddNew={onAddAccount ? () => onAddAccount(setTo) : undefined} addLabel="Add account" /></div>
+        <div><Label>Transfer money from *</Label><Select className="mt-1.5 h-[38px]" value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value === to) setTo(""); }} options={fromOptions} placeholder="Select account" onAddNew={onAddAccount ? () => onAddAccount(setFrom) : undefined} addLabel="Add account" /></div>
+        <div><Label>Transfer money to *</Label><Select className="mt-1.5 h-[38px]" value={to} onChange={(e) => setTo(e.target.value)} options={toOptions} placeholder="Select account" onAddNew={onAddAccount ? () => onAddAccount(setTo) : undefined} addLabel="Add account" /></div>
         <div className="grid grid-cols-2 gap-4">
           <BalanceLine label="Current balance" value={current} />
           <div><Label>Date</Label><div className="mt-1.5"><DateTimeField value={date} onChange={setDate} title="Date" /></div></div>
@@ -223,7 +224,7 @@ export function MoveAllForm({ open, onClose, fromId, onDone }: { open: boolean; 
           <p><b>{rows.length}</b> transaction{rows.length === 1 ? "" : "s"} · net <b className="tabular-nums">{formatINR(fromBal)}</b> will move out of <b>{fromName}</b>.</p>
           {from && from.openingBalance !== 0 && <p className="mt-1 text-muted-foreground">Its opening balance of {formatINR(from.openingBalance)} stays with it.</p>}
         </div>
-        <div><Label>Move them to *</Label><Select className="mt-1.5" value={to} onChange={(e) => setTo(e.target.value)} options={options} placeholder="Select account" /></div>
+        <div><Label>Move them to *</Label><Select className="mt-1.5 h-[38px]" value={to} onChange={(e) => setTo(e.target.value)} options={options} placeholder="Select account" /></div>
         <p className="text-[12.5px] text-muted-foreground">This only changes which account each transaction belongs to. Amounts, dates and parties stay as they are.</p>
       </div>
     </RoxCenteredForm>

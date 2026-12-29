@@ -69,17 +69,17 @@ export default function CashBankPage() {
   };
   const money = (v: number, tone: "in" | "out") => v ? <span className={cn("font-bold tabular-nums", tone === "in" ? "text-emerald-700" : "text-rose-600")}>{formatINR(v)}</span> : <span className="text-muted-foreground">—</span>;
   const cols: InvColumn<Row>[] = [
-    { key: "d", pct: 9, header: "Date", align: "center", render: (t) => <span className={cn("text-muted-foreground", t.status === "void" && "line-through")}>{fmtDate(`${t.date}T12:00:00`)}</span> },
-    { key: "t", pct: 11, header: "Type", align: "center", render: (t) => <ToneChip tone={t.status === "void" ? "neutral" : TYPE_TONE(t)} label={t.status === "void" ? `${t.type} · void` : t.type} /> },
+    { key: "d", pct: 10, header: "Date", align: "center", render: (t) => <span className={cn("whitespace-nowrap text-muted-foreground", t.status === "void" && "line-through")}>{fmtDate(`${t.date}T12:00:00`)}</span> },
+    { key: "t", pct: 13, header: "Type", align: "center", render: (t) => <ToneChip tone={t.status === "void" ? "neutral" : TYPE_TONE(t)} label={t.status === "void" ? `${t.type} · void` : t.type} /> },
     { key: "n", pct: 10, header: "Txn no.", align: "center", render: (t) => <span className={cn(t.status === "void" && "line-through opacity-60")}>{link(t)}</span> },
-    { key: "p", pct: 17, header: "Party", align: "center", render: (t) => (
+    { key: "p", pct: 16, header: "Party", align: "center", render: (t) => (
       <div className={cn("min-w-0", t.status === "void" && "opacity-60")}>
         <p className={cn("truncate font-medium", t.status === "void" && "line-through")}>{t.party || "—"}</p>
         {(t.remarks || t.voidReason) && <p className="truncate text-[11.5px] text-amber-700" title={t.status === "void" ? `Void: ${t.voidReason}` : t.remarks}>{t.status === "void" ? `Void: ${t.voidReason}` : t.remarks}</p>}
       </div>) },
     { key: "m", pct: 8, header: "Mode", align: "center", render: (t) => <span className="text-muted-foreground">{t.mode || "—"}</span> },
-    { key: "pd", pct: 13, header: "Paid", align: "center", render: (t) => <span className={cn(t.status === "void" && "line-through opacity-50")}>{money(t.paid, "out")}</span> },
-    { key: "rc", pct: 13, header: "Received", align: "center", render: (t) => <span className={cn(t.status === "void" && "line-through opacity-50")}>{money(t.received, "in")}</span> },
+    { key: "pd", pct: 12, header: "Paid", align: "center", render: (t) => <span className={cn(t.status === "void" && "line-through opacity-50")}>{money(t.paid, "out")}</span> },
+    { key: "rc", pct: 12, header: "Received", align: "center", render: (t) => <span className={cn(t.status === "void" && "line-through opacity-50")}>{money(t.received, "in")}</span> },
     { key: "b", pct: 14, header: "Balance", align: "center", render: (t) => <span className={cn("font-bold tabular-nums", t.balance < 0 && "text-rose-600")}>{formatINR(t.balance)}</span> },
     { key: "a", pct: 5, header: "", align: "center", render: (t) => canManage && t.status === "posted" && t.entry && isManualKind(t.entry.kind) ? <button className="text-[12px] font-semibold text-rose-600 hover:underline" onClick={(e) => { e.stopPropagation(); setVoidFor(t); }}>Void</button> : null },
   ];
@@ -183,13 +183,14 @@ export default function CashBankPage() {
               </div>
             )}
           </div>
-          <div className="flex flex-col gap-3 pb-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex min-w-0 flex-wrap items-center gap-3">{dateF.strip}</div>
-            <div className="flex flex-wrap items-center gap-2">
-              <TableSearch value={query} onChange={setQuery} className="w-full sm:w-64" placeholder="Search party, txn no. or mode…" animatedPrefix="Search by " animatedWords={["party", "txn no.", "mode", "remarks"]} />
-              {canManage && all.some((t) => t.status === "posted") && <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setMoveOpen(true)}><ArrowLeftRight className="h-3.5 w-3.5" />Transfer all transactions</Button>}
-              <Button size="sm" variant="outline" className="gap-1.5" onClick={exportXlsx} disabled={rows.length === 0}><Download className="h-3.5 w-3.5" />Export</Button>
-            </div>
+          {/* One row that never wraps: the date strip takes the free space (and scrolls inside its own frame), the rest keeps a fixed size. */}
+          <div className="mb-3 flex shrink-0 flex-nowrap items-center gap-2">
+            <div className="min-w-0 flex-1">{dateF.strip}</div>
+            <TableSearch value={query} onChange={setQuery} className="w-52 shrink-0" placeholder="Search…" animatedPrefix="Search by " animatedWords={["party", "txn no.", "mode", "remarks"]} />
+            {canManage && all.some((t) => t.status === "posted") && (
+              <Button size="sm" variant="outline" className="h-9 w-9 shrink-0 p-0" title="Transfer all transactions to another account" aria-label="Transfer all transactions" onClick={() => setMoveOpen(true)}><ArrowLeftRight className="h-4 w-4" /></Button>
+            )}
+            <Button size="sm" variant="outline" className="h-9 w-9 shrink-0 p-0" title="Export to Excel" aria-label="Export to Excel" onClick={exportXlsx} disabled={rows.length === 0}><Download className="h-4 w-4" /></Button>
           </div>
           <div className="mb-3 grid shrink-0 grid-cols-3 divide-x-2 divide-zinc-300 border-2 border-zinc-300 bg-card text-center">
             <div className="py-2"><p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Received</p><p className="whitespace-nowrap px-2 font-bold tabular-nums text-emerald-700">{formatINR(totals.received)}</p></div>
