@@ -28,5 +28,7 @@ export function useInvDateFilter(initial: ListDatePreset = "all") {
       onToChange={(v) => { setTo(v); setPreset("custom"); }}
     />
   );
-  return { preset, from, to, matches, strip, picker, key: `${preset}|${from}|${to}` };
+  /** Jump to a custom range (used by deep links such as ?from=&to=). */
+  const setRange = useCallback((f: string, t: string) => { setFrom(f); setTo(t); setPreset("custom"); }, []);
+  return { preset, from, to, matches, strip, picker, setRange, key: `${preset}|${from}|${to}` };
 }

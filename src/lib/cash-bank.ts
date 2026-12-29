@@ -98,13 +98,9 @@ const modeLabel = (m: string): string => {
 };
 export { modeLabel };
 
-/** Every row that touches `accountId` ("" = Unlinked), newest first, each with the balance AFTER it.
- *  Voided rows are listed (struck through in the UI) but never move the balance. */
-export function accountTransactions(
-  account: Pick<FinanceAccount, "id" | "openingBalance"> | null, entries: AccountEntry[], payments: SupplierPayment[], refunds: SupplierRefund[],
-): (Txn & { balance: number })[] {
-  const id = account?.id ?? "";
-  const rows: Txn[] = [
+/** Every row that touches the account ("" = Unlinked), unsorted and without balances. */
+export function collectTxns(id: string, entries: AccountEntry[], payments: SupplierPayment[], refunds: SupplierRefund[]): Txn[] {
+  return [
     ...entries.filter((e) => e.accountId === id).map<Txn>((e) => ({
       key: `e:${e.id}`, date: e.date, at: e.createdAt, type: KIND_LABEL[e.kind], txnNo: e.refLabel || e.id, party: e.party, mode: modeLabel(e.mode),
       paid: e.direction === "out" ? e.amount : 0, received: e.direction === "in" ? e.amount : 0, remarks: e.remarks, status: e.status, voidReason: e.voidReason, accountId: e.accountId, source: "entry", entry: e,
@@ -117,7 +113,16 @@ export function accountTransactions(
       key: `r:${r.id}`, date: r.receivedAt.slice(0, 10), at: r.receivedAt, type: KIND_LABEL.supplier_refund, txnNo: r.id, party: r.vendorName, mode: modeLabel(r.mode),
       paid: 0, received: r.amount, remarks: r.note || r.reference, status: r.status, voidReason: r.voidReason, accountId: r.accountId, source: "supplier_refund",
     })),
-  ].sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at) || a.key.localeCompare(b.key));
+  ];
+}
+export const compareTxn = (a: Txn, b: Txn): number => a.date.localeCompare(b.date) || a.at.localeCompare(b.at) || a.key.localeCompare(b.key);
+
+/** Every row that touches `accountId` ("" = Unlinked), newest first, each with the balance AFTER it.
+ *  Voided rows are listed (struck through in the UI) but never move the balance. */
+export function accountTransactions(
+  account: Pick<FinanceAccount, "id" | "openingBalance"> | null, entries: AccountEntry[], payments: SupplierPayment[], refunds: SupplierRefund[],
+): (Txn & { balance: number })[] {
+  const rows = collectTxns(account?.id ?? "", entries, payments, refunds).sort(compareTxn);
   let bal = account?.openingBalance ?? 0;
   const out = rows.map((t) => {
     if (t.status === "posted") bal = r2(bal + t.received - t.paid);
