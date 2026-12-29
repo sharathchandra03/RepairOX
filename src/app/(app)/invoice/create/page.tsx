@@ -23,6 +23,8 @@ import { CreationSuccess } from "@/components/ui/creation-success";
 import { CompletionScreen } from "@/components/completion/completion-screen";
 import { useStore } from "@/lib/store";
 import { useStoreSettings } from "@/lib/store-settings";
+import { useCashBank } from "@/lib/cash-bank-context";
+import { setNextPaymentAccount } from "@/lib/cash-bank-store";
 import { buildInvoicePrintData, type PrintDocumentData } from "@/lib/print-utils";
 import { A4Template } from "@/components/print/a4-template";
 import { toast } from "@/components/ui/toaster";
@@ -138,7 +140,7 @@ type InvoiceFormData = {
   devices: InvoiceFormDevice[];
   /** Index of the active device being edited */
   activeDeviceIndex: number;
-  pricing: { discount: number; gstRate: number; paymentMode: string };
+  pricing: { discount: number; gstRate: number; paymentMode: string; /** Cash & Bank: the account the payment is received into ('' = automatic). */ accountId?: string };
   notes: { notes: string; terms: string; slogan: string; footer: string };
 };
 
@@ -906,6 +908,7 @@ function InvoiceWizard() {
     if (!isEdit && draftId) {
       // A draft of this invoice was already saved: finalize THAT record
       // instead of inserting a second invoice.
+      setNextPaymentAccount(form.pricing.accountId ?? "");
       await updateInvoice(draftId, { ...invoice, id: draftId });
       await linkFinalizedInvoiceToLead({ ...invoice, id: draftId });
       setCreatedInvoiceId(draftId);
@@ -913,6 +916,7 @@ function InvoiceWizard() {
       return true;
     }
     if (isEdit) {
+      setNextPaymentAccount(form.pricing.accountId ?? "");
       await updateInvoice(editId!, invoice);
       setCreatedInvoiceId(invoice.id);
       // Finalizing an existing invoice (e.g. draft → paid) must update the
@@ -924,6 +928,7 @@ function InvoiceWizard() {
       // Use the id actually persisted by the store — it may differ from the
       // locally generated one if it collided with an existing (or soft-deleted)
       // invoice, so the print/share links point at a real, retrievable record.
+      setNextPaymentAccount(form.pricing.accountId ?? "");
       const savedId = await addInvoice(invoice);
       // The store returns "" when creation is rejected (e.g. a device was
       // already invoiced by another tab/user). Keep the user on the form —
@@ -980,16 +985,19 @@ function InvoiceWizard() {
 
       if (isEdit) {
         // Editing an existing invoice: update it in place, keeping user in flow.
+        setNextPaymentAccount(form.pricing.accountId ?? "");
         await updateInvoice(editId!, invoice);
         setDirty(false);
         toast.success("Draft saved", { description: `Invoice ${invoice.id} saved as draft.` });
       } else if (draftId) {
         // Already saved this draft once — update the same record.
+        setNextPaymentAccount(form.pricing.accountId ?? "");
         await updateInvoice(draftId, { ...invoice, id: draftId });
         setDirty(false);
         toast.success("Draft saved", { description: `Invoice ${draftId} updated.` });
       } else {
         // First draft save for a new invoice — create the record.
+        setNextPaymentAccount(form.pricing.accountId ?? "");
         const savedId = await addInvoice(invoice);
         if (savedId) {
           setDraftId(savedId);
@@ -2867,6 +2875,7 @@ function StepProducts({ form, updateForm, showErrors = false, section = "all", e
 function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseInventory, isEdit, printData, previewOpen, onTogglePreview, onSubmit, onSaveDraft, savingDraft, isFinal }: { onSaveDraft: () => void; savingDraft: boolean; onTogglePreview: () => void; isEdit: boolean; printData: PrintDocumentData | null; previewOpen: boolean; onSubmit: () => void; isFinal: boolean; form: InvoiceFormData; updateForm: (fn: (f: InvoiceFormData) => InvoiceFormData) => void; totals: { subtotal: number; partsTotal: number; repairCost: number; estimateTotal: number; discount: number; sgst: number; cgst: number; sgstRate: number; cgstRate: number; gstRate: number; tax: number; total: number } ; onNext: () => void; nextLabel: string; onPurchaseInventory: () => void }) {
   const { settings } = useStoreSettings();
   const { updateDeviceStatus, invoices } = useStore();
+  const { accounts: cbAccounts } = useCashBank();
   const gstPresets = settings.invoiceGstRates?.length ? settings.invoiceGstRates : [0, 12, 18];
   const paymentModeOptions = [
     { label: "Select payment mode…", value: "" },
@@ -2978,6 +2987,13 @@ function StepPricing({ form, updateForm, totals, onNext, nextLabel, onPurchaseIn
           <Label>Mode of Payment{(d.status === "paid" || d.status === "partial") && <span className="rox-req text-rose-500"> *</span>}</Label>
           <Select required={d.status === "paid" || d.status === "partial"} value={p.paymentMode} onChange={(e: any) => updateForm((f) => ({ ...f, pricing: { ...f.pricing, paymentMode: e.target.value } }))} options={paymentModeOptions} />
         </div>
+        {(d.status === "paid" || d.status === "partial") && d.documentType !== "proforma" && (
+          <div className="space-y-1.5">
+            <Label>Received in account<InfoHint className="ml-1.5">Pick the bank account or cash box this payment went into so Cash &amp; Bank stays true. Leave on Automatic: cash goes to Cash in hand, anything else shows as Unlinked until you move it.</InfoHint></Label>
+            <Select value={p.accountId ?? ""} onChange={(e: any) => updateForm((f) => ({ ...f, pricing: { ...f.pricing, accountId: e.target.value } }))}
+              options={[{ label: "Automatic", value: "" }, ...cbAccounts.filter((a) => a.active).map((a) => ({ label: a.name, value: a.id }))]} />
+          </div>
+        )}
         <div className="space-y-1.5"><Label>Discount (flat amount)</Label><NumericInput value={p.discount} onChange={(v) => updateForm((f) => ({ ...f, pricing: { ...f.pricing, discount: v } }))} iconLeft={<span className="text-[13px]">₹</span>} /></div>
         <div className="space-y-1.5">
           <Label>{multiDevice ? `Repair Status — ${activeDeviceLabel}` : "Repair Status"}</Label>

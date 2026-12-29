@@ -102,7 +102,7 @@ export function CustomerThread({
     <button
       onClick={() => api.setStatus(conv.id, closed ? "open" : "closed")}
       className={cn("inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold transition active:scale-95",
-        closed ? "border border-[#4361EE]/40 bg-white text-[#3347B8] hover:bg-[#F7F9FF]" : "bg-[#4361EE] text-white hover:bg-[#3B54E8]")}
+        closed ? "border border-white bg-white text-[#2B3FA8] hover:bg-[#EEF1FD]" : "border border-white/40 bg-white/15 text-white hover:bg-white/25")}
     >
       {closed ? <><RotateCcw className="h-4 w-4" /> Reopen</> : <><CheckCircle2 className="h-4 w-4" /> Close</>}
     </button>
@@ -112,18 +112,18 @@ export function CustomerThread({
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
-        <div className="flex items-center gap-3 border-b border-border/60 bg-card px-5 py-3">
+        <div className="flex items-center gap-3 px-5 py-3 bg-gradient-to-r from-[#3B54E8] to-[#6F87FF] text-white shadow-[0_4px_14px_-8px_rgba(59,84,232,0.6)]">
           <div className="relative">
             <Avatar name={conv.name} size={40} />
             <span className="absolute -bottom-0.5 -right-0.5"><ChannelBadge channel={conv.channel} size={18} /></span>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 truncate text-[15px] font-semibold">
+            <p className="flex items-center gap-2 truncate text-[15px] font-bold text-white">
               <span className="truncate">{conv.name}</span>
               <span className={cn("shrink-0 rounded px-1.5 py-px text-[10px] font-bold uppercase tracking-wide", c.bg, c.text)}>{CHANNEL_LABEL[conv.channel]}</span>
               {closed && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-slate-500">Closed</span>}
             </p>
-            <p className="flex items-center gap-3 truncate text-[12px] text-muted-foreground">
+            <p className="flex items-center gap-3 truncate text-[12px] text-white/80">
               <span className="truncate">{conv.handle}</span>
               {storeName && <span className="inline-flex shrink-0 items-center gap-1"><Store className="h-3 w-3" />{storeName}</span>}
               {conv.assigneeName && <span className="inline-flex shrink-0 items-center gap-1"><UserCheck className="h-3 w-3" />{conv.assigneeName}</span>}
@@ -131,12 +131,12 @@ export function CustomerThread({
           </div>
           {canReply && closeBtn}
           <button onClick={() => setDetails((v) => !v)} aria-pressed={details} title="Customer details" aria-label="Customer details"
-            className={cn("hidden h-9 w-9 place-items-center rounded-xl border transition xl:grid", details ? "border-[#4361EE]/40 bg-[#EEF1FD] text-[#4361EE]" : "border-border/70 text-muted-foreground hover:bg-[#F7F9FF]")}>
+            className={cn("hidden h-9 w-9 place-items-center rounded-xl border transition xl:grid", details ? "border-white bg-white text-[#2B3FA8]" : "border-white/30 bg-white/10 text-white hover:bg-white/20")}>
             <PanelRight className="h-4 w-4" />
           </button>
           {canReply && (
             <div className="relative">
-              <button onClick={() => setMenu((v) => !v)} aria-label="More actions" className="grid h-9 w-9 place-items-center rounded-xl border border-border/70 text-muted-foreground transition hover:bg-[#F7F9FF]"><MoreVertical className="h-4 w-4" /></button>
+              <button onClick={() => setMenu((v) => !v)} aria-label="More actions" className="grid h-9 w-9 place-items-center rounded-xl border border-white/30 bg-white/10 text-white transition hover:bg-white/20"><MoreVertical className="h-4 w-4" /></button>
               {menu && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
@@ -162,7 +162,7 @@ export function CustomerThread({
         </div>
 
         {/* Thread */}
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-[#F7F9FF] px-6 py-5">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-gradient-to-b from-[#EEF1FD] to-[#F7F9FF] px-6 py-5">
           <div className="mx-auto max-w-3xl space-y-3">
             {conv.messages.map((m, i) => {
               const prev = conv.messages[i - 1];
@@ -184,13 +184,13 @@ export function CustomerThread({
         </div>
 
         {/* Composer */}
-        <div className="border-t border-border/60 bg-card px-4 pb-3 pt-2.5">
+        <div className="border-t-2 border-[#D5DCFA] bg-[#EEF1FD]/60 px-4 pb-3 pt-2.5">
           {canReply ? (
             <div className="mx-auto max-w-3xl">
-              <div className="mb-2 flex gap-1 rounded-xl bg-muted/60 p-1 sm:w-fit">
+              <div className="mb-2 flex gap-1 rounded-xl bg-[#DCE3FC] p-1 sm:w-fit">
                 {([["reply", "Reply", Reply], ["note", "Internal note", StickyNote]] as const).map(([id, label, Icon]) => (
                   <button key={id} onClick={() => setMode(id)} aria-pressed={mode === id}
-                    className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1 text-[12px] font-semibold transition", mode === id ? (id === "note" ? "bg-amber-100 text-amber-800 shadow-sm" : "bg-white text-[#3347B8] shadow-sm") : "text-muted-foreground hover:text-foreground")}>
+                    className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1 text-[12px] font-semibold transition", mode === id ? (id === "note" ? "bg-amber-100 text-amber-800 shadow-sm" : "bg-white text-[#3347B8] shadow-sm") : "text-[#3347B8] hover:bg-white/60")}>
                     <Icon className="h-3.5 w-3.5" />{label}
                   </button>
                 ))}
@@ -204,8 +204,8 @@ export function CustomerThread({
                   ))}
                 </div>
               )}
-              <div className={cn("rounded-2xl border bg-white transition",
-                note ? "border-amber-300 bg-amber-50/60 focus-within:border-amber-500" : "border-border/80 focus-within:border-[#4361EE]/60 focus-within:shadow-[0_0_0_3px_rgba(67,97,238,0.10)]")}>
+              <div className={cn("overflow-hidden rounded-2xl border-2 bg-white shadow-sm transition",
+                note ? "border-amber-300 bg-amber-50/60 focus-within:border-amber-500" : "border-[#B3BFF6] focus-within:border-[#4361EE] focus-within:shadow-[0_0_0_3px_rgba(67,97,238,0.10)]")}>
                 {isEmail && !note && (
                   <div className="flex items-center gap-2 border-b border-border/50 px-3 py-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Subject</span>
@@ -236,7 +236,7 @@ export function CustomerThread({
                   )}
                   <button type="button" onClick={submit} disabled={!ready}
                     className={cn("ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold transition",
-                      ready ? (note ? "bg-amber-500 text-white hover:bg-amber-600 active:scale-95" : "bg-[#4361EE] text-white shadow-sm hover:bg-[#3B54E8] active:scale-95") : "bg-muted text-muted-foreground/50")}>
+                      ready ? (note ? "bg-amber-500 text-white hover:bg-amber-600 active:scale-95" : "bg-[#4361EE] text-white shadow-sm hover:bg-[#3B54E8] active:scale-95")   : "bg-[#DCE3FC] text-[#4361EE]/60")}>
                     {note ? <><StickyNote className="h-4 w-4" /> Add note</> : <><Send className="h-4 w-4" /> Reply</>}
                   </button>
                 </div>

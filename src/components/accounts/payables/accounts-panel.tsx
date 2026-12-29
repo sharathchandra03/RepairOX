@@ -1,6 +1,6 @@
 "use client";
 /* Pay-from accounts (bank, cash, UPI, card): balances, add / edit / deactivate, and a statement per account.
-   Balance = opening balance − supplier payments made from it + supplier refunds received into it. */
+   Balance comes from Cash & Bank (opening + customer payments, expenses, transfers, supplier payments and refunds). Full history: /accounts/cash-bank. */
 import { requireFields } from "@/lib/form-validation";
 import { useMemo, useState } from "react";
 import { Landmark, Plus } from "lucide-react";
@@ -11,14 +11,17 @@ import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
 import { usePayables } from "@/lib/payables-context";
-import { ACCOUNT_KINDS, accountBalance, payModeLabel, type FinanceAccount } from "@/lib/supplier-payables";
+import { ACCOUNT_KINDS, type FinanceAccount } from "@/lib/supplier-payables";
+import { useCashBank } from "@/lib/cash-bank-context";
+import Link from "next/link";
 import { cn, formatINR } from "@/lib/utils";
 
 type Draft = { id?: string; name: string; kind: FinanceAccount["kind"]; detail: string; openingBalance: string; active: boolean };
 const blank = (): Draft => ({ name: "", kind: "bank", detail: "", openingBalance: "", active: true });
 
 export function AccountsPanel({ canManage }: { canManage: boolean }) {
-  const { accounts, payments, refunds, saveAccount } = usePayables();
+  const { accounts, saveAccount } = usePayables();
+  const { balanceOf, transactionsOf } = useCashBank();
   const [edit, setEdit] = useState<Draft | null>(null);
   const [view, setView] = useState<FinanceAccount | null>(null);
   const [saving, setSaving] = useState(false);
@@ -27,21 +30,12 @@ export function AccountsPanel({ canManage }: { canManage: boolean }) {
     { key: "n", pct: 28, header: "Account", render: (a) => <div className="min-w-0"><p className="line-clamp-2 break-words font-semibold">{a.name}</p><p className="truncate text-[11.5px] text-muted-foreground">{a.detail}</p></div> },
     { key: "k", pct: 16, header: "Type", align: "center", render: (a) => <span className="text-muted-foreground">{ACCOUNT_KINDS.find((k) => k.value === a.kind)?.label}</span> },
     { key: "o", pct: 16, header: "Opening", align: "center", render: (a) => <span className="tabular-nums text-muted-foreground">{formatINR(a.openingBalance)}</span> },
-    { key: "b", pct: 18, header: "Balance now", align: "center", render: (a) => { const b = accountBalance(a, payments, refunds); return <span className={cn("font-bold tabular-nums", b < 0 && "text-rose-600")}>{formatINR(b)}</span>; } },
+    { key: "b", pct: 18, header: "Balance now", align: "center", render: (a) => { const b = balanceOf(a.id); return <span className={cn("font-bold tabular-nums", b < 0 && "text-rose-600")}>{formatINR(b)}</span>; } },
     { key: "s", pct: 11, header: "Status", align: "center", render: (a) => <ToneChip tone={a.active ? "success" : "neutral"} label={a.active ? "Active" : "Inactive"} /> },
     { key: "act", pct: 11, header: "Action", align: "center", render: (a) => canManage ? <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setEdit({ id: a.id, name: a.name, kind: a.kind, detail: a.detail, openingBalance: String(a.openingBalance || ""), active: a.active }); }}>Edit</Button> : null },
   ];
 
-  const statement = useMemo(() => {
-    if (!view) return [];
-    const rows = [
-      ...payments.filter((p) => p.accountId === view.id && p.status === "posted").map((p) => ({ at: p.paidAt, ref: p.id, text: `Paid ${p.vendorName} · ${payModeLabel(p.mode)}${p.reference ? ` · ${p.reference}` : ""}`, delta: -p.amount })),
-      ...refunds.filter((r) => r.accountId === view.id && r.status === "posted").map((r) => ({ at: r.receivedAt, ref: r.id, text: `Refund from ${r.vendorName}${r.reference ? ` · ${r.reference}` : ""}`, delta: r.amount })),
-    ].sort((a, b) => a.at.localeCompare(b.at));
-    let bal = view.openingBalance;
-    return rows.map((r) => ({ ...r, bal: (bal = Math.round((bal + r.delta) * 100) / 100) })).reverse();
-  }, [view, payments, refunds]);
-
+  const statement = useMemo(() => (view ? transactionsOf(view.id).filter((t) => t.status === "posted").map((t) => ({ at: t.date, ref: t.key, txn: t.txnNo, text: `${t.type}${t.party ? ` · ${t.party}` : ""}${t.mode ? ` · ${t.mode}` : ""}`, delta: t.received - t.paid, bal: t.balance })) : []), [view, transactionsOf]);
   async function save() {
     if (!edit) return;
     if (!requireFields([["Account name", !edit.name.trim()]])) return;
@@ -73,14 +67,14 @@ export function AccountsPanel({ canManage }: { canManage: boolean }) {
         )}
       </RoxCenteredForm>
 
-      <RoxCenteredForm open={!!view} onClose={() => setView(null)} icon={Landmark} width="max-w-2xl" title={view?.name ?? ""} subtitle={view ? `Balance ${formatINR(accountBalance(view, payments, refunds))} · opening ${formatINR(view.openingBalance)}` : ""}
+      <RoxCenteredForm open={!!view} onClose={() => setView(null)} icon={Landmark} width="max-w-2xl" title={view?.name ?? ""} subtitle={view ? `Balance ${formatINR(balanceOf(view.id))} · opening ${formatINR(view.openingBalance)}` : ""}
         footer={<div className="flex justify-end"><Button variant="outline" onClick={() => setView(null)}>Close</Button></div>}>
-        {statement.length === 0 ? <p className="py-6 text-center text-[13px] text-muted-foreground">No supplier payments or refunds through this account yet.</p> : (
+        {statement.length === 0 ? <p className="py-6 text-center text-[13px] text-muted-foreground">Nothing has moved through this account yet. Full history and transfers are in <Link href="/accounts/cash-bank" className="font-semibold text-[#4361EE] hover:underline">Cash &amp; Bank</Link>.</p> : (
           <ul className="divide-y divide-border text-[13px]">
             {statement.map((r) => (
               <li key={r.ref} className="flex items-center gap-3 py-2.5">
                 <span className="w-24 shrink-0 text-[12px] text-muted-foreground">{fmtDate(r.at)}</span>
-                <div className="min-w-0 flex-1"><p className="truncate font-medium">{r.text}</p><p className="text-[11.5px] text-muted-foreground">{r.ref}</p></div>
+                <div className="min-w-0 flex-1"><p className="truncate font-medium">{r.text}</p><p className="text-[11.5px] text-muted-foreground">{r.txn}</p></div>
                 <b className={cn("w-28 shrink-0 text-right tabular-nums", r.delta < 0 ? "text-rose-600" : "text-emerald-700")}>{r.delta < 0 ? "−" : "+"}{formatINR(Math.abs(r.delta))}</b>
                 <span className="w-28 shrink-0 text-right tabular-nums text-muted-foreground">{formatINR(r.bal)}</span>
               </li>

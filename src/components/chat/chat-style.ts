@@ -59,9 +59,9 @@ export const accentFor = (team: TeamKey | null): Accent => (team ? TEAM_ACCENT[t
 
 /* Priority colours: slate / amber / red, always with a text label. */
 export const PRIORITY_STYLE: Record<ChatPriority, { chipOn: string; chipOff: string; tag: string; label: string }> = {
-  normal:    { chipOn: "bg-slate-700 text-white border-slate-700",     chipOff: "text-slate-600 border-border hover:bg-slate-50",          tag: "",                                          label: "" },
-  important: { chipOn: "bg-amber-500 text-white border-amber-500",     chipOff: "text-amber-700 border-amber-200 hover:bg-amber-50",       tag: "bg-amber-100 text-amber-800 border-amber-300", label: "Important" },
-  urgent:    { chipOn: "bg-red-600 text-white border-red-600",         chipOff: "text-red-700 border-red-200 hover:bg-red-50",             tag: "bg-red-100 text-red-700 border-red-300",       label: "Urgent" },
+  normal:    { chipOn: "bg-[#4361EE] text-white border-[#4361EE] shadow-sm", chipOff: "bg-white text-[#3347B8] border-[#B3BFF6] hover:bg-[#EEF1FD]",          tag: "",                                          label: "" },
+  important: { chipOn: "bg-amber-500 text-white border-amber-500 shadow-sm", chipOff: "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100",       tag: "bg-amber-100 text-amber-800 border-amber-300", label: "Important" },
+  urgent:    { chipOn: "bg-red-600 text-white border-red-600 shadow-sm", chipOff: "bg-red-50 text-red-700 border-red-300 hover:bg-red-100",             tag: "bg-red-100 text-red-700 border-red-300",       label: "Urgent" },
 };
 
 

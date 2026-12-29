@@ -461,6 +461,12 @@ export const CAP = {
   },
   /* Purchase Returns (vendor_return v2). Granular key first, then the coarse purchasing keys so existing roles keep access.
      CAP ↔ DB lockstep: `vr_key_ok()` in migration 0138 must list the same arrays. */
+  /* Cash & Bank. CAP ↔ DB lockstep: cb_key_ok() in migration 0168 lists the same arrays. No new permission key:
+     it rides on the existing finance keys. `post` (record a customer payment / expense into the books) is DB-only. */
+  cashBank: {
+    view: ["view_financial_reports", "manage_payments"],
+    manage: ["manage_payments"],
+  },
   /* Supplier payables. CAP ↔ DB lockstep: pay_key_ok() in migration 0139 lists the same arrays. */
   payables: {
     view: ["payables_view", "payables_record", "payables_pay", "payables_void", "view_financial_reports", "manage_purchases", "manage_inventory", "manage_payments"],

@@ -19,6 +19,9 @@ import { useStore } from "@/lib/store";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { useStoreSettings } from "@/lib/store-settings";
+import { InfoHint } from "@/components/ui/info-hint";
+import { useCashBank } from "@/lib/cash-bank-context";
+import { setNextPaymentAccount } from "@/lib/cash-bank-store";
 import { formatINR, cn } from "@/lib/utils";
 import { identifierDisplayLabel } from "@/lib/identifier-detection";
 import {
@@ -116,6 +119,7 @@ export default function InvoiceDetailPage() {
   const router = useRouter();
   const { invoices, invoiceRefunds, tickets, deleteInvoice, updateInvoice } = useStore();
   const { can } = usePermissions();
+  const { accounts: cbAccounts, balanceOf: cbBalance } = useCashBank();
   // Per-action invoice capability gates (granular OR backward-compatible coarse).
   const canEditInvoice = allow(can, CAP.invoice.edit);
   const canDeleteInvoice = allow(can, CAP.invoice.delete);
@@ -217,6 +221,7 @@ export default function InvoiceDetailPage() {
   const [statusDraft, setStatusDraft] = useState<InvoiceStatus>("draft");
   const [paidDraft, setPaidDraft] = useState("");
   const [paymentModeDraft, setPaymentModeDraft] = useState("");
+  const [paymentAccountDraft, setPaymentAccountDraft] = useState("");
   const [paymentNoteDraft, setPaymentNoteDraft] = useState("");
   const [notesDraft, setNotesDraft] = useState("");
   const [termsDraft, setTermsDraft] = useState("");
@@ -235,6 +240,7 @@ export default function InvoiceDetailPage() {
     setStatusDraft(invoice.status);
     setPaidDraft(String(invoice.paidAmount));
     setPaymentModeDraft(invoice.paymentMode || "");
+    setPaymentAccountDraft("");
     setPaymentNoteDraft("");
     setShowStatusDrawer(true);
   }, [invoice]);
@@ -260,9 +266,10 @@ export default function InvoiceDetailPage() {
     if (paymentNoteDraft.trim()) {
       updates.notes = [invoice.notes, `Payment Note: ${paymentNoteDraft.trim()}`].filter(Boolean).join("\n");
     }
+    setNextPaymentAccount(paymentAccountDraft);
     updateInvoice(invoice.id, updates);
     setShowStatusDrawer(false);
-  }, [invoice, statusDraft, paidDraft, paymentModeDraft, paymentNoteDraft, updateInvoice]);
+  }, [invoice, statusDraft, paidDraft, paymentModeDraft, paymentAccountDraft, paymentNoteDraft, updateInvoice]);
 
   // ── Inline technician edit (per device) ──
   // Technician is internal attribution captured on the invoice; it is editable
@@ -1061,6 +1068,16 @@ export default function InvoiceDetailPage() {
               ]}
             />
           </div>
+          {Number(paidDraft) > invoice.paidAmount && (
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">Received in account<InfoHint>Pick the bank account or cash box this payment went into so Cash &amp; Bank stays true. Leave on Automatic: cash goes to Cash in hand, anything else shows as Unlinked until you move it.</InfoHint></label>
+              <Select
+                value={paymentAccountDraft}
+                onChange={(e: any) => setPaymentAccountDraft(e.target.value)}
+                options={[{ label: "Automatic", value: "" }, ...cbAccounts.filter((a) => a.active).map((a) => ({ label: `${a.name}  ·  ${formatINR(cbBalance(a.id))}`, value: a.id }))]}
+              />
+            </div>
+          )}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">Status</label>
             <Select

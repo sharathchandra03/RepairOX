@@ -788,7 +788,8 @@ export const navItems: NavItem[] = [
   { href: "/accounts/ledger",          label: "Daily Ledger",        icon: "BookOpen", permission: "view_financial_reports" },
   { href: "/accounts/payables",        label: "Payables (Suppliers)", icon: "Landmark", permission: ["payables_view", "view_financial_reports", "manage_purchases", "manage_payments"] },
   { href: "/accounts/receivables",     label: "Receivables (Customers)", icon: "BookOpen", permission: ["view_financial_reports", "manage_payments", "manage_invoices"] },
-  { href: "/accounts/banking",         label: "Banking & Transfers", icon: "Landmark", permission: "manage_payments" },
+  { href: "/automated-bills",          label: "Automated Bills",     icon: "Repeat", permission: "manage_invoices" },
+  { href: "/accounts/cash-bank",       label: "Cash & Bank",         icon: "Landmark", permission: ["view_financial_reports", "manage_payments"] },
   { href: "/accounts/management",      label: "Account Management",  icon: "FolderTree", permission: "manage_payments" },
 
   // Operations
@@ -865,12 +866,13 @@ export const expandableNavGroups: Record<WorkspaceId, ExpandableNavGroup[]> = {
       id: "accounts",
       label: "Accounts",
       icon: "BookOpen",
-      permission: ["manage_payments", "view_financial_reports"],
+      permission: ["manage_payments", "view_financial_reports", "manage_invoices"],
       children: [
         { href: "/accounts/ledger",          label: "Daily Ledger",        icon: "BookOpen", permission: "view_financial_reports" },
         { href: "/accounts/payables",        label: "Payables (Suppliers)", icon: "Landmark", permission: ["payables_view", "view_financial_reports", "manage_purchases", "manage_payments"] },
         { href: "/accounts/receivables",     label: "Receivables (Customers)", icon: "BookOpen", permission: ["view_financial_reports", "manage_payments", "manage_invoices"] },
-        { href: "/accounts/banking",         label: "Banking & Transfers", icon: "Landmark", permission: "manage_payments" },
+        { href: "/automated-bills",          label: "Automated Bills",     icon: "Repeat", permission: "manage_invoices" },
+        { href: "/accounts/cash-bank",       label: "Cash & Bank",         icon: "Landmark", permission: ["view_financial_reports", "manage_payments"] },
         { href: "/accounts/management",      label: "Account Management",  icon: "FolderTree", permission: "manage_payments" },
         // Payments + Expenses live under Accounts (moved out of the flat
         // ADMINISTRATION / BILLING items).

@@ -18,6 +18,7 @@ import { usePermissions } from "@/lib/permissions-context";
 import { CompanyLockScreen, LockedBanner, TrialBanner, isCompanyLocked, lockAllowsPath, useCompanyAccess } from "@/components/company/company-access";
 import { PreviewBanner } from "@/components/common/preview-banner";
 import { DemoBanner } from "@/components/common/demo-banner";
+import { cn } from "@/lib/utils";
 import { TeamChatProvider } from "@/components/chat/team-chat-context";
 import { useTeamChat } from "@/hooks/use-team-chat";
 import { OPEN_CHAT_EVENT } from "@/lib/team-chat";
@@ -275,7 +276,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="rox-page-main min-w-0 flex-1 px-4 pt-2 pb-4 sm:px-6 lg:px-8"
+          className={cn("rox-page-main min-w-0 flex-1 px-4 pt-2 pb-4 sm:px-6 lg:px-8", (pathname === "/chat" || pathname.startsWith("/chat/")) && "rox-page-bleed")}
         >
           <TeamChatProvider value={teamChat}>
             <FeatureGate pathname={pathname} getVisibilityByHref={getVisibilityByHref} router={router}>

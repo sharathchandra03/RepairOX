@@ -11,6 +11,7 @@ import {
   ClipboardCheck, Truck, Receipt, Activity, ChevronDown,
   UsersRound, BookOpen, Landmark, FolderTree, Banknote, WalletCards, ShieldCheck,
   IndianRupee, ReceiptIndianRupee, Building2, Trophy, Lightbulb, LayoutGrid, Clock, Briefcase,
+  Repeat,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/ui/logo";
@@ -28,6 +29,7 @@ export const ICONS: Record<string, React.ComponentType<{ className?: string }>> 
   Wrench, ClipboardCheck, Truck, Receipt, Activity,
   UsersRound, BookOpen, Landmark, FolderTree, Banknote, WalletCards, ShieldCheck,
   IndianRupee, ReceiptIndianRupee, Building2, Trophy, Lightbulb, LayoutGrid, Clock,
+  Repeat,
   WalkIn: WalkInIcon,
 };
 

@@ -7,6 +7,7 @@ import {
   Clock, Coffee, Play, BarChart3, Building2, User, Repeat,
 } from "lucide-react";
 import { AppLauncher } from "@/components/layout/app-launcher";
+import { RepairPriceCalculator } from "@/components/layout/repair-price-calculator";
 import { SupportMenu } from "@/components/layout/support-menu";
 import { useCompanyAccess } from "@/components/company/company-access";
 import { NotificationBell } from "@/components/layout/notification-bell";
@@ -53,6 +54,7 @@ export function Topbar({
   chatUnread: number;
 }) {
   const router = useRouter();
+  const [calcOpen, setCalcOpen] = useState(false);
   // On Shop → Assigned the header search is dedicated to Lead / Field IDs.
   const onAssigned = (usePathname() || "").startsWith("/assigned");
   const meta = WORKSPACE_MAP[activeWorkspace];
@@ -202,6 +204,7 @@ export function Topbar({
           </button>
         </Can>
 
+        <RepairPriceCalculator open={calcOpen} onClose={() => setCalcOpen(false)} />
         {/* Contact Support — vendor channels + in-app Report Bug / Share An Idea */}
         <SupportMenu />
 
@@ -229,7 +232,7 @@ export function Topbar({
         {/* Icon actions */}
         <div className="flex items-center gap-1.5">
           <NotificationBell />
-          <AppLauncher />
+          <AppLauncher onOpenCalculator={() => setCalcOpen(true)} />
         </div>
         {/* Profile menu — shows the previewed role's label while previewing,
             without touching the real admin identity. Opens account actions. */}

@@ -186,15 +186,14 @@ export function ChatWorkspace() {
 
   return (
     <div className="rox-lock-root">
-      <div className="rox-lock-grow flex min-h-[560px] overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
+      <div className="rox-lock-grow flex min-h-[560px] overflow-hidden rounded-none border-t-2 border-[#4361EE]/30 bg-card">
         {/* Left rail */}
-        <nav className="hidden w-[76px] shrink-0 flex-col items-center gap-1 border-r border-border/60 bg-[#F7F9FF] py-3 md:flex" aria-label="Chat sections">
+        <nav className="hidden w-[76px] shrink-0 flex-col items-center gap-1 border-r-2 border-[#101A66] bg-gradient-to-b from-[#1B2680] via-[#2B3FA8] to-[#3347B8] py-3 md:flex" aria-label="Chat sections">
           {([["inbox", "Inbox", MessageCircle, tabUnread.all], ["analytics", "Analytics", BarChart3, 0]] as const).map(([id, label, Icon, n]) => (
             <button key={id} onClick={() => setView(id)} aria-current={view === id}
               className={cn("relative flex w-[64px] flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-semibold transition",
-                view === id ? "bg-white text-[#3347B8] shadow-sm ring-1 ring-[#D5DCFA]" : "text-muted-foreground hover:bg-white hover:text-foreground")}>
-              {view === id && <span className="absolute -left-[6px] top-2 bottom-2 w-1 rounded-full bg-[#4361EE]" />}
-              <Icon className="h-[22px] w-[22px]" strokeWidth={1.75} />
+                view === id ? "bg-white text-[#2B3FA8] shadow-lg ring-2 ring-white/40" : "text-white/85 hover:bg-white/15 hover:text-white")}>
+                            <Icon className="h-[22px] w-[22px]" strokeWidth={1.75} />
               {label}
               {n > 0 && <span className="absolute right-1.5 top-1.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">{n > 99 ? "99+" : n}</span>}
             </button>
@@ -214,7 +213,7 @@ export function ChatWorkspace() {
           ) : (
             <>
               {/* Channel tabs + store filter */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-card px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2 rox-chat-bar px-4 py-2.5 bg-gradient-to-r from-[#1B2680] to-[#2B3FA8] text-white shadow-[0_4px_14px_-8px_rgba(27,38,128,0.7)]">
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5" role="tablist">
                   {CHANNEL_TABS.map((t) => {
                     const Icon = CHANNEL_ICON[t];
@@ -224,11 +223,11 @@ export function ChatWorkspace() {
                     return (
                       <button key={t} role="tab" aria-selected={on} onClick={() => { setTab(t); setSelected(null); }}
                         className={cn("inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold transition active:scale-95",
-                          on ? "border-[#4361EE]/50 bg-[#EEF1FD] text-[#3347B8]" : "border-border/70 bg-white text-foreground/80 hover:bg-[#F7F9FF]")}>
-                        <Icon className={cn("h-4 w-4", CHANNEL_COLOR[t].text)} />
+                          on ? "border-white bg-white text-[#2B3FA8] shadow-sm" : "border-white/25 bg-white/10 text-white hover:bg-white/20")}>
+                        <Icon className={cn("h-4 w-4", on ? CHANNEL_COLOR[t].text : "text-white")} />
                         {CHANNEL_LABEL[t]}
-                        {locked && <Lock className="h-3 w-3 text-muted-foreground" />}
-                        {n > 0 && <span className="flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#4361EE] px-1 text-[10px] font-bold text-white">{n}</span>}
+                        {locked && <Lock className={cn("h-3 w-3", on ? "text-muted-foreground" : "text-white/80")} />}
+                        {n > 0 && <span className="flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{n}</span>}
                       </button>
                     );
                   })}
@@ -241,17 +240,17 @@ export function ChatWorkspace() {
                     searchable
                     searchPlaceholder="Search stores…"
                     menuWidth="w-[220px]"
-                    className="!h-9"
+                    className="!h-9 !border-white/70 !bg-white !shadow-none"
                   />
                 </div>
               </div>
 
               <div className="flex min-h-0 flex-1">
                 {/* Conversation list */}
-                <aside className={cn("w-full shrink-0 flex-col border-r border-border/60 md:flex md:w-[340px]", mobileThread ? "hidden" : "flex")}>
-                  <div className="space-y-2.5 p-3">
+                <aside className={cn("w-full shrink-0 flex-col border-r-2 border-[#D5DCFA] md:flex md:w-[340px] bg-white", mobileThread ? "hidden" : "flex")}>
+                  <div className="space-y-2.5 bg-gradient-to-b from-[#EEF1FD] to-[#F7F9FF] p-3">
                     <div className="flex items-center gap-2">
-                      <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border/70 bg-white px-3 focus-within:border-[#4361EE]/50">
+                      <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#B3BFF6] bg-white px-3 focus-within:border-[#4361EE]">
                         <Search className="h-4 w-4 text-muted-foreground" />
                         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search conversations" className="rox-chat-input min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/60" />
                       </div>
@@ -262,7 +261,7 @@ export function ChatWorkspace() {
                     <div className="flex gap-1.5">
                       {FILTERS.map((f) => (
                         <button key={f.id} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}
-                          className={cn("rounded-lg border px-3 py-1 text-[12px] font-semibold transition", filter === f.id ? "border-[#4361EE]/50 bg-[#EEF1FD] text-[#3347B8]" : "border-border/70 bg-white text-muted-foreground hover:text-foreground")}>
+                          className={cn("rounded-lg border px-3 py-1 text-[12px] font-semibold transition", filter === f.id ? "border-[#4361EE] bg-[#4361EE] text-white shadow-sm" : "border-[#B3BFF6] bg-white text-[#3347B8] hover:bg-[#EEF1FD]")}>
                           {f.label}
                         </button>
                       ))}

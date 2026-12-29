@@ -38,6 +38,7 @@ import {
   type Allocation,
 } from "@/lib/invoice-refunds";
 import { recordTransaction as recordLedgerTransaction } from "@/lib/daily-ledger-service";
+import { clearNextPaymentAccount, postEntry as postCashBankEntry, postInvoicePaymentChange } from "@/lib/cash-bank-store";
 import {
   inventoryItems as SEED_INVENTORY, stockMovements as SEED_MOVEMENTS,
   type InventoryItem, type StockMovement, type ItemKind,
@@ -53,6 +54,12 @@ import {
 import { loadDeviceCategories, DEFAULT_CATEGORIES } from "@/lib/device-categories";
 import { type StockLayerLike } from "@/lib/inventory-costing";
 
+/** Cash & Bank: a payment on an invoice (or a change to what was paid) is posted to the books as money in / out.
+ *  Proformas are not financial documents and never post. Best-effort: the invoice itself is already saved. */
+function postInvoicePayment(inv: Invoice, prevPaid: number, newPaid: number, mode?: string) {
+  if (isProforma(inv)) return;
+  void postInvoicePaymentChange({ invoiceId: inv.id, reference: inv.reference || inv.id, customer: inv.customer, mode, prevPaid, newPaid });
+}
 /** Default device-category ids — used as a fallback bucket set for the
  *  synchronous localStorage legacy-brand migration. */
 const DEFAULT_CATEGORY_IDS = DEFAULT_CATEGORIES.map((c) => c.id);
@@ -3010,6 +3017,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // invoice this tick (not one useEffect later).
       stateRef.current = { ...stateRef.current, invoices: [saved, ...stateRef.current.invoices.filter((r_) => r_.id !== saved.id)] };
       logActivity({ module: "Invoice", action: "Invoice Created", severity: "success", entity: "Invoice", reference: saved.reference || saved.id, description: `Generated invoice for ${saved.customer}.`, meta: { Total: inr(saved.total) } });
+      postInvoicePayment(saved, 0, saved.status === "cancelled" ? 0 : saved.paidAmount ?? 0, saved.paymentMode);
       // CRITICAL: propagate the invoice's repairStatus (defaults to
       // "Repaired & Collected") back to the originating ticket's BILLED devices
       // immediately, even when the user never manually changed the invoice status.
@@ -3045,6 +3053,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // this tick (not one useEffect later). Matters in local/demo mode too.
     stateRef.current = { ...stateRef.current, invoices: [invoice, ...stateRef.current.invoices.filter((r_) => r_.id !== invoice.id)] };
     logActivity({ module: "Invoice", action: "Invoice Created", severity: "success", entity: "Invoice", reference: invoice.reference || invoice.id, description: `Generated invoice for ${invoice.customer}.`, meta: { Total: inr(invoice.total) } });
+    postInvoicePayment(invoice, 0, invoice.status === "cancelled" ? 0 : invoice.paidAmount ?? 0, invoice.paymentMode);
     await syncTicketStatusFromInvoice(invoice.ticketId, invoice.repairStatus, billedTicketDeviceIds(invoice));
     if (invoice.status === "paid") {
       await awardLoyaltyForPaidInvoice(invoice.id, invoice.customerId, invoice.reference || invoice.id, invoice.total);
@@ -3095,6 +3104,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    let persisted = true;
     if (shouldUseDb()) {
       const row: Record<string, unknown> = {};
       if ("customer" in updates) row.customer = updates.customer ?? null;
@@ -3148,6 +3158,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         error = retry.error;
       }
       if (error) {
+        persisted = false;
         console.error("[store] updateInvoice failed:", error.code, error.message);
         toast.error("Changes not saved", { description: `DB error [${error.code ?? "?"}]: ${error.message ?? "unknown"}` });
       } else if (("items" in updates || "devices" in updates) && prev) {
@@ -3158,6 +3169,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     }
     setState((s) => ({ ...s, invoices: s.invoices.map((inv) => (inv.id === id ? { ...inv, ...updates } : inv)) }));
+    // ── Cash & Bank: only the CHANGE in what was paid is posted (money in, or out when it was reduced) ──
+    if (prev && persisted && "paidAmount" in updates) postInvoicePayment(prev, prev.paidAmount ?? 0, updates.paidAmount ?? 0, updates.paymentMode ?? prev.paymentMode);
+    else clearNextPaymentAccount();
 
     // ── Invoice → Ticket status sync ──
     // The invoice's repairStatus shares the SAME status system as tickets. When
@@ -3462,6 +3476,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ledgerRefundRef.current.add(key);
       try {
         const cashOrBank: "Cash" | "Bank" = ledgerAccountFor(method);
+        void postCashBankEntry({
+          kind: "refund", direction: direction === "outflow" ? "out" : "in", amount, mode: method, party: "Customer refund", refType: "refund", refId: refundNo, refLabel: refundNo,
+          sourceKey: `refund:${refundNo}:${direction}`, remarks: direction === "outflow" ? "" : "Refund reversed",
+        });
         recordLedgerTransaction({
           date: new Date().toISOString().slice(0, 10),
           module: "Refund",

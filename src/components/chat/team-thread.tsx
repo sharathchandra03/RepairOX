@@ -70,22 +70,22 @@ export function TeamThread({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-3 border-b border-border/60 bg-card px-5 py-3">
+      <div className="flex items-center gap-3 px-5 py-3 bg-gradient-to-r from-[#3B54E8] to-[#6F87FF] text-white shadow-[0_4px_14px_-8px_rgba(59,84,232,0.6)]">
         {Icon ? (
-          <div className={cn("grid h-10 w-10 place-items-center rounded-xl", ac.tile)}><Icon className="h-5 w-5" /></div>
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/30"><Icon className="h-5 w-5" /></div>
         ) : (
           <Avatar name={title} src={person?.avatarUrl} size={40} />
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold">{title}</p>
-          <p className="truncate text-[12px] text-muted-foreground">{sub}</p>
+          <p className="truncate text-[15px] font-bold text-white">{title}</p>
+          <p className="truncate text-[12px] text-white/80">{sub}</p>
         </div>
       </div>
       <div className={cn("flex items-center gap-1.5 border-b px-5 py-1.5 text-[11px] font-semibold", ac.band)}>
         {isTeam ? <Hash className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
         {isTeam ? `${title} team channel · everyone in the team sees these messages` : `Private chat · only you and ${title} can see this`}
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto bg-[#F7F9FF] px-6 py-5">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto bg-gradient-to-b from-[#EEF1FD] to-[#F7F9FF] px-6 py-5">
         {msgs.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center px-8 text-center">
             <div className={cn("grid h-14 w-14 place-items-center rounded-2xl", ac.tile)}><MessageCircle className="h-6 w-6" /></div>
@@ -96,11 +96,11 @@ export function TeamThread({
           msgs.map((m, i) => <Bubble key={m.id} m={m} prev={msgs[i - 1]} mine={m.senderId === chat.meId} showName={isTeam} ac={ac} />)
         )}
       </div>
-      <div className="border-t border-border/60 bg-card px-4 pb-3 pt-2.5">
+      <div className="border-t-2 border-[#D5DCFA] bg-[#EEF1FD]/60 px-4 pb-3 pt-2.5">
         {canSend ? (
-          <div className={cn("rounded-2xl border bg-white transition", urgent ? "border-red-300 shadow-[0_0_0_3px_rgba(220,38,38,0.08)]" : cn("border-border/80", ac.focus))}>
-            <div className="flex items-center gap-1.5 border-b border-border/50 px-3 py-2">
-              <span className="mr-0.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <div className={cn("overflow-hidden rounded-2xl border-2 bg-white shadow-sm transition", urgent ? "border-red-300 shadow-[0_0_0_3px_rgba(220,38,38,0.08)]" : cn("border-[#B3BFF6]", ac.focus))}>
+            <div className="flex items-center gap-1.5 border-b border-[#D5DCFA] bg-gradient-to-r from-[#EEF1FD] to-white px-3 py-2">
+              <span className="mr-0.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#3347B8]">
                 <Flag className="h-3 w-3" /> Priority
               </span>
               {PRIORITIES.map((p) => (
@@ -132,7 +132,7 @@ export function TeamThread({
                 onClick={() => void submit()}
                 disabled={!ready}
                 aria-label="Send message"
-                className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl transition", ready ? cn("text-white shadow-sm hover:scale-105 active:scale-95", urgent ? "bg-red-600" : ac.send) : "bg-muted text-muted-foreground/50")}
+                className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl transition", ready ? cn("text-white shadow-sm hover:scale-105 active:scale-95", urgent ? "bg-red-600" : ac.send) : "bg-[#DCE3FC] text-[#4361EE]/60")}
               >
                 <Send className="h-4 w-4" />
               </button>

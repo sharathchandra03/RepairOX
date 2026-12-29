@@ -24,6 +24,10 @@ import { emitExpenseCreated, emitExpenseUpdated } from "@/lib/expense-accounting
 import { CURRENT_USER } from "@/lib/permissions";
 import { usePermissions } from "@/lib/permissions-context";
 import { CAP, allow } from "@/lib/capabilities";
+import { InfoHint } from "@/components/ui/info-hint";
+import { useCashBank } from "@/lib/cash-bank-context";
+import { postedEntryFor, setNextPaymentAccount } from "@/lib/cash-bank-store";
+import { formatINR } from "@/lib/utils";
 
 /* ─── Props ──────────────────────────────────────────────────────── */
 
@@ -45,6 +49,9 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
   const [category, setCategory] = React.useState("");
   const [amount, setAmount] = React.useState(0);
   const [paymentMode, setPaymentMode] = React.useState<string>("cash");
+  // Cash & Bank: which account the money left from ("" = Cash in hand for cash, otherwise Unlinked).
+  const { accounts: cbAccounts, balanceOf } = useCashBank();
+  const [accountId, setAccountId] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [vendor, setVendor] = React.useState("");
   const [employee, setEmployee] = React.useState("");
@@ -74,6 +81,7 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
       setCategory(editExpense.category);
       setAmount(editExpense.amount);
       setPaymentMode(editExpense.paymentMode);
+      setAccountId(postedEntryFor("expense", editExpense.id)?.accountId ?? "");
       setDescription(editExpense.description);
       setVendor(editExpense.vendor);
       setEmployee(editExpense.employee);
@@ -88,6 +96,7 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
       setCategory("");
       setAmount(0);
       setPaymentMode("cash");
+      setAccountId("");
       setDescription("");
       setVendor("");
       setEmployee("");
@@ -179,6 +188,7 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
 
       if (updated) {
         // Emit accounting event (handles ledger update + activity log)
+        setNextPaymentAccount(accountId);
         emitExpenseUpdated(updated, previous, accounting, actor);
         onSuccess?.(updated);
       }
@@ -201,6 +211,7 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
       const created = await addExpense(newExp);
 
       // Emit accounting event (handles ledger posting + activity log)
+      setNextPaymentAccount(accountId);
       emitExpenseCreated(created, accounting, actor);
       onSuccess?.(created);
     }
@@ -346,6 +357,16 @@ export function ExpenseModal({ open, onClose, editExpense, onSuccess }: ExpenseM
                   </div>
                 </div>
 
+                {/* Paid from (Cash & Bank) */}
+                <div className="space-y-1.5">
+                  <Label>Paid from account<InfoHint className="ml-1.5">Pick the account the money left so its balance in Cash &amp; Bank stays true. Leave on Automatic: cash comes out of Cash in hand, anything else shows as Unlinked until you move it.</InfoHint></Label>
+                  <RSelect
+                    value={accountId}
+                    onChange={setAccountId}
+                    options={[{ label: "Automatic", value: "" }, ...cbAccounts.filter((a) => a.active || a.id === accountId).map((a) => ({ label: `${a.name}  ·  ${formatINR(balanceOf(a.id))}`, value: a.id }))]}
+                    placeholder="Automatic"
+                  />
+                </div>
                 {/* Description */}
                 <div className="space-y-1.5">
                   <Label>Description *</Label>

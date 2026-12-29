@@ -27,7 +27,14 @@ export type SupplierPayment = {
   paidAt: string; poRef: string; proformaId: string; note: string; status: "posted" | "void"; voidReason: string;
   createdByName: string; createdAt: string;
 };
-export type FinanceAccount = { id: string; name: string; kind: "bank" | "cash" | "upi" | "card" | "other"; detail: string; openingBalance: number; active: boolean };
+export type FinanceAccount = {
+  id: string; name: string; kind: "bank" | "cash" | "upi" | "card" | "other"; detail: string; openingBalance: number; active: boolean;
+  /** Cash & Bank: the one "Cash in hand" box every company has. */
+  isCashInHand?: boolean;
+  /** Cash & Bank: opening balance as of this date (YYYY-MM-DD). */
+  openingDate?: string;
+  holderName?: string; accountNumber?: string; ifsc?: string; bankName?: string; branchName?: string; upiId?: string;
+};
 export const ACCOUNT_KINDS: { value: FinanceAccount["kind"]; label: string }[] = [
   { value: "bank", label: "Bank account" }, { value: "cash", label: "Cash / petty cash" }, { value: "upi", label: "UPI / wallet" }, { value: "card", label: "Card" }, { value: "other", label: "Other" },
 ];
@@ -228,8 +235,22 @@ export const rowToPayment = (r: any): SupplierPayment => ({
   createdByName: r.created_by_name ?? "", createdAt: r.created_at ?? "",
 });
 export const rowToAlloc = (r: any): Allocation => ({ id: r.id, sourceType: r.source_type, sourceId: r.source_id, billId: r.bill_id, amount: n(r.amount), createdAt: r.created_at ?? "" });
-export const rowToAccount = (r: any): FinanceAccount => ({ id: r.id, name: r.name ?? "", kind: r.kind ?? "bank", detail: r.detail ?? "", openingBalance: n(r.opening_balance), active: r.active !== false });
-export const accountToRow = (a: FinanceAccount) => ({ id: a.id, name: a.name.trim(), kind: a.kind, detail: a.detail || null, opening_balance: a.openingBalance, active: a.active, updated_at: new Date().toISOString() });
+export const rowToAccount = (r: any): FinanceAccount => ({
+  id: r.id, name: r.name ?? "", kind: r.kind ?? "bank", detail: r.detail ?? "", openingBalance: n(r.opening_balance), active: r.active !== false,
+  isCashInHand: !!r.is_cash_in_hand, openingDate: r.opening_date ?? "", holderName: r.holder_name ?? "", accountNumber: r.account_number ?? "", ifsc: r.ifsc ?? "",
+  bankName: r.bank_name ?? "", branchName: r.branch_name ?? "", upiId: r.upi_id ?? "",
+});
+/** Bank details are only written when the caller supplied them, so an older edit form (Payables → Accounts) never wipes them. */
+export const accountToRow = (a: FinanceAccount) => ({
+  id: a.id, name: a.name.trim(), kind: a.kind, detail: a.detail || null, opening_balance: a.openingBalance, active: a.active, updated_at: new Date().toISOString(),
+  ...(a.openingDate !== undefined ? { opening_date: a.openingDate || null } : {}),
+  ...(a.holderName !== undefined ? { holder_name: a.holderName || null } : {}),
+  ...(a.accountNumber !== undefined ? { account_number: a.accountNumber || null } : {}),
+  ...(a.ifsc !== undefined ? { ifsc: a.ifsc || null } : {}),
+  ...(a.bankName !== undefined ? { bank_name: a.bankName || null } : {}),
+  ...(a.branchName !== undefined ? { branch_name: a.branchName || null } : {}),
+  ...(a.upiId !== undefined ? { upi_id: a.upiId || null } : {}),
+});
 export const rowToRefund = (r: any): SupplierRefund => ({ id: r.id, vendorName: r.vendor_name ?? "", creditNoteId: r.credit_note_id ?? "", amount: n(r.amount), mode: r.mode, accountId: r.account_id ?? "", reference: r.reference ?? "", receivedAt: r.received_at ?? "", note: r.note ?? "", status: r.status ?? "posted", voidReason: r.void_reason ?? "", createdByName: r.created_by_name ?? "" });
 export const nextAccountId = (existing: { id: string }[]): string => nextSeq("FA", existing);
 export const nextRefundId = (existing: { id: string }[]): string => nextSeq("SR", existing);

@@ -2,12 +2,12 @@
 /* RepairOX — topbar App Launcher (the 3x3 dots icon).
    One-tap shortcuts to the screens staff reach for all day. Every tile is
    permission-gated, so a role only sees what it can open. Clock In / Out and
-   My Commission are Sales-Agent-only (same rule as Work Status); Clock In / Out
+   My Productivity are Sales-Agent-only (same rule as Work Status); Clock In / Out
    flips live between "Clock In" and "Clock Out" from the real work session. */
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Settings, Clock, Repeat, Banknote, Wallet, Percent, Plug, Receipt, type LucideIcon,
+  Settings, Clock, Repeat, Banknote, Wallet, Percent, Plug, Receipt, Wrench, FileText, ShoppingBag, Calculator, type LucideIcon,
 } from "lucide-react";
 import { Dropdown } from "@/components/ui/dropdown";
 import { usePermissions } from "@/lib/permissions-context";
@@ -25,16 +25,21 @@ type Tile = {
   anyOf?: PermissionKey[];
   agentOnly?: boolean;
   href?: string;
-  action?: "clock";
+  action?: "clock" | "calculator";
 };
 
 const TILES: Tile[] = [
-  { id: "store-settings", label: "Store Settings", hint: "Store configuration", icon: Settings, href: "/settings/store/configuration", anyOf: ["manage_settings"] },
+  // Ordered by how often staff reach for them: create work, take money, helpers, then admin.
+  { id: "new-ticket", label: "New Ticket", hint: "Book a new repair ticket", icon: Wrench, href: "/tickets/new", anyOf: ["create_ticket"] },
+  { id: "new-invoice", label: "New Invoice", hint: "Create an invoice", icon: FileText, href: "/invoice/create", anyOf: ["create_invoice"] },
+  { id: "pos", label: "POS", hint: "Open the point of sale", icon: ShoppingBag, href: "/pos", anyOf: ["use_pos"] },
+  { id: "calculator", label: "Price Calculator", hint: "Quote an unusual repair", icon: Calculator, action: "calculator" },
   { id: "clock", label: "Clock In / Out", hint: "Start or end your work day", icon: Clock, action: "clock", agentOnly: true },
-  { id: "shift", label: "Start Shift", hint: "Open today's Daily Ledger", icon: Repeat, href: "/accounts/ledger", anyOf: ["view_financial_reports"] },
-  { id: "transactions", label: "Transaction Log", hint: "Payments received and made", icon: Banknote, href: "/shop/payments", anyOf: ["manage_payments"] },
-  { id: "cash", label: "Cash In / Out", hint: "Deposits, withdrawals, transfers", icon: Wallet, href: "/accounts/banking", anyOf: ["manage_payments"] },
-  { id: "commission", label: "My Commission", hint: "Your earnings and targets", icon: Percent, href: "/account/productivity", agentOnly: true },
+  { id: "transactions", label: "Payments", hint: "Payments received and made", icon: Banknote, href: "/shop/payments", anyOf: ["manage_payments"] },
+  { id: "cash", label: "Cash & Bank", hint: "Cash, bank accounts, transfers", icon: Wallet, href: "/accounts/cash-bank", anyOf: ["manage_payments", "view_financial_reports"] },
+  { id: "shift", label: "Daily Ledger", hint: "Open today's Daily Ledger", icon: Repeat, href: "/accounts/ledger", anyOf: ["view_financial_reports"] },
+  { id: "productivity", label: "My Productivity", hint: "Your work sessions and activity", icon: Percent, href: "/account/productivity", agentOnly: true },
+  { id: "store-settings", label: "Store Settings", hint: "Store configuration", icon: Settings, href: "/settings/store/configuration", anyOf: ["manage_settings"] },
   { id: "integrations", label: "Integrations", hint: "WhatsApp, email, Google", icon: Plug, href: "/settings/integrations/whatsapp", anyOf: ["manage_integrations"] },
   { id: "billing", label: "Billing", hint: "Plan, usage and invoices", icon: Receipt, href: "/settings/store/billing", anyOf: CAP.account.billing as PermissionKey[] },
 ];
@@ -47,7 +52,7 @@ function GridIcon({ className }: { className?: string }) {
   );
 }
 
-export function AppLauncher() {
+export function AppLauncher({ onOpenCalculator }: { onOpenCalculator?: () => void }) {
   const router = useRouter();
   const { can } = usePermissions();
   const { status, startWork, endWork } = useWorkSession();
@@ -58,11 +63,12 @@ export function AppLauncher() {
   const tiles = useMemo(
     () =>
       TILES.filter((t) => {
+        if (t.action === "calculator" && !onOpenCalculator) return false;
         if (t.agentOnly && !isAgent) return false;
         if (t.anyOf && !t.anyOf.some((k) => can(k))) return false;
         return true;
       }),
-    [can, isAgent]
+    [can, isAgent, onOpenCalculator]
   );
 
   if (tiles.length === 0) return null;
@@ -102,6 +108,7 @@ export function AppLauncher() {
                   title={hint}
                   onClick={() => {
                     if (isClock) { void (clockedIn ? endWork() : startWork()); }
+                    else if (t.action === "calculator") onOpenCalculator?.();
                     else if (t.href) router.push(t.href);
                     close();
                   }}

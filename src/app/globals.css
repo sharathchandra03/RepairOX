@@ -1834,7 +1834,7 @@ html :where(input, textarea):where(:placeholder-shown) {
 /* A filled field gets a soft green border and a faint glow, an at-a-glance "done" cue.
    It steps aside while the field is focused / its menu is open, when it is invalid
    (rose), disabled, or inside the sidebar / topbar chrome. */
-[data-filled="true"]:not(:focus):not(:focus-within):not([aria-expanded="true"]):not([aria-invalid="true"]):not(:disabled):not(.border-rose-300):not(.border-rose-400):not(.border-rose-500):not(:is(.rox-sidebar, .rox-chrome-head) *) {
+[data-filled="true"]:not(:focus):not(:focus-within):not([aria-expanded="true"]):not([aria-invalid="true"]):not(:disabled):not(.border-rose-300):not(.border-rose-400):not(.border-rose-500):not(:is(.rox-sidebar, .rox-chrome-head, .rox-chat-bar) *) {
   border-color: hsl(var(--filled-border)) !important;
   box-shadow: 0 0 0 3px hsl(var(--filled-glow) / 0.13), 0 0 12px hsl(var(--filled-glow) / 0.2);
 }
@@ -2135,3 +2135,11 @@ input[type="number"] {
 /* For gradient-clipped text, where text-shadow would cover the gradient. */
 .rox-dot-halo-light-fx { filter: drop-shadow(0 0 4px #EEF1FE) drop-shadow(0 0 8px #EEF1FE); }
 .rox-dot-halo-blue-fx { filter: drop-shadow(0 0 4px #3B54DD) drop-shadow(0 0 8px #3B54DD); }
+
+/* Chat page runs edge to edge: no side gutters or bottom padding around the inbox. */
+.rox-page-main.rox-page-bleed {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-bottom: 0 !important;
+  padding-top: 0 !important;
+}

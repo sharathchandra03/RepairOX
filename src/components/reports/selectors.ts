@@ -243,7 +243,7 @@ export function financialHealth(full: ReportDataset, filters: ReportFilters): Me
     card("expenses", "Expenses", expensesCur, expensesPrev, "currency", "expenses", expTrend, { higherIsBetter: false, drillHref: "/expenses" }),
     card("net_revenue", "Net Revenue", netCur, netPrev, "currency", "profit", netTrend, { drillHref: "/accounts/ledger" }),
     card("cash", "Cash Collected", cashCur, cashPrev, "currency", "collection", cashTrend, { drillHref: "/accounts/ledger" }),
-    card("bank", "Bank Collected", bankCur, bankPrev, "currency", "collection", bankTrend, { drillHref: "/accounts/banking" }),
+    card("bank", "Bank Collected", bankCur, bankPrev, "currency", "collection", bankTrend, { drillHref: "/accounts/cash-bank" }),
     card("gst", "GST Collected", gstCur, gstPrev, "currency", "gst", gstTrend),
     card("gross_margin", "Gross Margin", grossCur, grossPrev, "percent", "profit", netTrend),
   ];

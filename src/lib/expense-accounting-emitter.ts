@@ -21,6 +21,7 @@ import { ledgerAccountFor } from "@/lib/payment-routing";
 import type { Expense, PaymentMode } from "./expense-store";
 import { linkLedgerEntry } from "./expense-store";
 import { logActivity } from "./activity-log";
+import { postEntry, postedEntryFor, takeNextPaymentAccount, voidBySource } from "./cash-bank-store";
 import type { NewLedgerEntry } from "./accounting-service";
 import {
   recordTransaction,
@@ -71,6 +72,8 @@ export function emitExpenseCreated(
 
   // 2b. Mirror the expense into the Daily Ledger as an outflow.
   recordExpenseInDailyLedger(expense, actor);
+  // 2c. Money out of an account in Cash & Bank (cash → Cash in hand, a chosen account, or Unlinked).
+  postExpenseToCashBank(expense);
 
   // 3. Log to Activity Trail
   logActivity({
@@ -154,6 +157,12 @@ export function emitExpenseUpdated(
     recordExpenseInDailyLedger(updatedExpense, actor);
   }
 
+  // Cash & Bank: re-post only when what the books record actually changed (amount, mode, day, account).
+  const chosenAccount = takeNextPaymentAccount();
+  const live = postedEntryFor("expense", updatedExpense.id);
+  if (!live || live.amount !== updatedExpense.amount || live.mode !== updatedExpense.paymentMode || live.date !== updatedExpense.date || (chosenAccount && live.accountId !== chosenAccount)) {
+    void (async () => { await voidBySource("expense", updatedExpense.id, "Expense edited"); postExpenseToCashBank(updatedExpense, chosenAccount || live?.accountId || ""); })();
+  }
   // Build field-level change diffs
   const changes: { field: string; from?: string; to?: string }[] = [];
   if (amountChanged) changes.push({ field: "Amount", from: formatAmount(previousExpense.amount), to: formatAmount(updatedExpense.amount) });
@@ -198,6 +207,8 @@ export function emitExpenseCancelled(
   // 1b. Remove the mirrored Daily Ledger outflow so the day balance is correct.
   const ledgerTx = getTransactionByExpenseId(expense.id);
   if (ledgerTx) removeTransaction(ledgerTx.id);
+  // 1c. And out of Cash & Bank, so the account balance is right again.
+  void voidBySource("expense", expense.id, `Expense cancelled: ${reason}`);
 
   // 2. Log to Activity Trail with reason
   logActivity({
@@ -270,6 +281,14 @@ function recordExpenseInDailyLedger(expense: Expense, actor: string): void {
   });
 }
 
+/** Record an expense as money out of an account (Cash & Bank). Best-effort, like the Daily Ledger mirror. */
+function postExpenseToCashBank(expense: Expense, accountId?: string): void {
+  void postEntry({
+    kind: "expense", direction: "out", amount: expense.amount, mode: expense.paymentMode, party: expense.vendor || expense.category,
+    refType: "expense", refId: expense.id, refLabel: expense.expenseId, remarks: expense.description, date: expense.date,
+    sourceKey: `expense:${expense.id}:${Date.now().toString(36)}`, accountId: accountId ?? takeNextPaymentAccount(),
+  });
+}
 /* ─── Helpers ────────────────────────────────────────────────────── */
 
 function formatAmount(n: number): string {

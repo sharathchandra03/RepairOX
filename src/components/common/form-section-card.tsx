@@ -41,7 +41,7 @@ export function FormSectionCard({
   const t = FORM_TONES[tone];
   return (
     <section id={id} className={cn("scroll-mt-24 relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 bg-card shadow-[0_1px_2px_rgba(20,30,80,0.05),0_12px_28px_-18px_rgba(20,30,80,0.3)]", t.box, className)}>
-      <div className={cn("flex items-center justify-between gap-2.5 border-b bg-gradient-to-r px-5 py-3", t.head)}>
+      <div className={cn("flex items-center justify-between gap-2.5 rounded-t-[14px] border-b bg-gradient-to-r px-5 py-3", t.head)}>
         <div className="flex min-w-0 items-center gap-2.5">
           <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm", t.chip)}><Icon className="h-4 w-4" /></span>
           <div className="min-w-0">

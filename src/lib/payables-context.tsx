@@ -37,6 +37,10 @@ type Ctx = {
   allocate: (sourceType: "payment" | "credit_note", sourceId: string, allocs: { billId: string; amount: number }[]) => Promise<boolean>;
   voidPayment: (id: string, reason: string) => Promise<boolean>;
   voidBill: (id: string, reason: string) => Promise<boolean>;
+  /** Re-read everything from the database (no-op locally). */
+  reload: () => Promise<void>;
+  /** Cash & Bank "Transfer all transactions": supplier payments / refunds of one account (or none = "") now name another. The database moves them in its RPC, so this only re-reads; locally it re-points them. */
+  relinkAccount: (fromId: string, toId: string) => Promise<void>;
 };
 const PayCtx = createContext<Ctx | null>(null);
 const LS_KEY = "repairox-supplier-payables";
@@ -236,10 +240,15 @@ export function PayablesProvider({ children }: { children: ReactNode }) {
     return true;
   }, [useDb, refetch]);
 
+  const relinkAccount = useCallback<Ctx["relinkAccount"]>(async (fromId, toId) => {
+    if (useDb) { await refetch(); return; }
+    setPayments((p) => p.map((x) => ((x.accountId ?? "") === fromId ? { ...x, accountId: toId } : x)));
+    setRefunds((p) => p.map((x) => ((x.accountId ?? "") === fromId ? { ...x, accountId: toId } : x)));
+  }, [useDb, refetch]);
   const value = useMemo<Ctx>(() => ({
     ready, bills, payments, allocations, accounts, refunds, getBill: (id) => bills.find((b) => b.id === id),
-    recordBill, recordPayment, allocate, voidPayment, voidBill, saveAccount, recordRefund, voidRefund,
-  }), [ready, bills, payments, allocations, accounts, refunds, recordBill, recordPayment, allocate, voidPayment, voidBill, saveAccount, recordRefund, voidRefund]);
+    recordBill, recordPayment, allocate, voidPayment, voidBill, saveAccount, recordRefund, voidRefund, reload: refetch, relinkAccount,
+  }), [ready, bills, payments, allocations, accounts, refunds, recordBill, recordPayment, allocate, voidPayment, voidBill, saveAccount, recordRefund, voidRefund, refetch, relinkAccount]);
   return <PayCtx.Provider value={value}>{children}</PayCtx.Provider>;
 }
 export function usePayables(): Ctx {

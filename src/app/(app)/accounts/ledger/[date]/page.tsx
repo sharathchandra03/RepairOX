@@ -334,7 +334,7 @@ function TransactionDrawer({ tx, onClose }: { tx: LedgerTransaction; onClose: ()
           <DetailRow label="Category">{tx.category}</DetailRow>
           <DetailRow label="Employee">{tx.employee}</DetailRow>
           <DetailRow label="Description">{tx.description}</DetailRow>
-          {tx.linkedExpenseId && <DetailRow label="Linked Expense">{tx.linkedExpenseId}</DetailRow>}
+          {tx.linkedExpenseId && <DetailRow label="Linked Expense"><Link href={`/expenses/${tx.linkedExpenseId}`} className="font-semibold text-[#4361EE] hover:underline">{tx.referenceId || tx.linkedExpenseId}</Link></DetailRow>}
           {tx.linkedInvoiceId && <DetailRow label="Linked Invoice">{tx.linkedInvoiceId}</DetailRow>}
           {tx.linkedTicketId && <DetailRow label="Linked Ticket">{tx.linkedTicketId}</DetailRow>}
         </div>
