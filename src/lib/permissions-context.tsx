@@ -1014,6 +1014,10 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       // whole directory in the background.
       setTeam((prev) => (prev.some((m) => m.id === account.id) ? prev : [...prev, account]));
       void refreshTeamFromDb();
+      // Every fresh sign-in registers a NEW device handle. A stale handle left in
+      // localStorage (revoked by another sign-in, or never cleared on expiry)
+      // would get HTTP 410 on the first heartbeat and bounce the user to /login.
+      try { if (typeof window !== "undefined") localStorage.removeItem("repairox-session-token"); } catch { /* ignore */ }
       setCurrentUserEmail(account.email);
       setPreviewRoleId(null);
       // Auto-reset demo data on every login for demo users
