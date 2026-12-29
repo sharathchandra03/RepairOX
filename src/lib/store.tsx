@@ -959,7 +959,7 @@ async function nextTicketIdFromDb(storeId?: string | null, prefix?: string | nul
  * state. Safe to run on every load: once everything is sequenced it writes
  * nothing and returns the existing mapping.
  */
-async function resequenceTicketNumbers(storeId?: string | null, prefix?: string | null, letter: string = "T"): Promise<Record<string, string>> {
+async function resequenceTicketNumbers(storeId?: string | null, prefix?: string | null, letter: string = "T", preloaded?: any[] | null): Promise<Record<string, string>> {
   const mapping: Record<string, string> = {};
   if (!supabase) return mapping;
   // STORE-AWARE: only resequence WITHIN the active store so each store keeps an
@@ -973,13 +973,21 @@ async function resequenceTicketNumbers(storeId?: string | null, prefix?: string 
   // Estimates). Renumbering all rows into one series would clobber the other
   // series' numbers and merge two independent sequences.
   const wantRecordType = letter === "E" ? "estimate" : letter === "W" ? "warranty" : "ticket";
-  const { data, error } = await supabase
-    .from("tickets")
-    .select("id, ticket_no, created_at, devices")
-    .is("deleted_at", null)
-    .eq("branch_id", storeId)
-    .order("created_at", { ascending: true });
-  if (error || !data) return mapping;
+  // Callers that just loaded this store's live tickets pass them in (newest
+  // first), which saves a full re-download of the tickets table.
+  let data: any[] | null;
+  if (preloaded) {
+    data = [...preloaded].sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));
+  } else {
+    const res = await supabase
+      .from("tickets")
+      .select("id, ticket_no, created_at, devices")
+      .is("deleted_at", null)
+      .eq("branch_id", storeId)
+      .order("created_at", { ascending: true });
+    if (res.error || !res.data) return mapping;
+    data = res.data;
+  }
 
   const rowRecordType = (r: { devices?: any }): "ticket" | "estimate" | "warranty" => {
     const d = r.devices;
@@ -1756,7 +1764,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         { data: itemReturns },
         { data: wis },
         { data: invItems },
-        { data: moves },
         { data: custs },
         { data: comps },
         { data: brds },
@@ -1767,7 +1774,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         { data: loyaltyAccts },
         { data: itemCosts },
         { data: lineCosts },
-        { data: stockLayers },
       ] = await Promise.all([
         // Transactional data → scoped to the active store (branch_id) when one
         // is selected; the full RLS-scoped set in All-Shops mode.
@@ -1781,7 +1787,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         scopeToStore(supabase.from("invoice_item_returns").select("*").order("created_at", { ascending: false })),
         scopeToStore(supabase.from("walk_ins").select("*").is("deleted_at", null).order("created_at", { ascending: false })),
         scopeToStore(supabase.from("inventory_items").select("*").is("deleted_at", null).order("created_at", { ascending: false })),
-        scopeToStore(supabase.from("stock_movements").select("*").order("created_at", { ascending: false })),
         // Customers are an organization-wide master (a customer can visit any
         // store), so they are NOT filtered by store — the Owner and store users
         // both resolve customer history through RLS + permissions.
@@ -1810,12 +1815,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // cost-free server aggregate for GP/margin). Not store-filtered (the
         // snapshot's own org/branch RLS already scopes it).
         noScope(supabase.from("invoice_line_costs").select("invoice_id, line_id, cost, cost_state, commission_amount")),
-        // Cost-carrying stock ledger layers (LEDGER-DISCONNECT) — cost-scoped,
-        // RLS yields rows ONLY to a cost-capable user AND only for visible
-        // branches. The weighted-average valuation reads these FIRST (falling
-        // back to org CP). Empty for a non-cost user. Store-scoped so an
-        // All-Shops valuation sees every visible branch's layers.
-        scopeToStore(supabase.from("inventory_stock_layers").select("item_id, qty_in, unit_cost, received_at, source")),
       ]);
 
       if (!active) return;
@@ -1869,10 +1868,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         invoiceItemReturns: (itemReturns ?? []).map(rowToItemReturn),
         walkIns: (wis ?? []).map(rowToWalkIn),
         inventory: (invItems ?? []).map(rowToInventoryItem).map(mergeInventoryCosts),
-        stockMovements: (moves ?? []).map(rowToStockMovement),
-        inventoryStockLayers: ((stockLayers ?? []) as any[]).map((l) => ({
-          item_id: l.item_id, qty_in: Number(l.qty_in ?? 0), unit_cost: Number(l.unit_cost ?? 0), received_at: l.received_at ?? undefined, source: l.source ?? undefined,
-        })),
+        // Loaded just after first paint (see the deferred block below).
+        stockMovements: [],
+        inventoryStockLayers: [],
         customers: (custs ?? []).map(rowToCustomer),
         customerGroups: (custGroups ?? []).map(rowToCustomerGroup),
         loyaltyByCustomer: Object.fromEntries(
@@ -1902,12 +1900,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // numbers into local state. Skipped in All-Shops mode (scopeStoreId null).
       // Estimates ("E" series) are resequenced independently so each store keeps
       // parallel, gap-free T-… and E-… runs that never consume each other.
+      // Stock history + cost layers are only needed by Inventory pages, so they
+      // load AFTER the app is already usable instead of blocking first paint.
+      void (async () => {
+        const [{ data: moves }, { data: stockLayers }] = await Promise.all([
+          scopeToStore(supabase.from("stock_movements").select("*").order("created_at", { ascending: false })),
+          // Cost-carrying stock ledger layers (LEDGER-DISCONNECT) — cost-scoped,
+          // RLS yields rows ONLY to a cost-capable user AND only for visible
+          // branches. Store-scoped so an All-Shops valuation sees every layer.
+          scopeToStore(supabase.from("inventory_stock_layers").select("item_id, qty_in, unit_cost, received_at, source")),
+        ]);
+        if (!active) return;
+        const loadedMoves = (moves ?? []).map(rowToStockMovement);
+        setState((s) => {
+          // Keep any rows realtime delivered while this was loading.
+          const have = new Set(s.stockMovements.map((m) => m.docNumber));
+          return {
+            ...s,
+            stockMovements: [...s.stockMovements, ...loadedMoves.filter((m: StockMovement) => !have.has(m.docNumber))],
+            inventoryStockLayers: ((stockLayers ?? []) as any[]).map((l) => ({
+              item_id: l.item_id, qty_in: Number(l.qty_in ?? 0), unit_cost: Number(l.unit_cost ?? 0), received_at: l.received_at ?? undefined, source: l.source ?? undefined,
+            })),
+          };
+        });
+      })();
       const storePrefix = ticketPrefixSep(activePrefixes.ticket);
-      const ticketNoMap = await resequenceTicketNumbers(scopeStoreId, storePrefix, "T");
-      const estimateNoMap = await resequenceTicketNumbers(scopeStoreId, storePrefix, "E");
+      // Reuse the tickets already fetched above (same store + not-deleted filter)
+      // instead of re-downloading them three times.
+      const ticketNoMap = await resequenceTicketNumbers(scopeStoreId, storePrefix, "T", tix as any[] | null);
+      const estimateNoMap = await resequenceTicketNumbers(scopeStoreId, storePrefix, "E", tix as any[] | null);
       // Warranty ("W" series) is resequenced independently too, so each store
       // keeps a parallel, gap-free W-0001… run (spec §3/§59).
-      const warrantyNoMap = await resequenceTicketNumbers(scopeStoreId, storePrefix, "W");
+      const warrantyNoMap = await resequenceTicketNumbers(scopeStoreId, storePrefix, "W", tix as any[] | null);
       const combinedNoMap = { ...ticketNoMap, ...estimateNoMap, ...warrantyNoMap };
       if (active && Object.keys(combinedNoMap).length > 0) {
         setState((s) => ({
