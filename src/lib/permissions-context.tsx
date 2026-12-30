@@ -175,6 +175,8 @@ export interface AddStaffInput {
 export interface AddStaffResult {
   ok: boolean;
   reason?: "duplicate_email" | "missing_password" | "missing_email" | "server_error" | "plan_limit";
+  /** Server-provided detail for generic failures. */
+  error?: string;
   member?: TeamMember;
 }
 
@@ -834,7 +836,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ ...input, email: input.email, createdBy: currentUser?.name }),
       });
       if (!res.ok || !res.json?.ok) {
-        return { ok: false, reason: res.json?.reason ?? "server_error" };
+        return { ok: false, reason: res.json?.reason ?? "server_error", error: res.json?.error ?? (res.json ? undefined : `Request failed (HTTP ${res.status})`) };
       }
       await refreshTeamFromDb();
       return { ok: true, member: res.json.member };

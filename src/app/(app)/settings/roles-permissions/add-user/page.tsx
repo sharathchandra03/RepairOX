@@ -164,7 +164,7 @@ function AddStaffInner() {
       else if (result.reason === "duplicate_email") setError("A staff member with this email already exists.");
       else if (result.reason === "missing_password") setError("A password is required for login access.");
       else if (result.reason === "missing_email") setError("Email is required to create a login account.");
-      else setError("Something went wrong creating the staff member. Please try again.");
+      else setError(result.error ? `Could not create the staff member: ${result.error}` : "Something went wrong creating the staff member. Please try again.");
       return;
     }
 
