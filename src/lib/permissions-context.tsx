@@ -320,16 +320,28 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   const apiFetch = useCallback(async (path: string, init: RequestInit = {}) => {
     let token: string | undefined;
     if (supabase) token = (await supabase.auth.getSession()).data.session?.access_token;
-    const res = await fetch(path, {
+    const send = (t: string | undefined) => fetch(path, {
       ...init,
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(t ? { Authorization: `Bearer ${t}` } : {}),
         ...(init.headers ?? {}),
       },
     });
+    let res = await send(token);
     let json: any = null;
     try { json = await res.json(); } catch { /* no body */ }
+    // A stored access token can be stale (expired while the tab slept, or the
+    // session was ended elsewhere). Refresh once and retry before failing.
+    if (res.status === 401 && supabase && token) {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      const fresh = refreshed.session?.access_token;
+      if (fresh && fresh !== token) {
+        res = await send(fresh);
+        json = null;
+        try { json = await res.json(); } catch { /* no body */ }
+      }
+    }
     return { ok: res.ok, status: res.status, json };
   }, []);
 
@@ -1008,9 +1020,9 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
         loadAccessFromDb(),
       ]);
       const account = rows && rows[0] ? rowToStaff(rows[0] as StaffRow) : null;
-      if (!account) { await supabase.auth.signOut(); return { ok: false, reason: "not_found" }; }
-      if (!account.loginEnabled) { await supabase.auth.signOut(); return { ok: false, reason: "login_disabled" }; }
-      if (account.status === "suspended") { await supabase.auth.signOut(); return { ok: false, reason: "suspended" }; }
+      if (!account) { await supabase.auth.signOut({ scope: "local" }); return { ok: false, reason: "not_found" }; }
+      if (!account.loginEnabled) { await supabase.auth.signOut({ scope: "local" }); return { ok: false, reason: "login_disabled" }; }
+      if (account.status === "suspended") { await supabase.auth.signOut({ scope: "local" }); return { ok: false, reason: "suspended" }; }
       // Don't block the redirect on the full team fetch: seed the signed-in
       // account right away (so currentUser resolves instantly) and refresh the
       // whole directory in the background.
@@ -1055,7 +1067,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     // A new sign-in on this device must register a fresh session handle.
     try { if (typeof window !== "undefined") localStorage.removeItem("repairox-session-token"); } catch { /* ignore */ }
-    if (isSupabaseConfigured && supabase) supabase.auth.signOut();
+    if (isSupabaseConfigured && supabase) supabase.auth.signOut({ scope: "local" });
     setCurrentUserEmail(null);
     setPreviewRoleId(null);
   }, []);
