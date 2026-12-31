@@ -103,13 +103,13 @@ export function executiveSummary(full: ReportDataset, filters: ReportFilters): M
       drillHref: "/invoice",
     }),
     card("outstanding", "Outstanding", outstanding, outstandingPrev, "currency", "pending", outstandingTrend, {
-      hint: "Billed minus collected", drillHref: "/shop/payments", higherIsBetter: false,
+      hint: "Billed minus collected", drillHref: "/accounts/receivables", higherIsBetter: false,
     }),
     card("profit", "Profit", profit, profitPrev, "currency", "profit", profitTrend, {
       hint: "Collected minus expenses", drillHref: "/accounts/ledger",
     }),
     card("collection_rate", "Collection Rate", collectionRate, collectionRatePrev, "percent", "collection", revenueTrend, {
-      hint: "Collected ÷ billed", drillHref: "/shop/payments",
+      hint: "Collected ÷ billed", drillHref: "/accounts/receivables",
     }),
   ];
 }

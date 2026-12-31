@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, typ
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { usePermissions } from "@/lib/permissions-context";
 import { usePayables } from "@/lib/payables-context";
+import { useStoreContext } from "@/lib/store-context";
 import { CAP, allow } from "@/lib/capabilities";
 import { toast } from "@/components/ui/toaster";
 import {
@@ -17,12 +18,19 @@ import {
 import {
   adjustMoney, configureCashBank, ensureCashAccount, moveAllEntries, transferMoney, useAccountEntries, voidEntry,
 } from "@/lib/cash-bank-store";
-import type { FinanceAccount } from "@/lib/supplier-payables";
+import type { FinanceAccount, SupplierPayment, SupplierRefund } from "@/lib/supplier-payables";
 
 type Ctx = {
   ready: boolean;
   canView: boolean; canManage: boolean;
+  /** Add / edit / deactivate accounts. Off for store-limited users, whose figures exclude the company's opening balances. */
+  canEditAccounts: boolean;
   entries: AccountEntry[];
+  /** Supplier payments / refunds the user may see (the books' own copies; store-limited users only see their stores'). */
+  bookPayments: SupplierPayment[]; bookRefunds: SupplierRefund[];
+  /** True when the user may only see their own stores' money: balances then count movements of those stores only (the
+   *  company's opening balances are not split by store). */
+  restricted: boolean;
   /** Cash in hand first, then every other account (inactive ones included, flagged by `active`). */
   accounts: FinanceAccount[];
   cashAccounts: FinanceAccount[];
@@ -33,8 +41,8 @@ type Ctx = {
   transactionsOf: (accountId: string) => ReturnType<typeof accountTransactions>;
   saveBankAccount: (d: BankDraft, existing?: FinanceAccount) => Promise<FinanceAccount | null>;
   setAccountActive: (a: FinanceAccount, active: boolean) => Promise<boolean>;
-  transfer: (o: { fromId: string; toId: string; amount: number; date: string; remarks: string }) => Promise<boolean>;
-  adjust: (o: { accountId: string; op: "add" | "reduce"; amount: number; date: string; remarks: string }) => Promise<boolean>;
+  transfer: (o: { fromId: string; toId: string; amount: number; date: string; remarks: string; storeId?: string }) => Promise<boolean>;
+  adjust: (o: { accountId: string; op: "add" | "reduce"; amount: number; date: string; remarks: string; storeId?: string; category?: string }) => Promise<boolean>;
   voidManual: (id: string, reason: string) => Promise<boolean>;
   moveAll: (fromId: string, toId: string) => Promise<boolean>;
 };
@@ -43,14 +51,24 @@ const CashBankCtx = createContext<Ctx | null>(null);
 /** Keeps the entry store pointed at the right mode / user, and makes sure the company has its Cash in hand row. */
 export function CashBankProvider({ children }: { children: ReactNode }) {
   const { currentUser, isDemoMode, can } = usePermissions();
-  const { ready, accounts, payments, refunds, saveAccount, reload, relinkAccount } = usePayables();
+  const { ready, accounts: rawAccounts, payments: rawPayments, refunds: rawRefunds, saveAccount, reload, relinkAccount } = usePayables();
+  const { stores, activeStoreId, canCrossBranch, ready: storesReady } = useStoreContext();
   const useDb = isSupabaseConfigured && !!supabase && !isDemoMode && !!currentUser;
-  const entries = useAccountEntries();
+  const allEntries = useAccountEntries();
+  // A user without multi-store access sees only the stores they work in (the database enforces the same for entries).
+  const restricted = useDb && storesReady && !canCrossBranch;
+  const storeIds = useMemo(() => new Set(stores.map((s) => s.id)), [stores]);
+  const inScope = useCallback((id?: string) => !restricted || (!!id && storeIds.has(id)), [restricted, storeIds]);
+  const entries = useMemo(() => allEntries.filter((e) => inScope(e.storeId)), [allEntries, inScope]);
+  const payments = useMemo(() => rawPayments.filter((p) => inScope(p.storeId)), [rawPayments, inScope]);
+  const refunds = useMemo(() => rawRefunds.filter((r) => inScope(r.storeId)), [rawRefunds, inScope]);
+  const accounts = useMemo(() => (restricted ? rawAccounts.map((a) => ({ ...a, openingBalance: 0 })) : rawAccounts), [restricted, rawAccounts]);
   const canView = allow(can, CAP.cashBank.view);
   const canManage = allow(can, CAP.cashBank.manage);
   const who = currentUser?.name ?? "";
   const userKey = currentUser?.id ?? "";
-  useEffect(() => { configureCashBank({ useDb, actor: who, userKey }); }, [useDb, who, userKey]);
+  const homeStore = activeStoreId ?? stores[0]?.id ?? "";
+  useEffect(() => { configureCashBank({ useDb, actor: who, userKey, storeId: homeStore }); }, [useDb, who, userKey, homeStore]);
 
   const ensuring = useRef(false);
   useEffect(() => {
@@ -102,9 +120,9 @@ export function CashBankProvider({ children }: { children: ReactNode }) {
   }, [relinkAccount]);
 
   const value = useMemo<Ctx>(() => ({
-    ready, canView, canManage, entries, accounts: all, cashAccounts: all.filter(isCashAccount).sort((a, b) => Number(!!b.isCashInHand) - Number(!!a.isCashInHand)),
+    ready, canView, canManage, canEditAccounts: canManage && !restricted, entries, bookPayments: payments, bookRefunds: refunds, restricted, accounts: all, cashAccounts: all.filter(isCashAccount).sort((a, b) => Number(!!b.isCashInHand) - Number(!!a.isCashInHand)),
     bankAccounts: all.filter((a) => !isCashAccount(a)), balanceOf, unlinked, total, transactionsOf, saveBankAccount, setAccountActive, transfer, adjust, voidManual: voidEntry, moveAll,
-  }), [ready, canView, canManage, entries, all, balanceOf, unlinked, total, transactionsOf, saveBankAccount, setAccountActive, transfer, adjust, moveAll]);
+  }), [ready, canView, canManage, entries, all, balanceOf, unlinked, total, transactionsOf, saveBankAccount, setAccountActive, transfer, adjust, moveAll, payments, refunds, restricted]);
   return <CashBankCtx.Provider value={value}>{children}</CashBankCtx.Provider>;
 }
 

@@ -5,6 +5,7 @@ import { hasCompanyKeys } from "@/lib/tenancy-server";
 import { rowToStaff } from "@/lib/staff-map";
 import { normalizeEmail } from "@/lib/auth";
 import { resolveBranchId } from "@/lib/tenant";
+import { hrColumnsFromBody } from "@/lib/hr-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -102,7 +103,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     }
   }
 
-  const update: Record<string, unknown> = {};
+  const hr = hrColumnsFromBody(body ?? {});
+  if (!hr.ok) return NextResponse.json({ ok: false, reason: "invalid_hr", error: hr.error }, { status: 400 });
+  const update: Record<string, unknown> = { ...hr.cols };
   if (body.name !== undefined) update.name = String(body.name).trim();
   if (body.phone !== undefined) update.phone = body.phone || null;
   if (body.email !== undefined) update.email = body.email ? normalizeEmail(body.email) : null;
@@ -180,6 +183,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const { data: updated, error: updErr } = await admin
     .from("staff").update(update).eq("id", params.id).eq("organization_id", guard.orgId).select("*").single();
   if (updErr || !updated) {
+    if (/staff_employee_code_uq/i.test(updErr?.message ?? "")) return NextResponse.json({ ok: false, reason: "duplicate_code", error: "That employee code is already used." }, { status: 409 });
     return NextResponse.json({ ok: false, error: updErr?.message ?? "Update failed." }, { status: 400 });
   }
 

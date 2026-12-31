@@ -9,16 +9,18 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowLeftRight, Download, Landmark, Pencil, Plus, Power, Scale, Wallet } from "lucide-react";
+import { Select } from "@/components/ui/input";
 import { NoPermission } from "@/components/common/no-permission";
 import { TableSearch } from "@/components/common/table-utility-bar";
 import { AccountForm, AdjustForm, MoveAllForm, TransferForm, VoidForm } from "@/components/cash-bank/forms";
-import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
+import { ToneChip } from "@/components/inventory/doc-ui";
 import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
 import { useInvDateFilter } from "@/components/inventory/inv-date-strip";
 import { InvPageHeader } from "@/components/inventory/inv-ui";
 import { Button } from "@/components/ui/button";
 import { downloadXLSX } from "@/lib/csv-utils";
 import { useCashBank } from "@/lib/cash-bank-context";
+import { useStoreContext } from "@/lib/store-context";
 import { UNLINKED_ID, accountSubtitle, isManualKind, txnTotals } from "@/lib/cash-bank";
 import type { FinanceAccount } from "@/lib/supplier-payables";
 import { cn, formatINR } from "@/lib/utils";
@@ -35,9 +37,14 @@ const TYPE_TONE = (t: Row): "success" | "danger" | "info" | "violet" | "warning"
 
 export default function CashBankPage() {
   const cb = useCashBank();
-  const { accounts, cashAccounts, bankAccounts, balanceOf, unlinked, total, transactionsOf, setAccountActive, ready, canView, canManage } = cb;
+  const { accounts, cashAccounts, bankAccounts, balanceOf, unlinked, total, transactionsOf, setAccountActive, ready, canView, canManage, canEditAccounts } = cb;
   const [selected, setSelected] = useState<string>("");
   const [query, setQuery] = useState("");
+  const [storeFilter, setStoreFilter] = useState("");
+  const { stores, getStore } = useStoreContext();
+  const liveStores = useMemo(() => stores.filter((s) => s.isActive), [stores]);
+  const storeName = (id: string) => (id ? getStore(id)?.name ?? "" : "");
+  const storeOptions = useMemo(() => [{ label: "All stores", value: "" }, ...liveStores.map((s) => ({ label: s.name, value: s.id }))], [liveStores]);
   const dateF = useInvDateFilter();
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -53,7 +60,8 @@ export default function CashBankPage() {
   const account = selId === UNLINKED_ID ? null : accounts.find((a) => a.id === selId) ?? null;
   const all = useMemo(() => transactionsOf(selId), [transactionsOf, selId]);
   const q = query.trim().toLowerCase();
-  const rows = useMemo(() => all.filter((t) => dateF.matches(`${t.date}T12:00:00`) && (!q || [t.type, t.txnNo, t.party, t.mode, t.remarks].join(" ").toLowerCase().includes(q))), [all, dateF, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showStore = liveStores.length > 1 || all.some((t) => t.storeId);
+  const rows = useMemo(() => all.filter((t) => dateF.matches(`${t.date}T12:00:00`) && (!storeFilter || t.storeId === storeFilter) && (!q || [t.type, t.txnNo, t.party, t.mode, t.remarks, t.category, storeName(t.storeId)].join(" ").toLowerCase().includes(q))), [all, dateF, q, storeFilter, getStore]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = txnTotals(rows);
   const selBalance = selId === UNLINKED_ID ? unlinked.balance : balanceOf(selId);
   const inactive = bankAccounts.filter((a) => !a.active);
@@ -63,31 +71,41 @@ export default function CashBankPage() {
   const link = (t: Row) => {
     const e = t.entry;
     if (e?.refType === "invoice" && e.refId) return <Link href={`/invoice/${e.refId}`} onClick={(ev) => ev.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{t.txnNo}</Link>;
+    if (e?.refType === "employee" && e.refId) return <Link href={`/employees/ledger/${e.refId}`} onClick={(ev) => ev.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{t.txnNo}</Link>;
     if (e?.refType === "expense") return <Link href={e.refId ? `/expenses/${e.refId}` : "/expenses"} onClick={(ev) => ev.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{t.txnNo}</Link>;
     if (t.source !== "entry") return <Link href="/accounts/payables?tab=payments" onClick={(ev) => ev.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{t.txnNo}</Link>;
     return <span className="font-semibold">{t.txnNo}</span>;
   };
   const money = (v: number, tone: "in" | "out") => v ? <span className={cn("font-bold tabular-nums", tone === "in" ? "text-emerald-700" : "text-rose-600")}>{formatINR(v)}</span> : <span className="text-muted-foreground">—</span>;
+  const void_ = (t: Row, cls: string) => (t.status === "void" ? cls : "");
+  const pill = (label: string, cls: string) => <span title={label} className={cn("inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ring-1 ring-inset", cls)}><span className="truncate">{label}</span></span>;
   const cols: InvColumn<Row>[] = [
-    { key: "d", pct: 10, header: "Date", align: "center", render: (t) => <span className={cn("whitespace-nowrap text-muted-foreground", t.status === "void" && "line-through")}>{fmtDate(`${t.date}T12:00:00`)}</span> },
-    { key: "t", pct: 13, header: "Type", align: "center", render: (t) => <ToneChip tone={t.status === "void" ? "neutral" : TYPE_TONE(t)} label={t.status === "void" ? `${t.type} · void` : t.type} /> },
-    { key: "n", pct: 10, header: "Txn no.", align: "center", render: (t) => <span className={cn(t.status === "void" && "line-through opacity-60")}>{link(t)}</span> },
-    { key: "p", pct: 16, header: "Party", align: "center", render: (t) => (
-      <div className={cn("min-w-0", t.status === "void" && "opacity-60")}>
-        <p className={cn("truncate font-medium", t.status === "void" && "line-through")}>{t.party || "—"}</p>
-        {(t.remarks || t.voidReason) && <p className="truncate text-[11.5px] text-amber-700" title={t.status === "void" ? `Void: ${t.voidReason}` : t.remarks}>{t.status === "void" ? `Void: ${t.voidReason}` : t.remarks}</p>}
+    { key: "d", pct: 10, header: "Date", align: "center", render: (t) => { const d = new Date(`${t.date}T12:00:00`); return <span className={cn("block whitespace-nowrap leading-tight text-muted-foreground", void_(t, "line-through"))}>{d.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}<span className="block text-[11.5px]">{d.getFullYear()}</span></span>; } },
+    { key: "t", pct: 15, header: "Type · Txn no.", align: "center", render: (t) => (
+      <div className="flex flex-col items-center gap-1">
+        <div className="w-full max-w-[128px]"><ToneChip tone={t.status === "void" ? "neutral" : TYPE_TONE(t)} label={t.type} /></div>
+        <span className={cn("whitespace-nowrap text-[12.5px]", void_(t, "line-through opacity-60"))}>{link(t)}</span>
+        {canManage && t.status === "posted" && t.entry && isManualKind(t.entry.kind) && <button className="text-[11.5px] font-semibold text-rose-600 hover:underline" onClick={(e) => { e.stopPropagation(); setVoidFor(t); }}>Void</button>}
       </div>) },
-    { key: "m", pct: 8, header: "Mode", align: "center", render: (t) => <span className="text-muted-foreground">{t.mode || "—"}</span> },
-    { key: "pd", pct: 12, header: "Paid", align: "center", render: (t) => <span className={cn(t.status === "void" && "line-through opacity-50")}>{money(t.paid, "out")}</span> },
-    { key: "rc", pct: 12, header: "Received", align: "center", render: (t) => <span className={cn(t.status === "void" && "line-through opacity-50")}>{money(t.received, "in")}</span> },
-    { key: "b", pct: 14, header: "Balance", align: "center", render: (t) => <span className={cn("font-bold tabular-nums", t.balance < 0 && "text-rose-600")}>{formatINR(t.balance)}</span> },
-    { key: "a", pct: 5, header: "", align: "center", render: (t) => canManage && t.status === "posted" && t.entry && isManualKind(t.entry.kind) ? <button className="text-[12px] font-semibold text-rose-600 hover:underline" onClick={(e) => { e.stopPropagation(); setVoidFor(t); }}>Void</button> : null },
+    { key: "p", pct: 19, header: "Party", align: "center", render: (t) => (
+      <div className={cn("min-w-0", t.status === "void" && "opacity-60")}>
+        <p className={cn("truncate font-medium", void_(t, "line-through"))} title={t.party}>{t.party || "—"}</p>
+        {(t.remarks || t.voidReason) && <p className="truncate text-[11.5px] text-amber-700" title={t.status === "void" ? `Void: ${t.voidReason}` : t.remarks}>{t.status === "void" ? `Void: ${t.voidReason}` : t.remarks}</p>}
+        {t.mode && <p className="truncate text-[11.5px] text-muted-foreground">{t.mode}</p>}
+      </div>) },
+    { key: "s", pct: 15, header: showStore ? "Store · Category" : "Category", align: "center", render: (t) => (
+      <div className="flex min-w-0 flex-col items-center gap-1">
+        {showStore && (storeName(t.storeId) ? pill(storeName(t.storeId), "bg-[#EEF1FD] text-[#3347B8] ring-[#4361EE]/20") : <span className="text-muted-foreground">—</span>)}
+        {t.category ? pill(t.category, "bg-violet-50 text-violet-700 ring-violet-200") : !showStore && <span className="text-muted-foreground">—</span>}
+      </div>) },
+    { key: "pd", pct: 13, header: "Paid", align: "center", render: (t) => <span className={cn("whitespace-nowrap", void_(t, "line-through opacity-50"))}>{money(t.paid, "out")}</span> },
+    { key: "rc", pct: 13, header: "Received", align: "center", render: (t) => <span className={cn("whitespace-nowrap", void_(t, "line-through opacity-50"))}>{money(t.received, "in")}</span> },
+    { key: "b", pct: 15, header: "Balance", align: "center", render: (t) => <span className={cn("whitespace-nowrap font-bold tabular-nums", t.balance < 0 && "text-rose-600")}>{formatINR(t.balance)}</span> },
   ];
-
   async function exportXlsx() {
     const name = account?.name ?? "Unlinked transactions";
-    await downloadXLSX(`Cash-Bank-${name.replace(/[^\w]+/g, "-")}`, ["Date", "Type", "Txn no.", "Party", "Mode", "Paid", "Received", "Balance", "Remarks", "Status"],
-      rows.map((t) => [t.date, t.type, t.txnNo, t.party, t.mode, t.paid || "", t.received || "", t.balance, t.remarks, t.status === "void" ? `Void: ${t.voidReason}` : "Posted"]), name);
+    await downloadXLSX(`Cash-Bank-${name.replace(/[^\w]+/g, "-")}`, ["Date", "Type", "Txn no.", "Party", "Store", "Category", "Mode", "Paid", "Received", "Balance", "Remarks", "Status"],
+      rows.map((t) => [t.date, t.type, t.txnNo, t.party, storeName(t.storeId), t.category, t.mode, t.paid || "", t.received || "", t.balance, t.remarks, t.status === "void" ? `Void: ${t.voidReason}` : "Posted"]), name);
   }
 
   if (!canView) return <NoPermission title="Cash & Bank" subtitle="Ask an administrator for the View Financial Reports permission." />;
@@ -122,12 +140,12 @@ export default function CashBankPage() {
         actions={canManage ? <>
           <Button variant="outline" className="gap-2" onClick={() => setAdjustOpen(true)}><Scale className="h-4 w-4" />Add / reduce money</Button>
           <Button variant="outline" className="gap-2" onClick={() => setTransferOpen(true)}><ArrowLeftRight className="h-4 w-4" />Transfer money</Button>
-          <Button className="gap-2" onClick={() => { onCreated.current = null; setEditing(null); setAccountOpen(true); }}><Plus className="h-4 w-4" />Add new account</Button>
+          {canEditAccounts && <Button className="gap-2" onClick={() => { onCreated.current = null; setEditing(null); setAccountOpen(true); }}><Plus className="h-4 w-4" />Add new account</Button>}
         </> : undefined} />
 
       <div className="rox-lock-fill gap-4 lg:!flex-row">
         {/* ── Accounts ── */}
-        <aside className="flex min-h-0 w-full flex-col overflow-hidden border-2 border-zinc-300 bg-card shadow-card lg:w-[360px] lg:shrink-0">
+        <aside className="flex min-h-0 w-full flex-col overflow-hidden border-2 border-zinc-300 bg-card shadow-card lg:w-[330px] lg:shrink-0">
           <div className="flex h-[84px] shrink-0 flex-col justify-center border-b-2 border-zinc-300 bg-[#EEF1FD] px-4">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Total balance</span>
             <span title={formatINR(total)} className={cn("font-display mt-1 whitespace-nowrap text-[1.55rem] font-extrabold leading-none tabular-nums", total < 0 && "text-rose-600")}>{formatINR(total)}</span>
@@ -135,10 +153,10 @@ export default function CashBankPage() {
           <div className="min-h-0 flex-1 overflow-y-auto rox-grid-scroll">
             {sectionLabel("Cash")}
             <div className="divide-y divide-zinc-200">{activeCash.map(accountRow)}</div>
-            {sectionLabel("Bank accounts", canManage ? <button type="button" onClick={() => { onCreated.current = null; setEditing(null); setAccountOpen(true); }} className="text-[12px] font-bold text-[#4361EE] hover:underline">+ Add new bank</button> : undefined)}
+            {sectionLabel("Bank accounts", canEditAccounts ? <button type="button" onClick={() => { onCreated.current = null; setEditing(null); setAccountOpen(true); }} className="text-[12px] font-bold text-[#4361EE] hover:underline">+ Add new bank</button> : undefined)}
             {activeBanks.length === 0 && unlinked.count === 0 && (
               <div className="px-4 py-6 text-center text-[13px] text-muted-foreground">
-                No bank accounts yet.{canManage && <> <button type="button" className="font-semibold text-[#4361EE] hover:underline" onClick={() => { onCreated.current = null; setEditing(null); setAccountOpen(true); }}>Add your first one</button> so payments say where the money went.</>}
+                No bank accounts yet.{canEditAccounts && <> <button type="button" className="font-semibold text-[#4361EE] hover:underline" onClick={() => { onCreated.current = null; setEditing(null); setAccountOpen(true); }}>Add your first one</button> so payments say where the money went.</>}
               </div>
             )}
             <div className="divide-y divide-zinc-200">
@@ -172,12 +190,11 @@ export default function CashBankPage() {
                 {account?.upiId && ` · ${account.upiId}`}{account?.ifsc && ` · ${account.ifsc}`}
               </p>
             </div>
-            <div className="shrink-0 border-l-2 border-zinc-300 pl-4 text-right">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Balance</p>
-              <p title={formatINR(selBalance)} className={cn("font-display mt-1 whitespace-nowrap text-[1.55rem] font-extrabold leading-none tabular-nums", selBalance < 0 && "text-rose-600")}>{formatINR(selBalance)}</p>
+            <div className="shrink-0 text-right" title="Balance">
+              <p title={formatINR(selBalance)} className={cn("font-display whitespace-nowrap text-[1.55rem] font-extrabold leading-none tabular-nums", selBalance < 0 && "text-rose-600")}>{formatINR(selBalance)}</p>
             </div>
-            {canManage && account && (
-              <div className="flex shrink-0 items-center gap-2">
+            {canEditAccounts && account && (
+              <div className="flex shrink-0 items-center gap-2 self-stretch border-l-2 border-zinc-300 pl-4">
                 <Button size="sm" variant="outline" className="gap-1.5 bg-card" onClick={() => { setEditing(account); setAccountOpen(true); }}><Pencil className="h-3.5 w-3.5" />Edit</Button>
                 {!account.isCashInHand && <Button size="sm" variant="outline" className="gap-1.5 bg-card" onClick={() => setAccountActive(account, !account.active)}><Power className="h-3.5 w-3.5" />{account.active ? "Deactivate" : "Activate"}</Button>}
               </div>
@@ -186,7 +203,8 @@ export default function CashBankPage() {
           {/* One row that never wraps: the date strip takes the free space (and scrolls inside its own frame), the rest keeps a fixed size. */}
           <div className="mb-3 flex shrink-0 flex-nowrap items-center gap-2">
             <div className="min-w-0 flex-1">{dateF.strip}</div>
-            <TableSearch value={query} onChange={setQuery} className="w-52 shrink-0" placeholder="Search…" animatedPrefix="Search by " animatedWords={["party", "txn no.", "mode", "remarks"]} />
+            {liveStores.length > 1 && <Select className="h-[34px] w-36 shrink-0" value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)} options={storeOptions} placeholder="All stores" />}
+            <TableSearch value={query} onChange={setQuery} className="w-48 shrink-0" placeholder="Search…" animatedPrefix="Search by " animatedWords={["party", "txn no.", "category", "store"]} />
             {canManage && all.some((t) => t.status === "posted") && (
               <Button size="sm" variant="outline" className="h-9 w-9 shrink-0 p-0" title="Transfer all transactions to another account" aria-label="Transfer all transactions" onClick={() => setMoveOpen(true)}><ArrowLeftRight className="h-4 w-4" /></Button>
             )}
@@ -197,7 +215,7 @@ export default function CashBankPage() {
             <div className="py-2"><p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Paid</p><p className="whitespace-nowrap px-2 font-bold tabular-nums text-rose-600">{formatINR(totals.paid)}</p></div>
             <div className="py-2"><p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Net in this view</p><p className={cn("whitespace-nowrap px-2 font-bold tabular-nums", totals.received - totals.paid < 0 && "text-rose-600")}>{formatINR(totals.received - totals.paid)}</p></div>
           </div>
-          <InvTable fill minWidth={980} columns={cols} rows={rows} rowKey={(t) => t.key} itemLabel="transaction" resetKey={`${selId}${query}${dateF.key}`}
+          <InvTable fill minWidth={840} columns={cols} rows={rows} rowKey={(t) => t.key} itemLabel="transaction" resetKey={`${selId}${query}${dateF.key}${storeFilter}`}
             emptyTitle={ready ? "No transactions here" : "Loading…"}
             emptyHint={selId === UNLINKED_ID ? "Nothing is waiting to be linked." : "Payments, expenses, transfers and supplier payments for this account appear here."} />
         </section>

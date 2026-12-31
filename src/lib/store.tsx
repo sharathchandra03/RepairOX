@@ -58,7 +58,7 @@ import { type StockLayerLike } from "@/lib/inventory-costing";
  *  Proformas are not financial documents and never post. Best-effort: the invoice itself is already saved. */
 function postInvoicePayment(inv: Invoice, prevPaid: number, newPaid: number, mode?: string) {
   if (isProforma(inv)) return;
-  void postInvoicePaymentChange({ invoiceId: inv.id, reference: inv.reference || inv.id, customer: inv.customer, mode, prevPaid, newPaid });
+  void postInvoicePaymentChange({ invoiceId: inv.id, reference: inv.reference || inv.id, customer: inv.customer, mode, prevPaid, newPaid, storeId: inv.branchId ?? undefined });
 }
 /** Default device-category ids — used as a fallback bucket set for the
  *  synchronous localStorage legacy-brand migration. */

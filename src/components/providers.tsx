@@ -17,6 +17,7 @@ import { TicketFieldOptionsProvider } from "@/lib/ticket-field-options";
 import { InventoryOpsProvider } from "@/lib/inventory-ops-context";
 import { PayablesProvider } from "@/lib/payables-context";
 import { CashBankProvider } from "@/lib/cash-bank-context";
+import { EmployeeLedgerProvider } from "@/lib/employee-ledger";
 import { AccountingProvider } from "@/lib/accounting-service";
 import { DisplayIdRegistry } from "@/lib/display-id";
 import { Toaster } from "@/components/ui/toaster";
@@ -73,7 +74,7 @@ export function Providers({ children }: { children: ReactNode }) {
                   <LeadsProvider>
                     <DealsProvider>
                       <QuotationsProvider>
-                        <FieldProvider><InventoryOpsProvider><PayablesProvider><CashBankProvider><DisplayIdRegistry />{children}</CashBankProvider></PayablesProvider></InventoryOpsProvider></FieldProvider>
+                        <FieldProvider><InventoryOpsProvider><PayablesProvider><CashBankProvider><EmployeeLedgerProvider><DisplayIdRegistry />{children}</EmployeeLedgerProvider></CashBankProvider></PayablesProvider></InventoryOpsProvider></FieldProvider>
                       </QuotationsProvider>
                     </DealsProvider>
                   </LeadsProvider>

@@ -17,7 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   Phone, Mail, MapPin, Gift, Ticket as TicketIcon, MessageCircle, Copy,
-  Receipt, UserCheck, Truck, Target, Activity, ContactRound, Inbox,
+  BookOpen, Receipt, UserCheck, Truck, Target, Activity, ContactRound, Inbox,
 } from "lucide-react";
 import { BackPill } from "@/components/common/back-pill";
 import { SegmentedTabs } from "@/components/ui/tabs";
@@ -198,6 +198,7 @@ export default function CustomerDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {allow(can, ["view_financial_reports", "manage_payments", "manage_invoices"]) && <Button size="sm" variant="outline" className="gap-1.5 rounded-full" title="Invoices, receipts, refunds and balance" onClick={() => router.push(`/accounts/receivables/customer/${encodeURIComponent(`c:${customer.id}`)}?from=${encodeURIComponent(`/customers/${customer.id}`)}`)}><BookOpen className="h-3.5 w-3.5" />Ledger</Button>}
             {customer.mobile && <a href={`tel:${customer.mobile}`}><Button size="sm" variant="outline" className="gap-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"><Phone className="h-3.5 w-3.5" />Call</Button></a>}
             {wa && <a href={wa} target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="gap-1.5 bg-green-50 text-green-700 hover:bg-green-100"><MessageCircle className="h-3.5 w-3.5" />WhatsApp</Button></a>}
             {customer.email && <a href={`mailto:${customer.email}`}><Button size="sm" variant="outline" className="gap-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100"><Mail className="h-3.5 w-3.5" />Email</Button></a>}

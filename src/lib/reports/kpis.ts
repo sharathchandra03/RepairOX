@@ -234,7 +234,7 @@ export function computeKpis(full: ReportDataset, filters: ReportFilters): KpiRes
   return [
     /* Revenue */
     K("total_revenue", "Total Revenue (Billed)", cur.billed, pm.billed, "currency", "revenue", "emerald", { drillHref: "/invoice" }),
-    K("collected", "Cash Collected", cur.collected, pm.collected, "currency", "revenue", "emerald", { drillHref: "/shop/payments" }),
+    K("collected", "Cash Collected", cur.collected, pm.collected, "currency", "revenue", "emerald", { drillHref: "/accounts/cash-bank" }),
     K("net_revenue", "Net Revenue", cur.netRevenue, pm.netRevenue, "currency", "revenue", "sky", { hint: "Net collected − expenses" }),
     K("refunds", "Refunds", cur.refunds, pm.refunds, "currency", "revenue", "rose", { higherIsBetter: false, hint: "Succeeded refunds (cash returned)", drillHref: "/invoice" }),
     K("net_sales", "Net Sales", cur.netSales, pm.netSales, "currency", "revenue", "emerald", { hint: "Billed − refunds on finalized invoices" }),
@@ -264,7 +264,7 @@ export function computeKpis(full: ReportDataset, filters: ReportFilters): KpiRes
 
     /* Financial */
     K("expenses", "Total Expenses", cur.expenseTotal, pm.expenseTotal, "currency", "financial", "rose", { higherIsBetter: false, drillHref: "/expenses" }),
-    K("pending_payments", "Pending Payments", cur.pending, pm.pending, "currency", "financial", "amber", { higherIsBetter: false, drillHref: "/shop/payments" }),
+    K("pending_payments", "Pending Payments", cur.pending, pm.pending, "currency", "financial", "amber", { higherIsBetter: false, drillHref: "/accounts/receivables" }),
     K("overdue", "Overdue", cur.overdue, pm.overdue, "currency", "financial", "rose", { higherIsBetter: false }),
     K("cash_collection", "Cash Collection", cur.cashCollection, pm.cashCollection, "currency", "financial", "emerald", { drillHref: "/accounts/ledger" }),
     K("bank_collection", "Bank Collection", cur.bankCollection, pm.bankCollection, "currency", "financial", "sky", { drillHref: "/accounts/ledger" }),

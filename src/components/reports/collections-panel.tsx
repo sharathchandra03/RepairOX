@@ -16,7 +16,7 @@ export function CollectionsPanel({
   title = "Collections",
   subtitle = "Collected, outstanding and at-risk revenue",
   segmentLabels = ["Collected", "Pending", "Overdue"],
-  drillHref = "/shop/payments",
+  drillHref = "/accounts/receivables",
   drillLabel = "View payments →",
   emptyTitle = "No invoices exist for this period",
 }: {

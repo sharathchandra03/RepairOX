@@ -35,7 +35,6 @@ const TILES: Tile[] = [
   { id: "pos", label: "POS", hint: "Open the point of sale", icon: ShoppingBag, href: "/pos", anyOf: ["use_pos"] },
   { id: "calculator", label: "Price Calculator", hint: "Quote an unusual repair", icon: Calculator, action: "calculator" },
   { id: "clock", label: "Clock In / Out", hint: "Start or end your work day", icon: Clock, action: "clock", agentOnly: true },
-  { id: "transactions", label: "Payments", hint: "Payments received and made", icon: Banknote, href: "/shop/payments", anyOf: ["manage_payments"] },
   { id: "cash", label: "Cash & Bank", hint: "Cash, bank accounts, transfers", icon: Wallet, href: "/accounts/cash-bank", anyOf: ["manage_payments", "view_financial_reports"] },
   { id: "shift", label: "Daily Ledger", hint: "Open today's Daily Ledger", icon: Repeat, href: "/accounts/ledger", anyOf: ["view_financial_reports"] },
   { id: "productivity", label: "My Productivity", hint: "Your work sessions and activity", icon: Percent, href: "/account/productivity", agentOnly: true },

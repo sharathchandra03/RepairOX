@@ -467,6 +467,21 @@ export const CAP = {
     view: ["view_financial_reports", "manage_payments"],
     manage: ["manage_payments"],
   },
+  /* Employee attendance (CRM login time + manual marks). CAP ↔ DB lockstep: att_key_ok() in migration 0172 lists the same arrays. */
+  attendance: {
+    view: ["work_sessions_view_team", "work_sessions_view_all", "manage_attendance"],
+    mark: ["manage_attendance"],
+  },
+  /* Employee directory: who may add / edit the HR profile (the staff API enforces the same keys). */
+  employees: {
+    add: ["add_user", "create_users", "manage_users"],
+    edit: ["edit_users", "manage_users"],
+  },
+  /* Employee ledger (salary, advances, loans). CAP ↔ DB lockstep: el_key_ok() in migration 0171 lists the same arrays. */
+  employeeLedger: {
+    view: ["view_financial_reports", "manage_payments", "manage_users"],
+    manage: ["manage_payments"],
+  },
   /* Supplier payables. CAP ↔ DB lockstep: pay_key_ok() in migration 0139 lists the same arrays. */
   payables: {
     view: ["payables_view", "payables_record", "payables_pay", "payables_void", "view_financial_reports", "manage_purchases", "manage_inventory", "manage_payments"],

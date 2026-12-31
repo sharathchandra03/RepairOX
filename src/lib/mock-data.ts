@@ -765,7 +765,6 @@ export const navItems: NavItem[] = [
   { href: "/shop/notes",       label: "Notes",         icon: "FileText", permission: ["upload_files", "manage_repair_jobs"] },
   { href: "/contacts",         label: "Accounts",      icon: "BookUser", permission: "manage_customers" },
   { href: "/invoice",          label: "Invoice",       icon: "FileText", permission: "manage_invoices" },
-  { href: "/shop/payments",    label: "Payments",      icon: "Wallet", permission: "manage_payments" },
   { href: "/field",            label: "Pickup & Drop", icon: "Truck", permission: "view_field_jobs" },
   { href: "/field/insights",    label: "Field Insights", icon: "BarChart3", permission: ["view_field_reports", "field_view_all", "manage_field_jobs"] },
   { href: "/field/activity",    label: "Field Activity", icon: "Activity", permission: ["field_view_all", "manage_field_jobs"] },
@@ -774,8 +773,9 @@ export const navItems: NavItem[] = [
 
   // Employee sub-pages
   { href: "/employees/directory",      label: "Employee Directory", icon: "Users", permission: ["manage_users", "assign_technicians"] },
+  { href: "/employees/attendance",     label: "Attendance",         icon: "Clock", permission: ["work_sessions_view_team", "work_sessions_view_all", "manage_attendance"] },
   { href: "/employees/payroll",        label: "Payroll & Salary",   icon: "Banknote", permission: "manage_payments" },
-  { href: "/employees/salary-advances", label: "Salary Advances",  icon: "WalletCards", permission: "manage_payments" },
+  { href: "/employees/salary-advances", label: "Advances & Loans", icon: "WalletCards", permission: "manage_payments" },
 
   // Admin Hub — ONE sidebar entry that opens the Employees + Accounts area
   // (its own sidebar, like Inventory). The route forwards to the first page the
@@ -855,11 +855,12 @@ export const expandableNavGroups: Record<WorkspaceId, ExpandableNavGroup[]> = {
       id: "employees",
       label: "Employees",
       icon: "UsersRound",
-      permission: ["manage_users", "assign_technicians", "manage_roles"],
+      permission: ["manage_users", "assign_technicians", "manage_roles", "manage_attendance", "work_sessions_view_team", "work_sessions_view_all"],
       children: [
         { href: "/employees/directory",      label: "Employee Directory", icon: "Users", permission: ["manage_users", "assign_technicians"] },
+        { href: "/employees/attendance",     label: "Attendance",         icon: "Clock", permission: ["work_sessions_view_team", "work_sessions_view_all", "manage_attendance"] },
         { href: "/employees/payroll",        label: "Payroll & Salary",   icon: "Banknote", permission: "manage_payments" },
-        { href: "/employees/salary-advances", label: "Salary Advances",  icon: "WalletCards", permission: "manage_payments" },
+        { href: "/employees/salary-advances", label: "Advances & Loans", icon: "WalletCards", permission: "manage_payments" },
       ],
     },
     {
@@ -874,9 +875,7 @@ export const expandableNavGroups: Record<WorkspaceId, ExpandableNavGroup[]> = {
         { href: "/automated-bills",          label: "Automated Bills",     icon: "Repeat", permission: "manage_invoices" },
         { href: "/accounts/cash-bank",       label: "Cash & Bank",         icon: "Landmark", permission: ["view_financial_reports", "manage_payments"] },
         { href: "/accounts/management",      label: "Account Management",  icon: "FolderTree", permission: "manage_payments" },
-        // Payments + Expenses live under Accounts (moved out of the flat
-        // ADMINISTRATION / BILLING items).
-        { href: "/shop/payments",            label: "Payments",            icon: "Wallet", permission: "manage_payments" },
+        // Expenses live under Accounts (moved out of the flat ADMINISTRATION / BILLING items).
         { href: "/expenses",                 label: "Expenses",            icon: "IndianRupee", permission: "manage_payments" },
       ],
     },
@@ -928,6 +927,22 @@ export type TeamMember = {
   /* ── Compensation ── */
   salaryType?: SalaryType;
   salaryAmount?: number;
+
+  /* ── HR profile + attendance rules (migration 0172) ── */
+  employeeCode?: string;
+  /** Shift as "HH:MM"; weekOff = days of the week off (0 = Sunday … 6 = Saturday). */
+  shiftStart?: string;
+  shiftEnd?: string;
+  weekOff?: number[];
+  graceMinutes?: number;
+  /** Net worked minutes that make a full day / a half day. */
+  fullDayMinutes?: number;
+  halfDayMinutes?: number;
+  /** Included in attendance. A CRM login is then clocked automatically; no login = marked by hand. */
+  trackAttendance?: boolean;
+  address?: string;
+  emergencyContact?: string;
+  dateOfBirth?: string;
 
   /* ── Audit ── */
   createdBy?: string;

@@ -29,6 +29,18 @@ export interface StaffRow {
   last_password_changed_at?: string | null;
   password_reset_required?: boolean | null;
   disabled_at?: string | null;
+  /* ── HR profile + attendance rules (migration 0172) ── */
+  employee_code?: string | null;
+  shift_start?: string | null;
+  shift_end?: string | null;
+  week_off?: number[] | null;
+  grace_minutes?: number | null;
+  full_day_minutes?: number | null;
+  half_day_minutes?: number | null;
+  track_attendance?: boolean | null;
+  address?: string | null;
+  emergency_contact?: string | null;
+  date_of_birth?: string | null;
 }
 
 export function rowToStaff(r: StaffRow): TeamMember {
@@ -55,5 +67,16 @@ export function rowToStaff(r: StaffRow): TeamMember {
     lastPasswordChangedAt: r.last_password_changed_at ?? undefined,
     passwordResetRequired: Boolean(r.password_reset_required),
     disabledAt: r.disabled_at ?? undefined,
+    employeeCode: r.employee_code ?? undefined,
+    shiftStart: r.shift_start ? r.shift_start.slice(0, 5) : undefined,
+    shiftEnd: r.shift_end ? r.shift_end.slice(0, 5) : undefined,
+    weekOff: Array.isArray(r.week_off) ? r.week_off.map(Number) : undefined,
+    graceMinutes: r.grace_minutes ?? undefined,
+    fullDayMinutes: r.full_day_minutes ?? undefined,
+    halfDayMinutes: r.half_day_minutes ?? undefined,
+    trackAttendance: r.track_attendance ?? undefined,
+    address: r.address ?? undefined,
+    emergencyContact: r.emergency_contact ?? undefined,
+    dateOfBirth: r.date_of_birth ?? undefined,
   };
 }

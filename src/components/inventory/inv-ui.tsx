@@ -67,7 +67,7 @@ const KPI_TONE = {
 export type KpiTone = keyof typeof KPI_TONE;
 
 export function InvKpi({
-  label, value, hint, icon: Icon, tone = "brand", href, hintTone,
+  label, value, hint, icon: Icon, tone = "brand", href, hintTone, compact,
 }: {
   label: string;
   value: React.ReactNode;
@@ -76,25 +76,27 @@ export function InvKpi({
   tone?: KpiTone;
   href?: string;
   hintTone?: "muted" | "danger" | "success";
+  /** Smaller type and icon so six cards fit one row without cutting the amount. */
+  compact?: boolean;
 }) {
   const body = (
     <div
       className={cn(
-        "flex h-full items-center justify-between gap-3 rounded-xl border-2 border-zinc-200 bg-card p-4 shadow-card transition",
+        "flex h-full items-center justify-between rounded-xl border-2 border-zinc-200 bg-card shadow-card transition", compact ? "gap-2 px-3 py-3" : "gap-3 p-4",
         href && "hover:border-[#4361EE]/40 hover:shadow-card-hover"
       )}
     >
       <div className="min-w-0 flex-1">
         <p className="truncate whitespace-nowrap text-[12px] font-semibold text-muted-foreground" title={label}>{label}</p>
-        <p className="font-display mt-1 whitespace-nowrap text-[1.6rem] font-extrabold leading-none tracking-tight tabular-nums">{value}</p>
+        <p className={cn("font-display mt-1 whitespace-nowrap font-extrabold leading-none tracking-tight tabular-nums", compact ? "text-[1.05rem]" : "text-[1.6rem]")}>{value}</p>
         {hint && (
-          <p className={cn("mt-2 text-[11.5px] font-medium leading-snug", hintTone === "danger" ? "text-rose-600" : hintTone === "success" ? "text-emerald-600" : "text-muted-foreground")}>
+          <p className={cn(compact ? "mt-1.5 truncate text-[10.5px] font-medium leading-snug" : "mt-2 text-[11.5px] font-medium leading-snug", hintTone === "danger" ? "text-rose-600" : hintTone === "success" ? "text-emerald-600" : "text-muted-foreground")}>
             {hint}
           </p>
         )}
       </div>
-      <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", KPI_TONE[tone])}>
-        <Icon className="h-6 w-6" />
+      <span className={cn("grid shrink-0 place-items-center rounded-full", compact ? "h-9 w-9" : "h-12 w-12", KPI_TONE[tone])}>
+        <Icon className={compact ? "h-4 w-4" : "h-6 w-6"} />
       </span>
     </div>
   );

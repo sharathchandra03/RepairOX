@@ -2,13 +2,14 @@
 
 import { BackLink } from "@/components/common/back-pill";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowLeft, Pencil, MoreHorizontal, Printer, Trash2, FileDown, Mail,
+  ArrowLeft, BookOpen, Pencil, MoreHorizontal, Printer, Trash2, FileDown, Mail,
   Receipt, User, Phone, CreditCard, Calendar, Tag, 
   CheckCircle2, StickyNote, Ticket as TicketIcon, Check, Copy,
 } from "lucide-react";
 import Link from "next/link";
+import { customerKeyOf } from "@/lib/party-ledger";
 import { Button } from "@/components/ui/button";
 import { Dropdown, MenuItem } from "@/components/ui/dropdown";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -117,11 +118,16 @@ function generateActivity(invoice: Invoice, linkedTicketNo?: string) {
 export default function InvoiceDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const fromParam = useSearchParams().get("from");
+  // Return to the page the user came from (only same-app paths); default is the invoice list.
+  const backHref = fromParam && fromParam.startsWith("/") && !fromParam.startsWith("//") ? fromParam : "/invoice";
+  const backLabel = backHref.startsWith("/accounts/receivables") ? "Back to Receivables" : "Back";
   const { invoices, invoiceRefunds, tickets, deleteInvoice, updateInvoice } = useStore();
   const { can } = usePermissions();
   const { accounts: cbAccounts, balanceOf: cbBalance } = useCashBank();
   // Per-action invoice capability gates (granular OR backward-compatible coarse).
   const canEditInvoice = allow(can, CAP.invoice.edit);
+  const canViewLedger = allow(can, ["view_financial_reports", "manage_payments", "manage_invoices"]);
   const canDeleteInvoice = allow(can, CAP.invoice.delete);
   const canDuplicateInvoice = allow(can, CAP.invoice.duplicate);
   const canUpdatePayment = allow(can, CAP.invoice.updatePayment);
@@ -351,7 +357,7 @@ export default function InvoiceDetailPage() {
       <DetailHero>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <BackLink href="/invoice" label="Back" className="mt-1" />
+            <BackLink href={backHref} label={backLabel} className="mt-1" />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-display text-[26px] font-extrabold tracking-tight">{invoice.id}</h1>
@@ -426,6 +432,12 @@ export default function InvoiceDetailPage() {
 
           {/* Header Actions */}
           <div className="flex items-center gap-2 flex-wrap">
+            {canViewLedger && !proforma && invoice.status !== "draft" && (
+              <Button variant="outline" size="sm" className="rounded-full" title="This customer's ledger: invoices, receipts, refunds and balance"
+                onClick={() => router.push(`/accounts/receivables/customer/${encodeURIComponent(customerKeyOf(invoice))}?from=${encodeURIComponent(`/invoice/${invoice.id}${fromParam ? `?from=${encodeURIComponent(fromParam)}` : ""}`)}`)}>
+                <BookOpen className="h-3.5 w-3.5" /> Ledger
+              </Button>
+            )}
             {canEditInvoice && (
               <Button variant="outline" size="sm" className="rounded-full" onClick={() => router.push(`/invoice/create?edit=${invoice.id}`)}>
                 <Pencil className="h-3.5 w-3.5" /> Edit

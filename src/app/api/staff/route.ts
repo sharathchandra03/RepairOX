@@ -6,6 +6,7 @@ import { normalizeEmail } from "@/lib/auth";
 import { orgIdForAuthUser, resolveBranchId, HQ_BRANCH } from "@/lib/tenant";
 import { authUserIdByEmail, escapeLike, hasCompanyKeys } from "@/lib/tenancy-server";
 import { checkPlanLimit, planLimitFromDbError } from "@/lib/billing";
+import { hrColumnsFromBody } from "@/lib/hr-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,8 @@ export async function POST(req: Request) {
   if (hasLogin && !email) return NextResponse.json({ ok: false, reason: "missing_email" }, { status: 400 });
   if (hasLogin && !password) return NextResponse.json({ ok: false, reason: "missing_password" }, { status: 400 });
   if (!roleId || typeof roleId !== "string") return NextResponse.json({ ok: false, reason: "missing_role" }, { status: 400 });
+  const hr = hrColumnsFromBody(body ?? {});
+  if (!hr.ok) return NextResponse.json({ ok: false, reason: "invalid_hr", error: hr.error }, { status: 400 });
 
   // ── Role integrity: the assigned role MUST be a real role from the single
   //    source of truth (the roles table / Settings → Roles & Permissions). We
@@ -252,6 +255,9 @@ export async function POST(req: Request) {
       department: department ?? null,
       designation: designation ?? null,
       joining_date: new Date().toISOString().slice(0, 10),
+      // Owners are not clocked unless asked; everyone else is included in attendance by default.
+      track_attendance: !ORG_ADMIN_ROLES.has(roleId),
+      ...hr.cols,
       created_by: createdBy ?? user.email ?? "System",
     })
     .select("*")
@@ -263,6 +269,9 @@ export async function POST(req: Request) {
     if (authUserId && createdAuthUser) await admin.auth.admin.deleteUser(authUserId).catch(() => {});
     const planErr = planLimitFromDbError(insErr?.message);
     if (planErr) return NextResponse.json(planErr, { status: 402 });
+    if (/staff_employee_code_uq/i.test(insErr?.message ?? "")) {
+      return NextResponse.json({ ok: false, reason: "duplicate_code", error: "That employee code is already used." }, { status: 409 });
+    }
     if (/duplicate|unique/i.test(insErr?.message ?? "")) {
       return NextResponse.json({ ok: false, reason: "duplicate_email" }, { status: 409 });
     }

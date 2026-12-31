@@ -26,6 +26,8 @@ export type SupplierPayment = {
   id: string; vendorId: string; vendorName: string; amount: number; mode: PayMode; account: string; accountId: string; reference: string;
   paidAt: string; poRef: string; proformaId: string; note: string; status: "posted" | "void"; voidReason: string;
   createdByName: string; createdAt: string;
+  /** Store (branches row) that made the payment; "" / undefined = not tied to a store. */
+  storeId?: string;
 };
 export type FinanceAccount = {
   id: string; name: string; kind: "bank" | "cash" | "upi" | "card" | "other"; detail: string; openingBalance: number; active: boolean;
@@ -38,7 +40,7 @@ export type FinanceAccount = {
 export const ACCOUNT_KINDS: { value: FinanceAccount["kind"]; label: string }[] = [
   { value: "bank", label: "Bank account" }, { value: "cash", label: "Cash / petty cash" }, { value: "upi", label: "UPI / wallet" }, { value: "card", label: "Card" }, { value: "other", label: "Other" },
 ];
-export type SupplierRefund = { id: string; vendorName: string; creditNoteId: string; amount: number; mode: PayMode; accountId: string; reference: string; receivedAt: string; note: string; status: "posted" | "void"; voidReason: string; createdByName: string };
+export type SupplierRefund = { id: string; vendorName: string; creditNoteId: string; amount: number; mode: PayMode; accountId: string; reference: string; receivedAt: string; note: string; status: "posted" | "void"; voidReason: string; createdByName: string; storeId?: string };
 export type Allocation = { id: string; sourceType: "payment" | "credit_note"; sourceId: string; billId: string; amount: number; createdAt: string };
 
 export const PAY_MODES: { value: PayMode; label: string }[] = [
@@ -232,7 +234,7 @@ export const billToRow = (b: SupplierBill) => ({
 export const rowToPayment = (r: any): SupplierPayment => ({
   id: r.id, vendorId: r.vendor_id ?? "", vendorName: r.vendor_name ?? "", amount: n(r.amount), mode: r.mode, account: r.account ?? "", accountId: r.account_id ?? "", reference: r.reference ?? "",
   paidAt: r.paid_at ?? "", poRef: r.po_ref ?? "", proformaId: r.proforma_id ?? "", note: r.note ?? "", status: r.status ?? "posted", voidReason: r.void_reason ?? "",
-  createdByName: r.created_by_name ?? "", createdAt: r.created_at ?? "",
+  createdByName: r.created_by_name ?? "", createdAt: r.created_at ?? "", storeId: r.branch_id ?? "",
 });
 export const rowToAlloc = (r: any): Allocation => ({ id: r.id, sourceType: r.source_type, sourceId: r.source_id, billId: r.bill_id, amount: n(r.amount), createdAt: r.created_at ?? "" });
 export const rowToAccount = (r: any): FinanceAccount => ({
@@ -251,6 +253,6 @@ export const accountToRow = (a: FinanceAccount) => ({
   ...(a.branchName !== undefined ? { branch_name: a.branchName || null } : {}),
   ...(a.upiId !== undefined ? { upi_id: a.upiId || null } : {}),
 });
-export const rowToRefund = (r: any): SupplierRefund => ({ id: r.id, vendorName: r.vendor_name ?? "", creditNoteId: r.credit_note_id ?? "", amount: n(r.amount), mode: r.mode, accountId: r.account_id ?? "", reference: r.reference ?? "", receivedAt: r.received_at ?? "", note: r.note ?? "", status: r.status ?? "posted", voidReason: r.void_reason ?? "", createdByName: r.created_by_name ?? "" });
+export const rowToRefund = (r: any): SupplierRefund => ({ id: r.id, vendorName: r.vendor_name ?? "", creditNoteId: r.credit_note_id ?? "", amount: n(r.amount), mode: r.mode, accountId: r.account_id ?? "", reference: r.reference ?? "", receivedAt: r.received_at ?? "", note: r.note ?? "", status: r.status ?? "posted", voidReason: r.void_reason ?? "", createdByName: r.created_by_name ?? "", storeId: r.branch_id ?? "" });
 export const nextAccountId = (existing: { id: string }[]): string => nextSeq("FA", existing);
 export const nextRefundId = (existing: { id: string }[]): string => nextSeq("SR", existing);

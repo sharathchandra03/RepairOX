@@ -1,163 +1,157 @@
 "use client";
-
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { Plus, Edit2 } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
+/* ──────────────────────────────────────────────────────────────────────────
+   Accounts & Finance → Account Management (Chart of Accounts).
+   One list of every account head, with the live figure behind it. Nothing is typed in here: each head is derived
+   from the module that owns the records (invoices, expenses, Cash & Bank, Payables, Payroll), and each row links to it.
+   The one thing created here is an Expense head (an Expense category), which the Create Expense form then offers.
+   Rules live in lib/chart-of-accounts.ts.
+   ────────────────────────────────────────────────────────────────────────── */
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowUpRight, Banknote, Download, FolderTree, Landmark, Plus, Scale, Trash2, TrendingDown, TrendingUp, Users } from "lucide-react";
+import { NoPermission } from "@/components/common/no-permission";
+import { TableSearch } from "@/components/common/table-utility-bar";
+import { AddHeadForm } from "@/components/accounts/add-head-form";
+import { ToneChip } from "@/components/inventory/doc-ui";
+import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
+import { useInvDateFilter } from "@/components/inventory/inv-date-strip";
+import { InvKpi, InvPageHeader, StatusTabs } from "@/components/inventory/inv-ui";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { SegmentedTabs } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { toast } from "@/components/ui/toaster";
+import { CAP, allow } from "@/lib/capabilities";
+import { downloadXLSX } from "@/lib/csv-utils";
+import { useCashBank } from "@/lib/cash-bank-context";
+import { useEmployeeLedger } from "@/lib/employee-ledger";
+import { usePayables } from "@/lib/payables-context";
+import { usePermissions } from "@/lib/permissions-context";
+import { useStore } from "@/lib/store";
+import { removeCategory, useExpenseCategories, useExpenses } from "@/lib/expense-store";
+import { isLedgerInvoice } from "@/lib/party-ledger";
+import { HEAD_TYPES, HEAD_TYPE_LABEL, buildChart, chartTotals, removeBlocker, type AccountHead, type HeadType } from "@/lib/chart-of-accounts";
+import { cn, formatINR } from "@/lib/utils";
 
-/* ─── Types ─────────────────────────────────────────────────────────── */
-
-type AccountHead = {
-  id: string;
-  name: string;
-  type: "income" | "expense" | "asset" | "liability" | "equity";
-  parent?: string;
-  description: string;
-  status: "active" | "inactive";
-};
-
-const TYPE_TONE: Record<AccountHead["type"], string> = {
-  income: "bg-success/10 text-emerald-700 ring-success/30",
-  expense: "bg-rose-50 text-rose-700 ring-rose-200",
-  asset: "bg-[#EEF1FD] text-[#4361EE] ring-[#4361EE]/20",
-  liability: "bg-amber-50 text-amber-700 ring-amber-200",
-  equity: "bg-violet-50 text-violet-700 ring-violet-200",
-};
-
-/* ─── Seed ───────────────────────────────────────────────────────────── */
-
-const SEED_ACCOUNTS: AccountHead[] = [
-  // Income accounts
-  { id: "ACC-001", name: "Service Revenue", type: "income", description: "Revenue from repair services", status: "active" },
-  { id: "ACC-002", name: "Product Sales", type: "income", description: "Revenue from product sales and accessories", status: "active" },
-  { id: "ACC-003", name: "Consultation Fees", type: "income", description: "Revenue from device consultation", status: "active" },
-
-  // Expense accounts
-  { id: "ACC-004", name: "Salary Expense", type: "expense", description: "Employee salary and wages", status: "active" },
-  { id: "ACC-005", name: "Rent Expense", type: "expense", description: "Shop and office rent", status: "active" },
-  { id: "ACC-006", name: "Utilities", type: "expense", description: "Electricity, water, internet", status: "active" },
-  { id: "ACC-007", name: "Office Supplies", type: "expense", description: "Stationery, consumables", status: "active" },
-  { id: "ACC-008", name: "Fuel & Travel", type: "expense", description: "Transportation and fuel costs", status: "active" },
-  { id: "ACC-009", name: "Marketing", type: "expense", description: "Advertising and promotions", status: "active" },
-  { id: "ACC-010", name: "Courier & Shipping", type: "expense", description: "Logistics and delivery costs", status: "active" },
-
-  // Assets
-  { id: "ACC-011", name: "Cash", type: "asset", description: "Cash on hand", status: "active" },
-  { id: "ACC-012", name: "Bank", type: "asset", description: "Bank account balances", status: "active" },
-  { id: "ACC-013", name: "Inventory", type: "asset", description: "Stock and spare parts", status: "active" },
-  { id: "ACC-014", name: "Equipment", type: "asset", description: "Tools and repair equipment", status: "active" },
-  { id: "ACC-015", name: "Accounts Receivable", type: "asset", description: "Outstanding customer payments", status: "active" },
-
-  // Liabilities
-  { id: "ACC-016", name: "Accounts Payable", type: "liability", description: "Outstanding vendor payments", status: "active" },
-  { id: "ACC-017", name: "Salary Payable", type: "liability", description: "Unpaid employee salaries", status: "active" },
-  { id: "ACC-018", name: "Loan Payable", type: "liability", description: "Business loans", status: "active" },
-  { id: "ACC-019", name: "Salary Advance", type: "liability", description: "Advances given to employees (recoverable)", status: "active" },
-
-  // Equity
-  { id: "ACC-020", name: "Owner's Capital", type: "equity", description: "Owner's investment", status: "active" },
-  { id: "ACC-021", name: "Retained Earnings", type: "equity", description: "Accumulated profits", status: "active" },
-];
-
-/* ─── Page ────────────────────────────────────────────────────────────── */
+const TONE: Record<HeadType, "success" | "danger" | "info" | "warning" | "violet"> = { income: "success", expense: "danger", asset: "info", liability: "warning", equity: "violet" };
 
 export default function AccountManagementPage() {
-  const [accounts] = useState<AccountHead[]>(SEED_ACCOUNTS);
-  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const router = useRouter();
+  const { can } = usePermissions();
+  const { invoices } = useStore();
+  const expenses = useExpenses();
+  const categories = useExpenseCategories();
+  const cb = useCashBank();
+  const pay = usePayables();
+  const emp = useEmployeeLedger();
+  const dateF = useInvDateFilter("thismonth");
 
-  const types: AccountHead["type"][] = ["income", "expense", "asset", "liability", "equity"];
+  const [type, setType] = useState<"all" | HeadType>("all");
+  const [query, setQuery] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [removing, setRemoving] = useState<AccountHead | null>(null);
 
-  let filtered = accounts;
-  if (typeFilter !== "all") {
-    filtered = filtered.filter((a) => a.type === typeFilter);
+  const canView = allow(can, CAP.cashBank.view);
+  const canAdd = allow(can, CAP.expense.create);
+  const canDelete = allow(can, CAP.expense.delete);
+
+  const heads = useMemo(() => buildChart({
+    invoices: invoices.filter(isLedgerInvoice),
+    expenses, categories,
+    accounts: cb.accounts.map((a) => ({ id: a.id, name: a.name, kind: a.kind, active: a.active, isCashInHand: a.isCashInHand, balance: cb.balanceOf(a.id) })).filter((a) => a.active),
+    unlinked: cb.unlinked, entries: cb.entries,
+    bills: pay.bills, allocations: pay.allocations,
+    employeeEntries: emp.entries,
+    inPeriod: dateF.matches,
+  }), [invoices, expenses, categories, cb, pay.bills, pay.allocations, emp.entries, dateF.matches]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const totals = chartTotals(heads);
+  const q = query.trim().toLowerCase();
+  const rows = heads.filter((h) => (type === "all" || h.type === type) && (!q || `${h.code} ${h.name} ${h.description} ${h.source}`.toLowerCase().includes(q)));
+  const countOf = (t: HeadType) => heads.filter((h) => h.type === t).length;
+
+  async function confirmRemove() {
+    const h = removing; if (!h?.categoryId) return;
+    try { await removeCategory(h.categoryId); toast.success(`${h.name} removed`); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not remove it"); }
+    setRemoving(null);
+  }
+  async function exportXlsx() {
+    await downloadXLSX("Chart-of-Accounts", ["Code", "Account head", "Type", "Description", "Source", "Records", "Basis", "Amount"],
+      rows.map((h) => [h.code, h.name, HEAD_TYPE_LABEL[h.type], h.description, h.source, h.count, h.basis === "period" ? `Period: ${dateF.preset}` : "Balance today", h.amount]), "Chart of Accounts");
   }
 
+  if (!canView) return <NoPermission title="Account Management" subtitle="Ask an administrator for the View Financial Reports permission." />;
+
+  const cols: InvColumn<AccountHead>[] = [
+    { key: "c", pct: 7, header: "Code", align: "center", render: (h) => <span className="font-mono text-[12.5px] font-semibold text-muted-foreground">{h.code}</span> },
+    { key: "n", pct: 30, header: "Account head", align: "left", render: (h) => (
+      <div className="min-w-0">
+        <p className="truncate font-semibold" title={h.name}>{h.name}</p>
+        <p className="truncate text-[11.5px] text-muted-foreground" title={h.description}>{h.description}</p>
+      </div>) },
+    { key: "t", pct: 11, header: "Type", align: "center", render: (h) => <ToneChip tone={TONE[h.type]} label={HEAD_TYPE_LABEL[h.type]} /> },
+    { key: "s", pct: 14, header: "Source", align: "center", render: (h) => (
+      <Link href={h.href} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-[#4361EE] hover:underline">{h.source}<ArrowUpRight className="h-3.5 w-3.5" /></Link>) },
+    { key: "r", pct: 9, header: "Records", align: "center", render: (h) => <span className="tabular-nums text-muted-foreground">{h.count || "—"}</span> },
+    { key: "a", pct: 18, header: "Amount", align: "center", render: (h) => (
+      <div className="leading-tight">
+        <p className={cn("whitespace-nowrap font-bold tabular-nums", (h.amount < 0 || h.warn) && "text-rose-600")}>{formatINR(h.amount)}</p>
+        <p className="text-[11px] text-muted-foreground">{h.basis === "period" ? "In period" : "Balance today"}</p>
+      </div>) },
+    { key: "x", pct: 11, header: "Action", align: "center", render: (h) => {
+      if (!h.categoryId) return <Link href={h.href} onClick={(e) => e.stopPropagation()} className="text-[12.5px] font-semibold text-[#4361EE] hover:underline">Open</Link>;
+      const block = removeBlocker(h, expenses);
+      return (
+        <div className="flex items-center justify-center gap-3">
+          <Link href={h.href} onClick={(e) => e.stopPropagation()} className="text-[12.5px] font-semibold text-[#4361EE] hover:underline">Open</Link>
+          {canDelete && (
+            <button type="button" title={block || "Remove this head"} aria-label={`Remove ${h.name}`}
+              onClick={(e) => { e.stopPropagation(); if (block) toast.error(block); else setRemoving(h); }}
+              className={cn("grid h-8 w-8 place-items-center rounded-lg transition", block ? "text-zinc-300" : "text-rose-600 hover:bg-rose-50")}>
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      );
+    } },
+  ];
+
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="Accounts"
-        title="Account Management"
-        subtitle="Manage the chart of accounts — income, expense, asset, liability, and equity heads."
-        actions={<Button size="md"><Plus className="h-4 w-4" /> Add Account Head</Button>}
-      />
+    <div className="rox-lock-root space-y-4">
+      <InvPageHeader icon={FolderTree} title="Account Management" subtitle="Every account head in one list, with the live figure behind it"
+        hint="This is your chart of accounts. Income and expense heads show the chosen period. Asset, liability and equity heads show today's balance. Figures come straight from invoices, expenses, Cash & Bank, Payables and Payroll, so they always match those pages. Add an expense head here and it appears in the Create Expense form."
+        actions={<>
+          <Button variant="outline" className="gap-2" onClick={exportXlsx} disabled={rows.length === 0}><Download className="h-4 w-4" />Export</Button>
+          {canAdd && <Button className="gap-2" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" />Add expense head</Button>}
+        </>} />
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {types.map((type) => (
-          <motion.div
-            key={type}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-xl border border-border bg-card p-3.5 shadow-card cursor-pointer hover:shadow-md transition"
-            onClick={() => setTypeFilter(typeFilter === type ? "all" : type)}
-          >
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{type}</p>
-            <p className="mt-1 text-lg font-bold tabular-nums">{accounts.filter((a) => a.type === type).length}</p>
-          </motion.div>
-        ))}
+      <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        <InvKpi compact label="Income" value={formatINR(totals.income)} hint="This period" icon={TrendingUp} tone="emerald" href="/invoice" />
+        <InvKpi compact label="Expenses" value={formatINR(totals.expense)} hint="This period" icon={TrendingDown} tone="rose" href="/expenses" />
+        <InvKpi compact label={totals.net >= 0 ? "Profit" : "Loss"} value={formatINR(Math.abs(totals.net))} hint="Income − expenses" icon={Scale} tone={totals.net >= 0 ? "brand" : "amber"} hintTone={totals.net < 0 ? "danger" : "success"} />
+        <InvKpi compact label="Cash & bank" value={formatINR(totals.cashAndBank)} hint="All accounts, today" icon={Landmark} tone="sky" href="/accounts/cash-bank" />
+        <InvKpi compact label="Customers owe" value={formatINR(totals.receivable)} hint="Receivables, today" icon={Banknote} tone="amber" href="/accounts/receivables" />
+        <InvKpi compact label="You owe suppliers" value={formatINR(totals.payable)} hint="Payables, today" icon={Users} tone="violet" href="/accounts/payables" />
       </div>
 
-      {/* Filter Tabs — ONE connected segmented control (RepairOX standard:
-          filter strips use the connected SegmentedTabs container). */}
-      <div className="max-w-full overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        <SegmentedTabs
-          value={typeFilter}
-          onChange={setTypeFilter}
-          size="sm"
-          options={[
-            { label: `All (${accounts.length})`, value: "all" },
-            ...types.map((type) => ({
-              label: (
-                <span className="capitalize">
-                  {type} ({accounts.filter((a) => a.type === type).length})
-                </span>
-              ),
-              value: type,
-            })),
-          ]}
-        />
+      {/* One row: date strip, type strip and search sit side by side. The date strip is the part that scrolls when space runs out. */}
+      <div className="flex shrink-0 flex-nowrap items-center gap-2">
+        <div className="min-w-0 shrink">{dateF.strip}</div>
+        <StatusTabs className="shrink-0" value={type} onChange={setType} options={[
+          { value: "all", label: `All (${heads.length})` },
+          ...HEAD_TYPES.map((t) => ({ value: t, label: `${HEAD_TYPE_LABEL[t]} (${countOf(t)})` })),
+        ]} />
+        <div className="min-w-0 flex-1" />
+        <TableSearch value={query} onChange={setQuery} className="w-64 shrink-0" placeholder="Search…" animatedPrefix="Search by " animatedWords={["code", "account head", "source"]} />
       </div>
 
-      {/* Accounts Table */}
-      <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
-        <div className="hidden sm:grid sm:grid-cols-[60px_1fr_1fr_80px_60px] gap-2 px-5 py-2.5 border-b border-border bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          <div>Code</div>
-          <div>Account Name</div>
-          <div>Description</div>
-          <div className="text-center">Type</div>
-          <div className="text-center">Actions</div>
-        </div>
+      <InvTable fill minWidth={900} columns={cols} rows={rows} rowKey={(h) => h.code} itemLabel="account head" resetKey={`${type}${q}${dateF.key}`}
+        onRowClick={(h) => { router.push(h.href); }}
+        emptyTitle="No account heads match" emptyHint="Clear the search or pick another type." />
 
-        <div className="divide-y divide-border">
-          {filtered.map((acc, i) => (
-            <motion.div
-              key={acc.id}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: i * 0.02 }}
-              className="sm:grid sm:grid-cols-[60px_1fr_1fr_80px_60px] gap-2 px-5 py-3 hover:bg-muted/30 transition items-center"
-            >
-              <div className="text-[11px] text-muted-foreground font-mono">{acc.id.split("-")[1]}</div>
-              <div>
-                <p className="text-sm font-medium">{acc.name}</p>
-              </div>
-              <div className="hidden sm:block text-[12px] text-muted-foreground truncate">{acc.description}</div>
-              <div className="hidden sm:flex sm:justify-center">
-                <Badge className={cn("text-[9px] capitalize", TYPE_TONE[acc.type])}>{acc.type}</Badge>
-              </div>
-              <div className="hidden sm:flex sm:justify-center gap-1">
-                <button className="grid h-7 w-7 place-items-center rounded-lg hover:bg-muted transition">
-                  <Edit2 className="h-3.5 w-3.5 text-muted-foreground" />
-                </button>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
+      <AddHeadForm open={addOpen} onClose={() => setAddOpen(false)} />
+      <ConfirmDialog open={!!removing} onClose={() => setRemoving(null)} onConfirm={confirmRemove} title={`Remove ${removing?.name ?? "this head"}?`}
+        description="No expenses use it. Past reports are not affected." confirmLabel="Remove" />
+      {dateF.picker}
     </div>
   );
 }

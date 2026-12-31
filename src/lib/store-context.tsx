@@ -93,6 +93,9 @@ interface StoreContextValue {
   canSwitchStores: boolean;
   /** True when the user is allowed to enter the consolidated All-Shops view. */
   canViewAllShops: boolean;
+  /** True when the user may see every store's data (multi-store access / company owner), even if the company has one store.
+   *  Money books (Cash & Bank, Daily Ledger) hide other stores' rows from everyone else. */
+  canCrossBranch: boolean;
   /** True once stores + selection have been resolved. */
   ready: boolean;
   /** Switch the active context. Pass `null` (or ALL_SHOPS) for consolidated. */
@@ -527,6 +530,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // switches between their stores but never enters the consolidated view.
       canSwitchStores: (canCrossBranch || hasExtraGrantedStores) && stores.length > 1,
       canViewAllShops: canCrossBranch && stores.length > 1,
+      canCrossBranch,
       ready,
       setActiveStore,
       getStore,
@@ -553,6 +557,7 @@ export function useStoreContext(): StoreContextValue {
     isAllShops: true,
     canSwitchStores: false,
     canViewAllShops: false,
+    canCrossBranch: false,
     ready: false,
     setActiveStore: () => {},
     getStore: () => null,

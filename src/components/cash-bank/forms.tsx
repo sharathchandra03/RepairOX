@@ -11,14 +11,15 @@ import { SwitchRow } from "@/components/inventory/choice-chips";
 import { requireFields } from "@/lib/form-validation";
 import { toast } from "@/components/ui/toaster";
 import { useCashBank } from "@/lib/cash-bank-context";
-import { UNLINKED_ID, dayToIso, isoToDay, parseAmount, todayIso, validateBankDraft, type BankDraft } from "@/lib/cash-bank";
+import { useStoreContext } from "@/lib/store-context";
+import { UNLINKED_ID, categoriesFor, dayToIso, isoToDay, parseAmount, todayIso, validateBankDraft, type BankDraft } from "@/lib/cash-bank";
 import type { FinanceAccount } from "@/lib/supplier-payables";
 import { cn, formatINR } from "@/lib/utils";
 
 /** Opens the Add account dialog from a dropdown; the callback receives the new account's id so the caller can select it. */
 export type AddAccountOpener = (onCreated: (id: string) => void) => void;
 
-function MoneyInput({ value, onChange, placeholder = "0", autoFocus, invalid, signed }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; invalid?: boolean; signed?: "+" | "−" }) {
+export function MoneyInput({ value, onChange, placeholder = "0", autoFocus, invalid, signed }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; invalid?: boolean; signed?: "+" | "−" }) {
   return (
     <div className="relative mt-1.5">
       <span className={cn("pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-[13px] font-semibold", signed === "+" ? "text-emerald-600" : signed === "−" ? "text-rose-600" : "text-muted-foreground")}>{signed ? `${signed} ₹` : "₹"}</span>
@@ -29,7 +30,7 @@ function MoneyInput({ value, onChange, placeholder = "0", autoFocus, invalid, si
 }
 
 /** "+ Add remarks" link that opens an amber notes box (notes colour standard). */
-function Remarks({ value, onChange, open, setOpen }: { value: string; onChange: (v: string) => void; open: boolean; setOpen: (v: boolean) => void }) {
+export function Remarks({ value, onChange, open, setOpen }: { value: string; onChange: (v: string) => void; open: boolean; setOpen: (v: boolean) => void }) {
   if (!open && !value) return <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#4361EE] hover:underline"><StickyNote className="h-3.5 w-3.5" />Add remarks</button>;
   return (
     <div>
@@ -39,13 +40,13 @@ function Remarks({ value, onChange, open, setOpen }: { value: string; onChange: 
   );
 }
 
-function useAccountOptions(excludeId = "", onlyIds?: string[]) {
+export function useAccountOptions(excludeId = "", onlyIds?: string[]) {
   const { accounts, balanceOf } = useCashBank();
   return useMemo(() => accounts.filter((a) => (a.active || onlyIds?.includes(a.id)) && a.id !== excludeId).map((a) => ({ label: `${a.name}  ·  ${formatINR(balanceOf(a.id))}`, value: a.id })), [accounts, balanceOf, excludeId, onlyIds]);
 }
 
 /** A read-only figure laid out exactly like a field (label + 38px box), so it lines up with the inputs beside it. */
-const BalanceLine = ({ label, value, tone }: { label: string; value: number; tone?: "up" | "down" }) => (
+export const BalanceLine = ({ label, value, tone }: { label: string; value: number; tone?: "up" | "down" }) => (
   <div>
     <Label>{label}</Label>
     <div className={cn("mt-1.5 flex h-[38px] items-center rounded-xl border border-border bg-muted/40 px-3 text-[14px] font-bold tabular-nums", value < 0 && "text-rose-600", tone === "up" && value >= 0 && "text-emerald-700")}>{formatINR(value)}</div>
@@ -55,22 +56,35 @@ const BalanceLine = ({ label, value, tone }: { label: string; value: number; ton
 /* ── Add / reduce money ─────────────────────────────────────────────────── */
 export function AdjustForm({ open, onClose, accountId, onAddAccount }: { open: boolean; onClose: () => void; accountId?: string; onAddAccount?: AddAccountOpener }) {
   const { adjust, balanceOf, accounts, cashAccounts, canManage } = useCashBank();
+  const { stores, activeStoreId } = useStoreContext();
+  const liveStores = useMemo(() => stores.filter((s) => s.isActive), [stores]);
   const [acc, setAcc] = useState(""); const [op, setOp] = useState<"add" | "reduce">("add");
+  const [store, setStore] = useState(""); const [category, setCategory] = useState("");
   const [amount, setAmount] = useState(""); const [date, setDate] = useState(new Date().toISOString());
   const [remarks, setRemarks] = useState(""); const [remarksOpen, setRemarksOpen] = useState(false); const [saving, setSaving] = useState(false);
-  useEffect(() => { if (open) { setAcc(accountId && accountId !== UNLINKED_ID ? accountId : cashAccounts[0]?.id ?? ""); setOp("add"); setAmount(""); setDate(new Date().toISOString()); setRemarks(""); setRemarksOpen(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return;
+    setAcc(accountId && accountId !== UNLINKED_ID ? accountId : cashAccounts[0]?.id ?? "");
+    setOp("add"); setCategory(""); setAmount(""); setDate(new Date().toISOString()); setRemarks(""); setRemarksOpen(false);
+    // Default to the store the user is working in; with All Shops (or several stores) they must choose.
+    setStore(activeStoreId && liveStores.some((s) => s.id === activeStoreId) ? activeStoreId : liveStores.length === 1 ? liveStores[0].id : "");
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const options = useAccountOptions();
+  const categoryOptions = useMemo(() => categoriesFor(op).map((c) => ({ label: c, value: c })), [op]);
   const current = acc ? balanceOf(acc) : 0;
   const amt = parseAmount(amount);
   const next = op === "add" ? current + amt : current - amt;
+  const needStore = liveStores.length > 0;
+  const storeOptions = useMemo(() => liveStores.map((s) => ({ label: s.name, value: s.id })), [liveStores]);
+  function pickOp(o: "add" | "reduce") { setOp(o); if (!categoriesFor(o).includes(category)) setCategory(""); }
   async function save() {
-    if (!requireFields([["Account", !acc], ["Amount", !amt]])) return;
+    if (!requireFields([["Store", needStore && !store], ["Account", !acc], ["Category", !category], ["Amount", !amt]])) return;
     if (op === "reduce" && amt > current + 0.005) { toast.error("That is more than the account holds", { description: `Balance is ${formatINR(current)}.` }); return; }
     setSaving(true);
-    try { if (await adjust({ accountId: acc, op, amount: amt, date: isoToDay(date), remarks: remarks.trim() })) { toast.success(op === "add" ? "Money added" : "Money reduced", { description: `${accounts.find((a) => a.id === acc)?.name} is now ${formatINR(next)}.` }); onClose(); } } finally { setSaving(false); }
+    try { if (await adjust({ accountId: acc, op, amount: amt, date: isoToDay(date), remarks: remarks.trim(), storeId: store, category })) { toast.success(op === "add" ? "Money added" : "Money reduced", { description: `${accounts.find((a) => a.id === acc)?.name} is now ${formatINR(next)}.` }); onClose(); } } finally { setSaving(false); }
   }
   return (
-    <RoxCenteredForm open={open} onClose={onClose} icon={Scale} width="max-w-md" title="Adjust balance" subtitle="Correct what an account holds. It is recorded as a dated entry, never a silent edit." canEdit={canManage}
+    <RoxCenteredForm open={open} onClose={onClose} icon={Scale} width="max-w-md" title="Add / reduce money" subtitle="Record money added to or taken out of an account, under a voucher category and a store." canEdit={canManage}
       readOnlyFooter={<div className="flex justify-end"><Button variant="outline" onClick={onClose}>Close</Button></div>}
       footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button><Button onClick={save} loading={saving} disabled={saving}>Save</Button></div>}>
       <div className="space-y-4">
@@ -79,12 +93,24 @@ export function AdjustForm({ open, onClose, accountId, onAddAccount }: { open: b
           <Label>Add or reduce</Label>
           <div className="mt-1.5 grid grid-cols-2 gap-3">
             {(["add", "reduce"] as const).map((o) => (
-              <button key={o} type="button" onClick={() => setOp(o)} aria-pressed={op === o}
+              <button key={o} type="button" onClick={() => pickOp(o)} aria-pressed={op === o}
                 className={cn("h-[38px] rounded-xl border text-[13px] font-semibold transition", op === o ? (o === "add" ? "border-emerald-500 bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500/15" : "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-500/15") : "border-input bg-card text-muted-foreground hover:border-[#4361EE]/40")}>
                 {o === "add" ? "+ Add money" : "− Reduce money"}
               </button>
             ))}
           </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <Label>Category *</Label>
+            <Select className="mt-1.5 h-[38px]" value={category} onChange={(e) => setCategory(e.target.value)} options={categoryOptions} placeholder={op === "add" ? "Receipt voucher" : "Payment voucher"} />
+          </div>
+          {needStore && (
+            <div>
+              <Label>Store *</Label>
+              <Select className="mt-1.5 h-[38px]" value={store} onChange={(e) => setStore(e.target.value)} options={storeOptions} placeholder="Select store" />
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-4">
           <BalanceLine label="Current balance" value={current} />
@@ -101,27 +127,33 @@ export function AdjustForm({ open, onClose, accountId, onAddAccount }: { open: b
 /* ── Transfer money ─────────────────────────────────────────────────────── */
 export function TransferForm({ open, onClose, fromId, onAddAccount }: { open: boolean; onClose: () => void; fromId?: string; onAddAccount?: AddAccountOpener }) {
   const { transfer, balanceOf, accounts, cashAccounts, canManage } = useCashBank();
+  const { stores, activeStoreId } = useStoreContext();
+  const liveStores = useMemo(() => stores.filter((s) => s.isActive), [stores]);
+  const storeOptions = useMemo(() => liveStores.map((s) => ({ label: s.name, value: s.id })), [liveStores]);
+  const [store, setStore] = useState("");
   const [from, setFrom] = useState(""); const [to, setTo] = useState("");
   const [amount, setAmount] = useState(""); const [date, setDate] = useState(new Date().toISOString());
   const [remarks, setRemarks] = useState(""); const [remarksOpen, setRemarksOpen] = useState(false); const [saving, setSaving] = useState(false);
-  useEffect(() => { if (open) { setFrom(fromId && fromId !== UNLINKED_ID ? fromId : cashAccounts[0]?.id ?? ""); setTo(""); setAmount(""); setDate(new Date().toISOString()); setRemarks(""); setRemarksOpen(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setFrom(fromId && fromId !== UNLINKED_ID ? fromId : cashAccounts[0]?.id ?? ""); setTo(""); setAmount(""); setDate(new Date().toISOString()); setRemarks(""); setRemarksOpen(false);
+    setStore(activeStoreId && liveStores.some((s) => s.id === activeStoreId) ? activeStoreId : liveStores.length === 1 ? liveStores[0].id : ""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const fromOptions = useAccountOptions();
   const toOptions = useAccountOptions(from);
   const current = from ? balanceOf(from) : 0;
   const amt = parseAmount(amount);
   const over = amt > current + 0.005;
   async function save() {
-    if (!requireFields([["Transfer from", !from], ["Transfer to", !to], ["Amount", !amt]])) return;
+    if (!requireFields([["Store", liveStores.length > 0 && !store], ["Transfer from", !from], ["Transfer to", !to], ["Amount", !amt]])) return;
     if (from === to) { toast.error("Pick two different accounts"); return; }
     if (over) { toast.error("That is more than the account holds", { description: `Balance is ${formatINR(current)}.` }); return; }
     setSaving(true);
-    try { if (await transfer({ fromId: from, toId: to, amount: amt, date: isoToDay(date), remarks: remarks.trim() })) { toast.success("Money transferred", { description: `${formatINR(amt)} from ${accounts.find((a) => a.id === from)?.name} to ${accounts.find((a) => a.id === to)?.name}.` }); onClose(); } } finally { setSaving(false); }
+    try { if (await transfer({ fromId: from, toId: to, amount: amt, date: isoToDay(date), remarks: remarks.trim(), storeId: store })) { toast.success("Money transferred", { description: `${formatINR(amt)} from ${accounts.find((a) => a.id === from)?.name} to ${accounts.find((a) => a.id === to)?.name}.` }); onClose(); } } finally { setSaving(false); }
   }
   return (
     <RoxCenteredForm open={open} onClose={onClose} icon={ArrowLeftRight} width="max-w-md" title="Transfer balance" subtitle="Move money between your cash and bank accounts. Both sides are recorded." canEdit={canManage}
       readOnlyFooter={<div className="flex justify-end"><Button variant="outline" onClick={onClose}>Close</Button></div>}
       footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button><Button onClick={save} loading={saving} disabled={saving}>Save</Button></div>}>
       <div className="space-y-4">
+        {liveStores.length > 0 && <div><Label>Store *</Label><Select className="mt-1.5 h-[38px]" value={store} onChange={(e) => setStore(e.target.value)} options={storeOptions} placeholder="Select store" /></div>}
         <div><Label>Transfer money from *</Label><Select className="mt-1.5 h-[38px]" value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value === to) setTo(""); }} options={fromOptions} placeholder="Select account" onAddNew={onAddAccount ? () => onAddAccount(setFrom) : undefined} addLabel="Add account" /></div>
         <div><Label>Transfer money to *</Label><Select className="mt-1.5 h-[38px]" value={to} onChange={(e) => setTo(e.target.value)} options={toOptions} placeholder="Select account" onAddNew={onAddAccount ? () => onAddAccount(setTo) : undefined} addLabel="Add account" /></div>
         <div className="grid grid-cols-2 gap-4">

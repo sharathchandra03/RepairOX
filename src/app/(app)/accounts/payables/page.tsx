@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ClipboardList, FileText, HandCoins, Plus, Receipt, Wallet } from "lucide-react";
+import { AlertTriangle, BookOpen, ClipboardList, FileText, HandCoins, Plus, Receipt, Wallet } from "lucide-react";
 import { NoPermission } from "@/components/common/no-permission";
 import { TableSearch } from "@/components/common/table-utility-bar";
 import { BillForm, type BillPrefill } from "@/components/accounts/payables/bill-form";
@@ -90,14 +90,18 @@ export default function PayablesPage() {
   const link = (id: string, href: string) => <Link href={href} onClick={(e) => e.stopPropagation()} className="font-bold text-[#4361EE] hover:underline">{id}</Link>;
 
   const supplierCols: InvColumn<VendorSummary>[] = [
-    { key: "v", pct: 22, header: "Supplier", align: "center", render: (s) => <VendorBox name={s.vendor} /> },
-    { key: "o", pct: 12, header: "Invoices owed", align: "center", render: (s) => <span className="font-bold tabular-nums">{formatINR(s.outstanding)}</span> },
+    { key: "v", pct: 20, header: "Supplier", align: "center", render: (s) => <VendorBox name={s.vendor} /> },
+    { key: "o", pct: 11, header: "Invoices owed", align: "center", render: (s) => <span className="font-bold tabular-nums">{formatINR(s.outstanding)}</span> },
     { key: "od", pct: 12, header: "Overdue", align: "center", render: (s) => <span className={cn("tabular-nums", s.overdue > 0 ? "font-bold text-rose-600" : "text-muted-foreground")}>{s.overdue > 0 ? formatINR(s.overdue) : "—"}</span> },
     { key: "u", pct: 13, header: "Received, not invoiced", align: "center", render: (s) => <span className="tabular-nums text-muted-foreground">{s.unbilled > 0 ? formatINR(s.unbilled) : "—"}</span> },
     { key: "a", pct: 12, header: "Advances held", align: "center", render: (s) => <span className="tabular-nums text-emerald-700">{s.advances > 0 ? formatINR(s.advances) : "—"}</span> },
     { key: "c", pct: 11, header: "Credit notes", align: "center", render: (s) => <span className="tabular-nums text-emerald-700">{s.credits > 0 ? formatINR(s.credits) : "—"}</span> },
     { key: "n", pct: 12, header: "Net owed", align: "center", render: (s) => <span className="font-bold tabular-nums">{formatINR(netOwed(s))}</span> },
-    { key: "act", pct: 10, header: "Action", align: "center", render: (s) => canPay ? <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); openPay({ vendorName: s.vendor }); }}>Pay</Button> : null },
+    { key: "act", pct: 16, header: "Action", align: "center", render: (s) => (
+      <div className="flex justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+        <Link href={`/accounts/payables/supplier/${encodeURIComponent(s.vendor)}?from=${encodeURIComponent("/accounts/payables")}`} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[12px] font-semibold text-[#4361EE] transition hover:bg-[#EEF1FD]"><BookOpen className="h-3.5 w-3.5" />Ledger</Link>
+        {canPay && <Button size="sm" variant="outline" onClick={() => openPay({ vendorName: s.vendor })}>Pay</Button>}
+      </div>) },
   ];
   const billCols: InvColumn<SupplierBill>[] = [
     { key: "id", pct: 9, header: "No.", align: "center", render: (b) => link(b.id, `/accounts/payables/${b.id}`) },
@@ -173,7 +177,7 @@ export default function PayablesPage() {
         </div>
         {tab !== "accounts" && <TableSearch value={query} onChange={setQuery} className="w-full sm:w-80" placeholder="Search suppliers, numbers, POs or references…" animatedPrefix="Search by " animatedWords={["supplier", "invoice no.", "PO", "payment reference"]} />}
       </div>
-      {tab === "suppliers" && <InvTable fill columns={supplierCols} rows={summaries.filter((s) => hit(s.vendor))} rowKey={(s) => s.vendor} itemLabel="supplier" resetKey={`${tab}${query}${dateF.key}`} emptyTitle={ready ? "No supplier balances" : "Loading…"} emptyHint="Record a supplier invoice or payment to start." />}
+      {tab === "suppliers" && <InvTable fill columns={supplierCols} rows={summaries.filter((s) => hit(s.vendor))} rowKey={(s) => s.vendor} onRowClick={(s) => router.push(`/accounts/payables/supplier/${encodeURIComponent(s.vendor)}?from=${encodeURIComponent("/accounts/payables")}`)} itemLabel="supplier" resetKey={`${tab}${query}${dateF.key}`} emptyTitle={ready ? "No supplier balances" : "Loading…"} emptyHint="Record a supplier invoice or payment to start." />}
       {tab === "invoices" && <InvTable fill columns={billCols} rows={invoices.filter((b) => hit(b.id, b.vendorName, b.supplierRef, b.poRef))} rowKey={(b) => b.id} onRowClick={(b) => router.push(`/accounts/payables/${b.id}`)} itemLabel="bill" resetKey={`${tab}${query}${dateF.key}`} emptyTitle={ready ? "No supplier invoices yet" : "Loading…"} emptyHint="Use “Record supplier bill” when an invoice arrives." />}
       {tab === "proformas" && <InvTable fill columns={pfCols} rows={proformas.filter((b) => hit(b.id, b.vendorName, b.supplierRef, b.poRef))} rowKey={(b) => b.id} onRowClick={(b) => router.push(`/accounts/payables/${b.id}`)} itemLabel="proforma" resetKey={`${tab}${query}${dateF.key}`} emptyTitle={ready ? "No proformas yet" : "Loading…"} emptyHint="Record the supplier's proforma when they ask for payment before dispatch." />}
       {tab === "payments" && <InvTable fill columns={payCols} rows={paymentsF.filter((p) => hit(p.id, p.vendorName, p.reference, p.account))} rowKey={(p) => p.id} itemLabel="payment" resetKey={`${tab}${query}${dateF.key}`} emptyTitle={ready ? "No payments yet" : "Loading…"} />}

@@ -170,11 +170,16 @@ export interface AddStaffInput {
   salaryAmount?: number;
   department?: string;
   designation?: string;
+  /** Home store id (a real branches.id): the robust binding. `branch` stays the display name. */
+  storeId?: string;
+  /** HR profile + attendance rules (see TeamMember). */
+  employeeCode?: string; joiningDate?: string; shiftStart?: string; shiftEnd?: string; weekOff?: number[]; graceMinutes?: number;
+  fullDayMinutes?: number; halfDayMinutes?: number; trackAttendance?: boolean; address?: string; emergencyContact?: string; dateOfBirth?: string;
 }
 
 export interface AddStaffResult {
   ok: boolean;
-  reason?: "duplicate_email" | "missing_password" | "missing_email" | "server_error" | "plan_limit";
+  reason?: "duplicate_email" | "duplicate_code" | "invalid_hr" | "missing_password" | "missing_email" | "server_error" | "plan_limit";
   /** Server-provided detail for generic failures. */
   error?: string;
   member?: TeamMember;
@@ -255,6 +260,8 @@ interface PermissionsContextValue {
     language?: string;
     accessPin?: string | null;
   }) => Promise<{ ok: boolean; reason?: string }>;
+  /** Re-read the team from the database (after an edit made through apiFetch). */
+  refreshTeam: () => Promise<void>;
   /** Authenticated fetch to a server route (attaches the bearer token). */
   apiFetch: (path: string, init?: RequestInit) => Promise<{ ok: boolean; status: number; json: any }>;
   resetPassword: (id: string, newPassword: string, opts?: { temporary?: boolean; email?: string }) => void;
@@ -870,9 +877,12 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       passwordHash: input.hasLogin && input.password ? hashPassword(input.password, id) : undefined,
       department: input.department,
       designation: input.designation ?? roleMap[input.roleId]?.label,
-      joiningDate: now.slice(0, 10),
+      joiningDate: input.joiningDate || now.slice(0, 10),
       salaryType: input.salaryType,
       salaryAmount: input.salaryAmount,
+      employeeCode: input.employeeCode, shiftStart: input.shiftStart, shiftEnd: input.shiftEnd, weekOff: input.weekOff, graceMinutes: input.graceMinutes,
+      fullDayMinutes: input.fullDayMinutes, halfDayMinutes: input.halfDayMinutes, trackAttendance: input.trackAttendance ?? true,
+      address: input.address, emergencyContact: input.emergencyContact, dateOfBirth: input.dateOfBirth,
       createdBy: currentUser?.name ?? CURRENT_USER.name,
       createdAt: now,
       updatedAt: now,
@@ -1191,7 +1201,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       return {
         grants, saveGrants, allRoles, getRoleById, isCustomRole, canDeleteRole, addRole, deleteRole, updateRoleWorkspaces, updateRoleMeta,
         team: exposedTeam, membersInRole: isDemoMode ? ((roleId: string) => DEMO_TEAM.filter((m) => m.roleId === roleId)) : membersInRole, getStaffById, setMemberRole, setMemberStore, deleteMember,
-        addStaff, updateStaff, updateProfile, apiFetch, resetPassword, setStaffStatus, toggleLogin,
+        addStaff, updateStaff, updateProfile, apiFetch, refreshTeam: refreshTeamFromDb, resetPassword, setStaffStatus, toggleLogin,
         authReady: hydrated, currentUser, login, logout, landingForRole,
         adminRoleId, activeRoleId, role, can, canStore, allowedWorkspaces,
         isPreviewing: previewRoleId !== null, previewRoleId, enterPreview, exitPreview,
@@ -1203,7 +1213,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     [
       grants, saveGrants, allRoles, getRoleById, isCustomRole, canDeleteRole, addRole, deleteRole, updateRoleWorkspaces, updateRoleMeta,
       team, membersInRole, getStaffById, setMemberRole, setMemberStore, deleteMember,
-      addStaff, updateStaff, updateProfile, apiFetch, resetPassword, setStaffStatus, toggleLogin,
+      addStaff, updateStaff, updateProfile, apiFetch, refreshTeamFromDb, resetPassword, setStaffStatus, toggleLogin,
       hydrated, currentUser, login, logout, landingForRole,
       adminRoleId, activeRoleId, role, can, canStore, allowedWorkspaces, previewRoleId, enterPreview, exitPreview,
       featureVisibility, setFeatureVisibility, setFeatureVisibilityBulk, getVisibility, getVisibilityByHref,

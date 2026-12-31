@@ -19,6 +19,8 @@
     "seed:ops:undo": "node scripts/seed-ops-data.mjs --undo",
     "db:migrate:status": "node scripts/migrate.mjs status",
     "db:migrate:dry": "node scripts/migrate.mjs up --dry-run",
+    "ledgers:verify": "node scripts/ledgers-verify.mjs",
+    "hr:verify": "node scripts/attendance-verify.mjs",
     "db:verify:tenancy": "node scripts/tenancy/rehearse.mjs scripts/tenancy/verify-multi-company.mjs",
     "db:backup": "node scripts/tenancy/backup.mjs",
     "tenancy:e2e": "tsx --conditions=react-server scripts/tenancy/e2e-company.ts",

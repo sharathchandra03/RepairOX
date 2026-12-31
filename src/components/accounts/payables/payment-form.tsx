@@ -12,7 +12,9 @@ import { RoxCenteredForm } from "@/components/ui/rox-centered-form";
 import { toast } from "@/components/ui/toaster";
 import { useInventoryOps } from "@/lib/inventory-ops-context";
 import { usePayables } from "@/lib/payables-context";
-import { PAY_MODES, accountBalance, autoAllocate, billOutstanding, creditUnallocated, paymentUnallocated, validatePayment, type PayMode, type SupplierPayment } from "@/lib/supplier-payables";
+import { purchaseGroups } from "@/lib/party-ledger";
+import { PAY_MODES, accountBalance, autoAllocate, billOutstanding, creditUnallocated, paymentUnallocated, proformaPaid, validatePayment, type PayMode, type SupplierPayment } from "@/lib/supplier-payables";
+import { fmtDate } from "@/components/inventory/doc-ui";
 import { cn, formatINR } from "@/lib/utils";
 
 export type PayPrefill = { vendorName?: string; billId?: string; amount?: number; poRef?: string; proformaId?: string };
@@ -44,8 +46,9 @@ export function PaymentForm({ open, onClose, prefill, onSaved }: { open: boolean
   }, [open, prefill]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open_ = useMemo(() => (vendorName ? invoicesOf(vendorName).sort((a, b) => (a.dueDate || a.billDate).localeCompare(b.dueDate || b.billDate)) : []), [vendorName, bills, allocations]); // eslint-disable-line react-hooks/exhaustive-deps
-  const vendorPos = docs.filter((d) => d.type === "purchase_order" && d.party === vendorName && d.status !== "cancelled" && d.status !== "closed");
   const proformas = bills.filter((b) => b.kind === "proforma" && b.vendorName === vendorName && b.status === "open");
+  // Not invoiced yet: purchase orders with something still owing, and open proformas, so the payment can say what it is for.
+  const payablePOs = useMemo(() => (vendorName ? purchaseGroups({ vendor: vendorName, docs, bills, payments, allocations }).filter((g) => g.kind === "po" && g.outstanding > 0.005) : []), [vendorName, docs, bills, payments, allocations]);
   const heldAdvance = payments.filter((p) => p.vendorName === vendorName && p.status === "posted").reduce((n, p) => n + paymentUnallocated(p, allocations), 0);
   const heldCredit = bills.filter((b) => b.kind === "credit_note" && b.settleAs !== "refund" && b.vendorName === vendorName).reduce((n, b) => n + creditUnallocated(b, allocations, refunds), 0);
   const activeAccounts = accounts.filter((a) => a.active || a.id === accountId);
@@ -93,7 +96,7 @@ export function PaymentForm({ open, onClose, prefill, onSaved }: { open: boolean
       </div>
 
       {vendorName && (
-        <div className="space-y-2">
+        <div className="space-y-2 pt-3">
           <div className="flex items-center justify-between"><Label>Apply to invoices</Label>
             <Button size="sm" variant="outline" disabled={amt <= 0 || open_.length === 0} onClick={spread}>Pay oldest first</Button></div>
           {open_.length === 0 ? <p className="rounded-xl border border-dashed border-input px-3 py-3 text-[12.5px] text-muted-foreground">No unpaid invoices from {vendorName}. This will be held as an advance.</p> : (
@@ -114,15 +117,36 @@ export function PaymentForm({ open, onClose, prefill, onSaved }: { open: boolean
           <p className={cn("text-[12.5px]", rest < -0.005 ? "font-semibold text-rose-600" : "text-muted-foreground")}>
             Applied {formatINR(applied)} of {formatINR(amt)}{rest > 0.005 ? ` · ${formatINR(rest)} will be held as an advance for this supplier` : rest < -0.005 ? " · more than the amount paid" : ""}
           </p>
-          {rest > 0.005 && (poRef !== "" || vendorPos.length > 0 || proformas.length > 0) && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div><Label>Advance for PO <span className="font-normal">(optional)</span></Label><Select className="mt-1.5 h-[34px]" value={poRef} onChange={(e) => setPoRef(e.target.value)} placeholder="None" options={[{ label: "None", value: "" }, ...vendorPos.map((p) => ({ label: p.id, value: p.id }))]} /></div>
-              <div><Label>Pays proforma <span className="font-normal">(optional)</span></Label><Select className="mt-1.5 h-[34px]" value={proformaId} onChange={(e) => setProformaId(e.target.value)} placeholder="None" options={[{ label: "None", value: "" }, ...proformas.map((p) => ({ label: `${p.supplierRef || p.id} · ${formatINR(p.total)}`, value: p.id }))]} /></div>
+          {(open_.length === 0 || rest > 0.005) && (payablePOs.length > 0 || proformas.length > 0) && (
+            <div className="space-y-2 pt-1">
+              <Label>Which purchase order or proforma is this for? <span className="font-normal">(optional)</span></Label>
+              <p className="text-[12px] text-muted-foreground">Not invoiced yet? Pick what you are paying. It is held as an advance for it and applied automatically when the supplier&apos;s invoice is recorded.</p>
+              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                {payablePOs.map((g) => {
+                  const on = poRef === g.id && !proformaId;
+                  return (
+                    <li key={g.id} className={cn("flex flex-wrap items-center gap-3 px-3 py-2.5 text-[13px]", on && "bg-[#F7F9FF]")}>
+                      <Checkbox checked={on} onChange={(v) => { setProformaId(""); setPoRef(v ? g.id : ""); if (v && !amount) setAmount(String(g.outstanding)); }} aria-label={`Pay for ${g.id}`} />
+                      <div className="min-w-0 flex-1"><p className="font-semibold">{g.id} <span className="font-normal text-muted-foreground">· Purchase order · {fmtDate(g.date)}</span></p><p className="text-[11.5px] text-muted-foreground">Value {formatINR(g.value)} · paid {formatINR(g.paid)} · owing <b className="text-foreground">{formatINR(g.outstanding)}</b></p></div>
+                    </li>
+                  );
+                })}
+                {proformas.map((p) => {
+                  const out = Math.max(p.total - proformaPaid(p, payments), 0);
+                  const on = proformaId === p.id;
+                  return (
+                    <li key={p.id} className={cn("flex flex-wrap items-center gap-3 px-3 py-2.5 text-[13px]", on && "bg-[#F7F9FF]")}>
+                      <Checkbox checked={on} onChange={(v) => { setProformaId(v ? p.id : ""); setPoRef(v ? p.poRef : ""); if (v && !amount && out) setAmount(String(out)); }} aria-label={`Pay proforma ${p.supplierRef || p.id}`} />
+                      <div className="min-w-0 flex-1"><p className="font-semibold">{p.supplierRef || p.id} <span className="font-normal text-muted-foreground">· Proforma · {fmtDate(p.billDate)}</span></p><p className="text-[11.5px] text-muted-foreground">Amount {formatINR(p.total)} · paid {formatINR(proformaPaid(p, payments))} · owing <b className="text-foreground">{formatINR(out)}</b></p></div>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
         </div>
       )}
-      <div><Label>Note <span className="font-normal">(optional)</span></Label><Textarea className="mt-1.5 min-h-[44px]" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+      <div className="pt-3"><Label>Note <span className="font-normal">(optional)</span></Label><Textarea className="mt-1.5 min-h-[44px]" value={note} onChange={(e) => setNote(e.target.value)} /></div>
       {error && <p role="alert" className="text-[12.5px] font-semibold text-rose-600">{error}</p>}
     </RoxCenteredForm>
   );

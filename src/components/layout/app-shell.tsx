@@ -151,7 +151,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // index resume); closes nothing — logout handles the close. Strictly separate
   // from presence above (Online ≠ Working). ONLY eligible Sales Agents are
   // tracked this phase — the owner (a non-Sales-Agent) never gets a session.
-  useWorkSessionAutoStart(isSalesAgent);
+  // Attendance: every CRM employee who is in attendance is clocked from login to logout (breaks off, closed-app time never counted),
+  // not only Sales Agents. Owners are off by default (staff.track_attendance); Ninja shifts are started explicitly in the field app.
+  const clockedForAttendance = !!currentUser && currentUser.trackAttendance !== false && currentUser.loginEnabled && currentUser.roleId !== "ninja" && !isDemoMode;
+  useWorkSessionAutoStart(isSalesAgent || clockedForAttendance);
 
   // Route guard — once the session is restored, bounce anyone who isn't
   // signed in back to the login screen. Access is centrally controlled.

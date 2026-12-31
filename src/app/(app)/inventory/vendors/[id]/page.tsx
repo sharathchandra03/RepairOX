@@ -34,6 +34,7 @@ import { cn, formatINR } from "@/lib/utils";
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const ledgerHref = (name: string, tab?: string, vendorId?: string) => `/accounts/payables?supplier=${encodeURIComponent(name)}${tab ? `&tab=${tab}` : ""}${vendorId ? `&from=${encodeURIComponent(vendorId)}` : ""}`;
 
+const supplierLedgerHref = (name: string, vendorId: string) => `/accounts/payables/supplier/${encodeURIComponent(name)}?from=${encodeURIComponent(`/inventory/vendors/${vendorId}`)}`;
 function CardMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
   return (
     <Dropdown width="w-40" trigger={({ toggle }) => <button type="button" aria-label="More" onClick={toggle} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted"><MoreVertical className="h-4 w-4" /></button>}>
@@ -134,7 +135,7 @@ export default function SupplierPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canPayables && <Button variant="outline" className="gap-2" onClick={() => router.push(ledgerHref(vendor.name, undefined, vendor.id))}><Eye className="h-4 w-4" />View Ledger</Button>}
+            {canPayables && <Button variant="outline" className="gap-2" onClick={() => router.push(supplierLedgerHref(vendor.name, vendor.id))}><Eye className="h-4 w-4" />View Ledger</Button>}
             {canManage && <Button className="gap-2" onClick={() => setEditOpen(true)}><Pencil className="h-4 w-4" />Edit Company Details</Button>}
             {canDelete && <Button variant="outline" className="gap-2 text-rose-600" onClick={() => setConfirm({ kind: "supplier", id: vendor.id })}><Trash2 className="h-4 w-4" />Delete</Button>}
           </div>
@@ -214,7 +215,7 @@ export default function SupplierPage() {
           </DetailSection>
 
           {canPayables && (
-            <DetailSection id="balance" icon={Wallet} title="Balance" accent="emerald" delay={0.1} action={<Link href={ledgerHref(vendor.name, undefined, vendor.id)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline"><Eye className="h-3 w-3" />View Ledger</Link>}>
+            <DetailSection id="balance" icon={Wallet} title="Balance" accent="emerald" delay={0.1} action={<Link href={supplierLedgerHref(vendor.name, vendor.id)} className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4361EE] hover:underline"><Eye className="h-3 w-3" />View Ledger</Link>}>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 to-white p-5">
                   <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-rose-100 text-rose-600"><Wallet className="h-[18px] w-[18px]" /></span><p className="text-[12.5px] font-semibold text-rose-700">Net payables</p></div>
@@ -294,7 +295,7 @@ export default function SupplierPage() {
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Quick actions</h3>
             <div className="mt-3 space-y-2">
-              {canPayables && <Link href={ledgerHref(vendor.name, undefined, vendor.id)} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]"><Eye className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">View ledger</span><span className="block text-[11.5px] text-muted-foreground">Invoices, payments and balance in Payables</span></span></Link>}
+              {canPayables && <Link href={supplierLedgerHref(vendor.name, vendor.id)} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EEF1FD] text-[#4361EE]"><Eye className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">View ledger</span><span className="block text-[11.5px] text-muted-foreground">What we bought, paid and still owe</span></span></Link>}
               {canPO && <Link href={`/inventory/purchase-orders/new?vendor=${encodeURIComponent(vendor.name)}`} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-700"><ClipboardList className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">New purchase order</span><span className="block text-[11.5px] text-muted-foreground">Starts with this supplier selected</span></span></Link>}
               {canRecord && <Link href={`/accounts/payables?new=invoice&vendor=${encodeURIComponent(vendor.name)}`} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-teal-50 text-teal-700"><FileText className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">Record supplier bill</span><span className="block text-[11.5px] text-muted-foreground">When this supplier's invoice arrives</span></span></Link>}
               {canPay && <Link href={`/accounts/payables?pay=1&vendor=${encodeURIComponent(vendor.name)}`} className="flex w-full items-center gap-3 rounded-xl border border-border px-4 py-3 transition hover:bg-muted/40"><span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><HandCoins className="h-4 w-4" /></span><span><span className="block text-[13px] font-semibold">Record payment</span><span className="block text-[11.5px] text-muted-foreground">Pay or advance to this supplier</span></span></Link>}

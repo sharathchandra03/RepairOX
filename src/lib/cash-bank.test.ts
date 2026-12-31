@@ -8,7 +8,7 @@ import type { FinanceAccount, SupplierPayment, SupplierRefund } from "./supplier
 const acc = (o: Partial<FinanceAccount>): FinanceAccount => ({ id: "FA-0001", name: "HDFC", kind: "bank", detail: "", openingBalance: 5000, active: true, ...o });
 const entry = (o: Partial<AccountEntry>): AccountEntry => ({
   id: "CB-00001", accountId: "FA-0001", date: "2026-01-02", kind: "payment_in", direction: "in", amount: 1000, mode: "upi", party: "Ram", refType: "", refId: "", refLabel: "",
-  sourceKey: "", remarks: "", transferGroup: "", status: "posted", voidReason: "", createdByName: "", createdAt: "2026-01-02T10:00:00Z", ...o,
+  sourceKey: "", remarks: "", transferGroup: "", status: "posted", voidReason: "", createdByName: "", createdAt: "2026-01-02T10:00:00Z", storeId: "", category: "", ...o,
 });
 const pay = (o: Partial<SupplierPayment>): SupplierPayment => ({
   id: "SP-0001", vendorId: "", vendorName: "Acme", amount: 400, mode: "upi", account: "", accountId: "FA-0001", reference: "", paidAt: "2026-01-03T09:00:00Z", poRef: "", proformaId: "",

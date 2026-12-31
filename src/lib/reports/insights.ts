@@ -138,7 +138,7 @@ export function generateInsights(full: ReportDataset, filters: ReportFilters): I
       title: `${formatINR(overdue)} in overdue invoices`,
       detail: "Follow up on unpaid invoices past their due date to improve cash flow.",
       metric: formatINR(overdue),
-      drillHref: "/shop/payments",
+      drillHref: "/accounts/receivables",
     });
   }
 

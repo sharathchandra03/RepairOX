@@ -16,6 +16,7 @@ const LS_KEY = "repairox-cash-bank";
 let entries: AccountEntry[] = [];
 let useDb = false;
 let actor = "";
+let localStoreId = "";
 let loadedFor = "";
 let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
 let warned = false;
@@ -33,6 +34,7 @@ const ERRORS: Record<string, string> = {
   cash_bank_reason_required: "A reason is required.",
   cash_bank_not_manual: "Only transfers and add / reduce money can be voided here. Cancel the source record instead.",
   cash_bank_not_found: "That entry was not found.",
+  cash_bank_store_invalid: "That store is not available to you. Pick one of your stores.",
 };
 export function friendlyCashBankError(msg: string): string {
   for (const [k, v] of Object.entries(ERRORS)) if (msg.includes(k)) return v;
@@ -64,8 +66,9 @@ export async function refreshEntries(): Promise<void> {
   const { data, error } = await supabase.from("account_entries").select("*").order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(5000);
   if (!error) setEntries((data ?? []).map(rowToEntry));
 }
-export function configureCashBank(opts: { useDb: boolean; actor: string; userKey: string }): void {
+export function configureCashBank(opts: { useDb: boolean; actor: string; userKey: string; storeId?: string }): void {
   actor = opts.actor;
+  localStoreId = opts.storeId ?? "";
   const key = `${opts.useDb ? "db" : "local"}:${opts.userKey}`;
   if (key === loadedFor) return;
   loadedFor = key;
@@ -92,6 +95,9 @@ export type PostInput = {
   refType?: string; refId?: string; refLabel?: string; sourceKey?: string; remarks?: string; date?: string;
   /** Leave empty for Cash in hand (cash) or Unlinked (every other mode). */
   accountId?: string;
+  /** Store the money belongs to. Leave empty: the database takes the source record's store, then the poster's own. */
+  storeId?: string;
+  category?: string;
 };
 const isCash = (m?: string) => (m ?? "").trim().toLowerCase() === "cash";
 let nextAccount = "";
@@ -114,6 +120,7 @@ export async function postEntry(input: PostInput): Promise<AccountEntry | null> 
       const { data, error } = await supabase.rpc("cash_bank_post", { p: {
         kind: input.kind, direction: input.direction, amount: input.amount, mode: input.mode ?? "", party: input.party ?? "", ref_type: input.refType ?? "", ref_id: input.refId ?? "",
         ref_label: input.refLabel ?? "", source_key: input.sourceKey ?? "", remarks: input.remarks ?? "", date, account_id: accountId,
+        store_id: input.storeId ?? "", category: input.category ?? "",
       } });
       if (error) throw new Error(error.message);
       const row = rowToEntry(data);
@@ -124,7 +131,7 @@ export async function postEntry(input: PostInput): Promise<AccountEntry | null> 
     const row: AccountEntry = {
       id: nextLocalId(), accountId: accountId || (isCash(input.mode) ? CASH_ACCOUNT_ID : ""), date, kind: input.kind, direction: input.direction, amount: input.amount,
       mode: input.mode ?? "", party: input.party ?? "", refType: input.refType ?? "", refId: input.refId ?? "", refLabel: input.refLabel ?? "", sourceKey: input.sourceKey ?? "",
-      remarks: input.remarks ?? "", transferGroup: "", status: "posted", voidReason: "", createdByName: actor, createdAt: new Date().toISOString(),
+      remarks: input.remarks ?? "", transferGroup: "", status: "posted", voidReason: "", createdByName: actor, createdAt: new Date().toISOString(), storeId: input.storeId || localStoreId, category: input.category ?? "",
     };
     merge([row]); saveLocal();
     return row;
@@ -137,7 +144,7 @@ export async function postEntry(input: PostInput): Promise<AccountEntry | null> 
 
 /** Customer money in / out for an invoice: posts the CHANGE in the paid amount, so the invoice's rows always add up to what it says it was paid. */
 export async function postInvoicePaymentChange(o: {
-  invoiceId: string; reference: string; customer: string; mode?: string; prevPaid: number; newPaid: number; date?: string; accountId?: string;
+  invoiceId: string; reference: string; customer: string; mode?: string; prevPaid: number; newPaid: number; date?: string; accountId?: string; storeId?: string;
 }): Promise<void> {
   const hint = takeNextPaymentAccount();
   const delta = Math.round((o.newPaid - o.prevPaid) * 100) / 100;
@@ -146,7 +153,7 @@ export async function postInvoicePaymentChange(o: {
   await postEntry({
     kind: delta > 0 ? "payment_in" : "payment_out", direction: delta > 0 ? "in" : "out", amount: Math.abs(delta), mode: o.mode, party: o.customer,
     refType: "invoice", refId: o.invoiceId, refLabel: o.reference, sourceKey: `inv:${o.invoiceId}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
-    remarks: delta > 0 ? "" : "Payment reduced on the invoice", date: o.date, accountId,
+    remarks: delta > 0 ? "" : "Payment reduced on the invoice", date: o.date, accountId, storeId: o.storeId,
   });
 }
 
@@ -169,30 +176,36 @@ export async function voidBySource(refType: string, refId: string, reason: strin
   } catch (e) { console.warn("[cash-bank] void skipped:", e instanceof Error ? e.message : e); }
 }
 
+/** Void the one row posted under a source key (local mode; the database voids through its own RPC). */
+export async function voidBySourceKey(sourceKey: string, reason: string): Promise<void> {
+  setEntries(entries.map((e) => (e.sourceKey === sourceKey && e.status === "posted" ? { ...e, status: "void" as const, voidReason: reason } : e)));
+  saveLocal();
+}
+
 /* ── Manual money moves (Cash & Bank page) ──────────────────────────────── */
-export async function transferMoney(o: { fromId: string; toId: string; amount: number; date: string; remarks: string; available: number; toName: string; fromName: string }): Promise<boolean> {
+export async function transferMoney(o: { fromId: string; toId: string; amount: number; date: string; remarks: string; available: number; toName: string; fromName: string; storeId?: string }): Promise<boolean> {
   if (!(o.amount > 0)) return fail("cash_bank_bad_amount");
   if (!o.fromId || !o.toId || o.fromId === o.toId) return fail("cash_bank_same_account");
   if (o.amount > o.available + 0.005) return fail("cash_bank_insufficient");
   if (useDb && supabase) {
-    const { error } = await supabase.rpc("cash_bank_transfer", { p: { from_id: o.fromId, to_id: o.toId, amount: o.amount, date: o.date, remarks: o.remarks } });
+    const { error } = await supabase.rpc("cash_bank_transfer", { p: { from_id: o.fromId, to_id: o.toId, amount: o.amount, date: o.date, remarks: o.remarks, store_id: o.storeId ?? "" } });
     if (error) return fail(error.message);
     await refreshEntries();
     return true;
   }
   const out = nextLocalId();
-  const base = { kind: "transfer_out" as const, mode: "", refType: "", refId: "", refLabel: "", sourceKey: "", remarks: o.remarks, transferGroup: out, status: "posted" as const, voidReason: "", createdByName: actor, createdAt: new Date().toISOString(), date: o.date };
+  const base = { kind: "transfer_out" as const, mode: "", refType: "", refId: "", refLabel: "", sourceKey: "", remarks: o.remarks, transferGroup: out, status: "posted" as const, voidReason: "", createdByName: actor, createdAt: new Date().toISOString(), date: o.date, storeId: o.storeId || localStoreId, category: "" };
   const outRow: AccountEntry = { ...base, id: out, accountId: o.fromId, direction: "out", amount: o.amount, party: o.toName };
   entries = [outRow, ...entries];
   const inRow: AccountEntry = { ...base, id: nextLocalId(), kind: "transfer_in", accountId: o.toId, direction: "in", amount: o.amount, party: o.fromName };
   merge([outRow, inRow]); saveLocal();
   return true;
 }
-export async function adjustMoney(o: { accountId: string; op: "add" | "reduce"; amount: number; date: string; remarks: string }): Promise<boolean> {
+export async function adjustMoney(o: { accountId: string; op: "add" | "reduce"; amount: number; date: string; remarks: string; storeId?: string; category?: string }): Promise<boolean> {
   if (!(o.amount > 0)) return fail("cash_bank_bad_amount");
   if (!o.accountId) return fail("cash_bank_account_invalid");
   if (useDb && supabase) {
-    const { error } = await supabase.rpc("cash_bank_adjust", { p: { account_id: o.accountId, op: o.op, amount: o.amount, date: o.date, remarks: o.remarks } });
+    const { error } = await supabase.rpc("cash_bank_adjust", { p: { account_id: o.accountId, op: o.op, amount: o.amount, date: o.date, remarks: o.remarks, store_id: o.storeId ?? "", category: o.category ?? "" } });
     if (error) return fail(error.message);
     await refreshEntries();
     return true;
@@ -200,6 +213,7 @@ export async function adjustMoney(o: { accountId: string; op: "add" | "reduce"; 
   const row: AccountEntry = {
     id: nextLocalId(), accountId: o.accountId, date: o.date, kind: o.op === "add" ? "adjust_add" : "adjust_reduce", direction: o.op === "add" ? "in" : "out", amount: o.amount,
     mode: "", party: "", refType: "", refId: "", refLabel: "", sourceKey: "", remarks: o.remarks, transferGroup: "", status: "posted", voidReason: "", createdByName: actor, createdAt: new Date().toISOString(),
+    storeId: o.storeId || localStoreId, category: o.category ?? "",
   };
   merge([row]); saveLocal();
   return true;

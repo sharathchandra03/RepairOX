@@ -1,160 +1,94 @@
 "use client";
-
-import { useState } from "react";
-import { Plus, CheckCircle2, Clock, Wallet } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
+/* Employees → Advances & Loans. Money given to employees before payday or as a loan, and what comes back. Every entry
+   is on the employee's own ledger and in Cash & Bank (so the Daily Ledger shows it). Recover an advance by paying a
+   lower salary, or record a repayment when the employee pays back. */
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BookOpen, HandCoins, Landmark, Plus, Undo2, Users } from "lucide-react";
+import { NoPermission } from "@/components/common/no-permission";
+import { TableSearch } from "@/components/common/table-utility-bar";
+import { EmployeeEntryForm, type EmployeeAction } from "@/components/ledger/employee-entry-form";
+import { ToneChip, fmtDate } from "@/components/inventory/doc-ui";
+import { InvTable, type InvColumn } from "@/components/inventory/inv-table";
+import { useInvDateFilter } from "@/components/inventory/inv-date-strip";
+import { InvKpi, InvPageHeader, StatusTabs } from "@/components/inventory/inv-ui";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { useEmployeeLedger } from "@/lib/employee-ledger";
+import { usePermissions } from "@/lib/permissions-context";
+import { useStoreContext } from "@/lib/store-context";
+import { EMPLOYEE_KIND_LABEL, employeeSummary, sideBalance, type EmployeeEntry } from "@/lib/party-ledger";
 import { cn, formatINR } from "@/lib/utils";
-import { useLedger } from "@/lib/accounting-service";
 
-/* ─── Types ─────────────────────────────────────────────────────────── */
+type Tab = "owing" | "entries";
+const KINDS = new Set(["advance", "loan", "repayment"]);
 
-type SalaryAdvance = {
-  id: string;
-  employeeId: string;
-  employeeName: string;
-  branch: string;
-  requestDate: string;
-  amount: number;
-  reason: string;
-  status: "pending" | "approved" | "rejected" | "recovered";
-  approvedDate?: string;
-  recoverySchedule?: string;
-  recoveredAmount: number;
-};
+export default function AdvancesAndLoansPage() {
+  const router = useRouter();
+  const { team } = usePermissions();
+  const { entries, canView, canManage, ready } = useEmployeeLedger();
+  const { getStore } = useStoreContext();
+  const dateF = useInvDateFilter();
+  const [tab, setTab] = useState<Tab>("owing");
+  const [query, setQuery] = useState("");
+  const [form, setForm] = useState<EmployeeAction | null>(null);
+  const nameOf = (id: string) => team.find((m) => m.id === id)?.name ?? "Former employee";
+  const q = query.trim().toLowerCase();
+  const ledgerHref = (id: string) => `/employees/ledger/${encodeURIComponent(id)}`;
 
-const STATUS_TONE: Record<SalaryAdvance["status"], string> = {
-  pending: "bg-warning/10 text-amber-700 ring-warning/30",
-  approved: "bg-success/10 text-emerald-700 ring-success/30",
-  rejected: "bg-rose-50 text-rose-700 ring-rose-200",
-  recovered: "bg-info/10 text-info ring-info/20",
-};
+  const mine = useMemo(() => entries.filter((e) => KINDS.has(e.kind)), [entries]);
+  const sum = (k: EmployeeEntry["kind"]) => mine.filter((e) => e.status === "posted" && e.kind === k).reduce((n, e) => n + e.amount, 0);
+  const owing = useMemo(() => team.map((m) => ({ m, s: employeeSummary(entries.filter((e) => e.staffId === m.id)) }))
+    .filter((r) => r.s.advances + r.s.loans > 0 && (!q || r.m.name.toLowerCase().includes(q))).sort((a, b) => b.s.balance - a.s.balance), [team, entries, q]);
+  const rows = useMemo(() => mine.filter((e) => dateF.matches(`${e.date}T12:00:00`) && (!q || `${nameOf(e.staffId)} ${EMPLOYEE_KIND_LABEL[e.kind]} ${e.remarks}`.toLowerCase().includes(q))), [mine, dateF.matches, q, team]); // eslint-disable-line react-hooks/exhaustive-deps
+  const outstanding = owing.reduce((n, r) => n + Math.max(r.s.balance, 0), 0);
 
-/* ─── Seed ───────────────────────────────────────────────────────────── */
+  const owingCols: InvColumn<(typeof owing)[number]>[] = [
+    { key: "n", pct: 26, header: "Employee", align: "left", render: (r) => <div className="min-w-0"><p className="truncate font-semibold">{r.m.name}</p><p className="truncate text-[11.5px] text-muted-foreground">{r.m.designation || r.m.branch}</p></div> },
+    { key: "a", pct: 13, header: "Advances", align: "center", render: (r) => <span className="tabular-nums">{formatINR(r.s.advances)}</span> },
+    { key: "l", pct: 13, header: "Loans", align: "center", render: (r) => <span className="tabular-nums">{formatINR(r.s.loans)}</span> },
+    { key: "r", pct: 13, header: "Repaid", align: "center", render: (r) => <span className="tabular-nums text-emerald-700">{formatINR(r.s.repaid)}</span> },
+    { key: "b", pct: 17, header: "Ledger balance", align: "center", render: (r) => <span className={cn("whitespace-nowrap font-bold tabular-nums", r.s.balance > 0 && "text-rose-600")}>{r.s.balance === 0 ? "Settled" : sideBalance(r.s.balance, "dr")}</span> },
+    { key: "act", pct: 18, header: "Action", align: "center", render: (r) => (
+      <div className="flex justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+        <Link href={ledgerHref(r.m.id)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[12px] font-semibold text-[#4361EE] transition hover:bg-[#EEF1FD]"><BookOpen className="h-3.5 w-3.5" />Ledger</Link>
+      </div>) },
+  ];
+  const entryCols: InvColumn<EmployeeEntry>[] = [
+    { key: "d", pct: 11, header: "Date", align: "center", render: (e) => <span className={cn("whitespace-nowrap text-muted-foreground", e.status === "void" && "line-through")}>{fmtDate(`${e.date}T12:00:00`)}</span> },
+    { key: "n", pct: 22, header: "Employee", align: "left", render: (e) => <Link href={ledgerHref(e.staffId)} onClick={(ev) => ev.stopPropagation()} className={cn("block truncate font-semibold text-[#4361EE] hover:underline", e.status === "void" && "line-through opacity-60")}>{nameOf(e.staffId)}</Link> },
+    { key: "t", pct: 14, header: "Type", align: "center", render: (e) => <ToneChip tone={e.status === "void" ? "neutral" : e.kind === "repayment" ? "success" : e.kind === "loan" ? "violet" : "info"} label={EMPLOYEE_KIND_LABEL[e.kind]} /> },
+    { key: "a", pct: 13, header: "Amount", align: "center", render: (e) => <span className={cn("whitespace-nowrap font-bold tabular-nums", e.kind === "repayment" ? "text-emerald-700" : "text-rose-600", e.status === "void" && "line-through opacity-50")}>{e.kind === "repayment" ? "+" : "−"}{formatINR(e.amount)}</span> },
+    { key: "s", pct: 14, header: "Store", align: "center", render: (e) => { const s = getStore(e.storeId)?.name; return s ? <span title={s} className="inline-flex max-w-full items-center rounded-full bg-[#EEF1FD] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#3347B8] ring-1 ring-inset ring-[#4361EE]/20"><span className="truncate">{s}</span></span> : <span className="text-muted-foreground">—</span>; } },
+    { key: "r", pct: 26, header: "Notes", align: "left", render: (e) => <span className={cn("block truncate text-[12.5px]", e.status === "void" ? "text-rose-600" : "text-amber-700")} title={e.status === "void" ? `Void: ${e.voidReason}` : e.remarks}>{e.status === "void" ? `Void: ${e.voidReason}` : e.remarks || "—"}</span> },
+  ];
 
-// No seed data — advances are managed by users via "New Request"
-
-/* ─── Page ────────────────────────────────────────────────────────────── */
-
-export default function SalaryAdvancesPage() {
-  const [advances, setAdvances] = useState<SalaryAdvance[]>([]);
-  const { addEntry } = useLedger();
-
-  const totalOutstanding = advances
-    .filter((a) => a.status === "approved")
-    .reduce((s, a) => s + (a.amount - a.recoveredAmount), 0);
-  const pendingCount = advances.filter((a) => a.status === "pending").length;
-  const totalDisbursed = advances
-    .filter((a) => a.status === "approved" || a.status === "recovered")
-    .reduce((s, a) => s + a.amount, 0);
-
-  function approveAdvance(id: string) {
-    const advance = advances.find((a) => a.id === id);
-    if (!advance) return;
-
-    setAdvances((prev) =>
-      prev.map((a) => a.id === id ? { ...a, status: "approved" as const, approvedDate: new Date().toISOString().slice(0, 10), recoverySchedule: "3 months" } : a)
-    );
-
-    // Auto-create ledger entry for advance disbursement
-    addEntry({
-      date: new Date().toISOString().slice(0, 10),
-      type: "advance_salary",
-      account: "Salary Advance",
-      description: `Salary advance disbursed - ${advance.employeeName}`,
-      debit: advance.amount,
-      credit: 0,
-      reference: advance.id,
-      createdBy: "System",
-      status: "posted",
-    });
-  }
-
+  if (!canView) return <NoPermission title="Advances & Loans" subtitle="Ask an administrator for the Manage Payments permission." />;
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="Employees"
-        title="Salary Advances"
-        subtitle="Manage advance salary requests, approvals, and recovery schedules."
-        actions={<Button size="md"><Plus className="h-4 w-4" /> New Request</Button>}
-      />
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Outstanding" value={formatINR(totalOutstanding)} icon={<Wallet className="h-4 w-4 text-amber-600" />} />
-        <StatCard label="Total Disbursed" value={formatINR(totalDisbursed)} icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />} />
-        <StatCard label="Pending Requests" value={String(pendingCount)} icon={<Clock className="h-4 w-4 text-[#4361EE]" />} />
-        <StatCard label="Total Requests" value={String(advances.length)} icon={<Wallet className="h-4 w-4 text-zinc-500" />} />
+    <div className="rox-lock-root space-y-4">
+      <InvPageHeader icon={HandCoins} title="Advances & Loans" subtitle="Money given to employees and what has come back. Every entry is on the employee's ledger and in Cash & Bank."
+        hint="Give an advance or a loan from an account. Recover it by paying a lower salary on the Payroll page, or record a repayment here when the employee pays back. Each employee's ledger shows the running balance."
+        actions={canManage ? <>
+          <Button variant="outline" className="gap-2" onClick={() => setForm("repayment")}><Undo2 className="h-4 w-4" />Record repayment</Button>
+          <Button className="gap-2" onClick={() => setForm("advance")}><Plus className="h-4 w-4" />Advance / loan</Button>
+        </> : undefined} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <InvKpi label="Advances given" value={formatINR(sum("advance"))} icon={HandCoins} tone="brand" hint="All time" />
+        <InvKpi label="Loans given" value={formatINR(sum("loan"))} icon={Landmark} tone="violet" hint="All time" />
+        <InvKpi label="Repaid" value={formatINR(sum("repayment"))} icon={Undo2} tone="emerald" hint="Cash and bank repayments" />
+        <InvKpi label="To recover" value={formatINR(outstanding)} icon={Users} tone={outstanding ? "amber" : "emerald"} hint={`${owing.filter((r) => r.s.balance > 0).length} employees owe`} />
       </div>
-
-      {/* Advances Table */}
-      <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
-        <div className="hidden sm:grid sm:grid-cols-[1fr_120px_100px_120px_100px_90px] gap-2 px-5 py-2.5 border-b border-border bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          <div>Employee</div>
-          <div>Request Date</div>
-          <div className="text-right">Amount</div>
-          <div>Recovery</div>
-          <div className="text-right">Remaining</div>
-          <div className="text-center">Status</div>
-        </div>
-
-        <div className="divide-y divide-border">
-          {advances.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <Wallet className="h-10 w-10 text-muted-foreground/40" />
-              <p className="mt-3 text-sm font-medium text-muted-foreground">No salary advance requests yet.</p>
-              <p className="mt-1 text-xs text-muted-foreground/70">Click &quot;New Request&quot; to create one.</p>
-            </div>
-          ) : (
-            advances.map((adv) => (
-              <div key={adv.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/30 transition">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#EEF1FD] text-xs font-bold text-[#4361EE]">
-                  {adv.employeeName.split(" ").map((n) => n[0]).join("").slice(0, 2)}
-                </span>
-                <div className="flex-1 min-w-0 sm:grid sm:grid-cols-[1fr_120px_100px_120px_100px_90px] sm:gap-2 sm:items-center">
-                  <div>
-                    <p className="text-sm font-medium truncate">{adv.employeeName}</p>
-                    <p className="text-[10px] text-muted-foreground">{adv.id} · {adv.reason}</p>
-                  </div>
-                  <div className="hidden sm:block text-[12px]">{new Date(adv.requestDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</div>
-                  <div className="hidden sm:block text-right text-[12px] font-semibold tabular-nums">{formatINR(adv.amount)}</div>
-                  <div className="hidden sm:block text-[12px] text-muted-foreground">{adv.recoverySchedule ?? "—"}</div>
-                  <div className="hidden sm:block text-right text-[12px] tabular-nums">
-                    {adv.status === "approved" ? formatINR(adv.amount - adv.recoveredAmount) : "—"}
-                  </div>
-                  <div className="hidden sm:flex sm:justify-center">
-                    {adv.status === "pending" ? (
-                      <button
-                        onClick={() => approveAdvance(adv.id)}
-                        className="rounded-full bg-[#4361EE] px-3 py-1 text-[10px] font-semibold text-white hover:bg-[#3651DE] transition"
-                      >
-                        Approve
-                      </button>
-                    ) : (
-                      <Badge className={cn("text-[10px]", STATUS_TONE[adv.status])}>
-                        {adv.status.charAt(0).toUpperCase() + adv.status.slice(1)}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+      <div className="flex flex-nowrap items-center gap-2">
+        <StatusTabs<Tab> value={tab} onChange={setTab} options={[{ value: "owing", label: `By employee (${owing.length})` }, { value: "entries", label: `All entries (${rows.length})` }]} />
+        {tab === "entries" && <div className="min-w-0 flex-1">{dateF.strip}</div>}
+        {tab === "owing" && <div className="min-w-0 flex-1" />}
+        <TableSearch value={query} onChange={setQuery} className="w-64 shrink-0" placeholder="Search…" animatedPrefix="Search by " animatedWords={["employee", "type", "notes"]} />
       </div>
-    </div>
-  );
-}
-
-function StatCard({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
-      <div className="flex items-center justify-between">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
-        {icon}
-      </div>
-      <p className="mt-1 text-lg font-bold tabular-nums">{value}</p>
+      {tab === "owing"
+        ? <InvTable fill minWidth={820} columns={owingCols} rows={owing} rowKey={(r) => r.m.id} onRowClick={(r) => router.push(ledgerHref(r.m.id))} itemLabel="employee" resetKey={`${tab}${query}`} emptyTitle={ready ? "No advances or loans yet" : "Loading…"} emptyHint="Give an advance or a loan and it will be tracked here." />
+        : <InvTable fill minWidth={820} columns={entryCols} rows={rows} rowKey={(e) => e.id} onRowClick={(e) => router.push(ledgerHref(e.staffId))} itemLabel="entry" resetKey={`${tab}${query}${dateF.key}`} emptyTitle={ready ? "No entries in this period" : "Loading…"} />}
+      {dateF.picker}
+      <EmployeeEntryForm open={!!form} onClose={() => setForm(null)} action={form ?? "advance"} />
     </div>
   );
 }

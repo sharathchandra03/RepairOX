@@ -12,7 +12,7 @@ import type { FinanceAccount, SupplierPayment, SupplierRefund } from "@/lib/supp
 export const ALL_ACCOUNTS = "all";
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-export type BookRow = Txn & { debit: number; credit: number; balance: number; account: string; voucher: string };
+export type BookRow = Txn & { debit: number; credit: number; balance: number; account: string; voucher: string; store: string };
 export type BookDay = { date: string; opening: number; rows: BookRow[]; debit: number; credit: number; closing: number };
 export type Book = { opening: number; days: BookDay[]; debit: number; credit: number; closing: number; count: number; from: string; to: string };
 
@@ -20,7 +20,7 @@ export type Book = { opening: number; days: BookDay[]; debit: number; credit: nu
 export function voucherType(t: Txn): string {
   const k = t.entry?.kind;
   if (k === "transfer_in" || k === "transfer_out") return "Contra";
-  if (k === "adjust_add" || k === "adjust_reduce") return "Journal";
+  if (k === "adjust_add" || k === "adjust_reduce") return t.entry?.category ? (k === "adjust_add" ? "Receipt" : "Payment") : "Journal";
   if (k === "payment_in" || t.source === "supplier_refund") return "Receipt";
   if (k === "refund") return t.received > 0 ? "Receipt" : "Payment";
   return "Payment";
@@ -46,17 +46,21 @@ export function periodBounds(preset: ListDatePreset, from: string, to: string, e
 
 /* ── Build ──────────────────────────────────────────────────────────────── */
 type Source = { id: string; name: string; opening: number };
+/** `storeIds`: leave out for the whole company (every row, including ones tied to no store, and the accounts' opening balances).
+ *  Give the store(s) for a store ledger: only rows of those stores, and no opening balances (they belong to the company, not a store). */
 export function buildBook(o: {
-  accounts: FinanceAccount[]; entries: AccountEntry[]; payments: SupplierPayment[]; refunds: SupplierRefund[]; accountId: string; from: string; to: string;
+  accounts: FinanceAccount[]; entries: AccountEntry[]; payments: SupplierPayment[]; refunds: SupplierRefund[]; accountId: string; from: string; to: string; storeIds?: string[] | null; storeNames?: Record<string, string>;
 }): Book {
+  const scoped = !!o.storeIds;
+  const storeSet = new Set(o.storeIds ?? []);
   const all = withCashAccount(o.accounts);
   const sources: Source[] = o.accountId === ALL_ACCOUNTS
     ? [...all.filter((a) => a.active).map((a) => ({ id: a.id, name: a.name, opening: a.openingBalance })), { id: "", name: "Unlinked", opening: 0 }]
     : o.accountId === UNLINKED_ID ? [{ id: "", name: "Unlinked", opening: 0 }]
     : all.filter((a) => a.id === o.accountId).map((a) => ({ id: a.id, name: a.name, opening: a.openingBalance }));
-  const rows = sources.flatMap((s) => collectTxns(s.id, o.entries, o.payments, o.refunds).filter((t) => t.status === "posted").map((t) => ({ t, name: s.name })))
+  const rows = sources.flatMap((s) => collectTxns(s.id, o.entries, o.payments, o.refunds).filter((t) => t.status === "posted" && (!scoped || (!!t.storeId && storeSet.has(t.storeId)))).map((t) => ({ t, name: s.name })))
     .sort((a, b) => compareTxn(a.t, b.t));
-  let bal = sources.reduce((n, s) => n + s.opening, 0);
+  let bal = scoped ? 0 : sources.reduce((n, s) => n + s.opening, 0);
   for (const { t } of rows) if (t.date < o.from) bal = r2(bal + t.received - t.paid);
   const opening = bal;
   const days: BookDay[] = [];
@@ -65,7 +69,7 @@ export function buildBook(o: {
     let d = days[days.length - 1];
     if (!d || d.date !== t.date) { d = { date: t.date, opening: bal, rows: [], debit: 0, credit: 0, closing: bal }; days.push(d); }
     bal = r2(bal + t.received - t.paid);
-    d.rows.push({ ...t, debit: t.received, credit: t.paid, balance: bal, account: name, voucher: voucherType(t) });
+    d.rows.push({ ...t, debit: t.received, credit: t.paid, balance: bal, account: name, voucher: voucherType(t), store: o.storeNames?.[t.storeId] ?? "" });
     d.debit = r2(d.debit + t.received); d.credit = r2(d.credit + t.paid); d.closing = bal;
   }
   return {
@@ -87,15 +91,15 @@ export const drCr = (n: number): string => `${ledgerAmount(n)} ${n < 0 ? "Cr" : 
 export const longDate = (d: string): string => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 export const shortDate = (d: string): string => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 export const periodLabel = (from: string, to: string): string => (from === to ? shortDate(from) : `${shortDate(from)} to ${shortDate(to)}`);
-export const particulars = (r: BookRow): string => r.party || r.type;
+export const particulars = (r: BookRow): string => r.party || r.category || r.type;
 
 /* ── Spreadsheet ────────────────────────────────────────────────────────── */
-export const LEDGER_HEADERS = ["Date", "Particulars", "Narration", "Voucher type", "Voucher no.", "Account", "Mode", "Debit (Dr)", "Credit (Cr)", "Balance", "Dr/Cr"];
+export const LEDGER_HEADERS = ["Date", "Particulars", "Narration", "Voucher type", "Voucher no.", "Account", "Store", "Mode", "Debit (Dr)", "Credit (Cr)", "Balance", "Dr/Cr"];
 export function ledgerSheetRows(b: Book): (string | number)[][] {
-  const out: (string | number)[][] = [["", "Opening balance b/f", "", "", "", "", "", "", "", Math.abs(b.opening), b.opening < 0 ? "Cr" : "Dr"]];
-  for (const d of b.days) for (const r of d.rows) out.push([r.date, particulars(r), r.remarks, r.voucher, r.txnNo, r.account, r.mode, r.debit || "", r.credit || "", Math.abs(r.balance), r.balance < 0 ? "Cr" : "Dr"]);
-  out.push(["", "Total for the period", "", "", "", "", "", b.debit, b.credit, "", ""]);
-  out.push(["", "Closing balance c/f", "", "", "", "", "", "", "", Math.abs(b.closing), b.closing < 0 ? "Cr" : "Dr"]);
+  const out: (string | number)[][] = [["", "Opening balance b/f", "", "", "", "", "", "", "", "", Math.abs(b.opening), b.opening < 0 ? "Cr" : "Dr"]];
+  for (const d of b.days) for (const r of d.rows) out.push([r.date, particulars(r), r.remarks, r.voucher, r.txnNo, r.account, r.store, r.mode, r.debit || "", r.credit || "", Math.abs(r.balance), r.balance < 0 ? "Cr" : "Dr"]);
+  out.push(["", "Total for the period", "", "", "", "", "", "", b.debit, b.credit, "", ""]);
+  out.push(["", "Closing balance c/f", "", "", "", "", "", "", "", "", Math.abs(b.closing), b.closing < 0 ? "Cr" : "Dr"]);
   return out;
 }
 
@@ -109,7 +113,7 @@ export function ledgerPrintHtml(b: Book, m: LedgerPrintMeta): string {
     <tr class="day"><td colspan="${cols}">${esc(longDate(d.date))}</td></tr>
     ${d.rows.map((r) => `<tr class="row">
       <td class="nw">${esc(shortDate(r.date))}</td>
-      <td><b>${esc(particulars(r))}</b>${r.remarks ? `<div class="sub">${esc(r.remarks)}</div>` : ""}</td>
+      <td><b>${esc(particulars(r))}</b>${r.remarks || r.store ? `<div class="sub">${esc([r.store, r.remarks].filter(Boolean).join(" · "))}</div>` : ""}</td>
       <td class="nw">${esc(r.voucher)}</td><td class="nw">${esc(r.txnNo)}</td>${m.showAccount ? `<td>${esc(r.account)}</td>` : ""}<td class="nw">${esc(r.mode)}</td>
       <td class="n">${num(r.debit)}</td><td class="n">${num(r.credit)}</td><td class="n nw">${esc(drCr(r.balance))}</td></tr>`).join("")}
     <tr class="tot"><td colspan="${cols - 3}" class="r">Day total · closing balance</td><td class="n">${num(d.debit)}</td><td class="n">${num(d.credit)}</td><td class="n nw">${esc(drCr(d.closing))}</td></tr>`).join("");
